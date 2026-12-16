@@ -1,0 +1,41 @@
+// Naves del jugador (DISENO.md, sección 4). Solo datos, sin lógica.
+// systems: sistemas especiales de cada nave (ver G.data.abilities y G.data.weapons).
+//   missiles: true · turret: true · boost: { duration } · teleport: true · activeShield: true
+//   repairBot: true · drones: { max, deployTime }
+G.data = G.data || {};
+
+G.data.ships = {
+  vigia:     { name: 'Vigía',     hull: 100, shield: 0,   shieldRegen: 0,  resist: 0.00, maxSpeed: 280, accel: 500, turnRate: 540, cannons: 1, color: '#8fd3ff',
+               systems: {} },
+  lanza:     { name: 'Lanza',     hull: 110, shield: 30,  shieldRegen: 6,  resist: 0.05, maxSpeed: 290, accel: 520, turnRate: 540, cannons: 2, color: '#b4ff8f',
+               systems: { missiles: true } },
+  cefiro:    { name: 'Céfiro',    hull: 85,  shield: 30,  shieldRegen: 8,  resist: 0.00, maxSpeed: 360, accel: 750, turnRate: 720, cannons: 2, color: '#ffe38f',
+               systems: { boost: { duration: 2.5 } } },
+  centinela: { name: 'Centinela', hull: 170, shield: 60,  shieldRegen: 6,  resist: 0.15, maxSpeed: 230, accel: 380, turnRate: 360, cannons: 2, color: '#ffb08f',
+               systems: { turret: true } },
+  umbral:    { name: 'Umbral',    hull: 110, shield: 40,  shieldRegen: 8,  resist: 0.05, maxSpeed: 300, accel: 560, turnRate: 600, cannons: 2, color: '#c99bff',
+               systems: { teleport: true, boost: { duration: 1.5 } } },
+  colmena:   { name: 'Colmena',   hull: 140, shield: 50,  shieldRegen: 7,  resist: 0.10, maxSpeed: 260, accel: 460, turnRate: 450, cannons: 1, color: '#8fffe0',
+               systems: { drones: { max: 4, deployTime: 6 }, repairBot: true } },
+  bastion:   { name: 'Bastión',   hull: 230, shield: 80,  shieldRegen: 8,  resist: 0.25, maxSpeed: 220, accel: 360, turnRate: 360, cannons: 3, color: '#ff8fa8',
+               systems: { missiles: true, activeShield: true, repairBot: true } },
+  aurora:    { name: 'Aurora',    hull: 180, shield: 100, shieldRegen: 12, resist: 0.15, maxSpeed: 320, accel: 620, turnRate: 600, cannons: 3, color: '#f0f4ff',
+               systems: { missiles: true, teleport: true, drones: { max: 3, deployTime: 6 }, activeShield: true } },
+};
+
+// Nombres legibles de los sistemas (HUD / tienda).
+G.data.systemNames = {
+  missiles: 'Misiles', turret: 'Torreta', boost: 'Boost', teleport: 'Teletransporte',
+  activeShield: 'Escudo Q', repairBot: 'Bot de reparación', drones: 'Vants',
+};
+
+G.data.shipOrder = ['vigia', 'lanza', 'cefiro', 'centinela', 'umbral', 'colmena', 'bastion', 'aurora'];
+
+// Parámetros comunes a todas las naves.
+G.data.shipCommon = {
+  radius: 14,             // tamaño visual
+  hitRadius: 10,          // caja de colisión (algo menor que el dibujo, más justo para el jugador)
+  idleBrake: 0.3,         // frenado sin teclas = 30 % de la aceleración
+  shieldDelay: 3,         // s sin recibir daño antes de regenerar escudo
+  contactInvuln: 0.15,    // invulnerabilidad tras un golpe por contacto
+};

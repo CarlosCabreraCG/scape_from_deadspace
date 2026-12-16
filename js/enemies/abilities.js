@@ -1,0 +1,253 @@
+// Habilidades especiales de los enemigos. Cada una: update(e, dt, game) y opcionalmente draw(ctx, e, game).
+// Se ejecutan después del movimiento (G.AI). El estado se guarda en el propio enemigo (e.ab).
+
+// Ángulos para una salva de `count` disparos: el primero directo al jugador, el segundo con anticipación
+// (hacia donde estará si sigue igual) y el resto repartidos entre ambos. Así la salva alcanza tanto
+// al que se queda quieto como al que huye en línea recta.
+G.salvoAngles = function (e, p, speed, count) {
+  const direct = Math.atan2(p.y - e.y, p.x - e.x);
+  const t = G.vec.dist(e.x, e.y, p.x, p.y) / speed;
+  const lead = Math.atan2(p.y + p.vy * t - e.y, p.x + p.vx * t - e.x);
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const k = count === 1 ? 0 : i / (count - 1);
+    out.push(direct + G.util.angleDiff(direct, lead) * k);
+  }
+  return out;
+};
+
+G.EnemyAbilities = {
+  // Cardo: cada 6 s, 2 esporas lentas que ralentizan un 40 % durante 3 s.
+  sporeVolley: {
+    update(e, dt, game) {
+      const S = e.def.spore, p = game.player, U = G.util;
+      if (e.ab.t === undefined) e.ab.t = S.interval * U.rand(0.4, 1);
+      e.ab.t -= dt;
+      if (e.ab.t > 0 || !p.alive || G.vec.dist(e.x, e.y, p.x, p.y) > e.def.weapon.range) return;
+      e.ab.t = S.interval;
+      for (const a of G.salvoAngles(e, p, S.speed, S.count)) {
+        const b = game.projectiles.spawn(e.x, e.y, a, S.speed, S.dmg * e.dmgScale, 800, S.radius, S.color, G.TEAM_ENEMY);
+        b.effect = { status: 'slow', mult: S.slowMult, duration: S.slowDuration };
+        b.style = 'spore';
+      }
+    },
+  },
+
+  // Hidra: cada 9 s carga 0,6 s y lanza 2 pulsos disruptores (inhabilitan 5 s).
+  disruptPulse: {
+    update(e, dt, game) {
+      const P = e.def.pulse, p = game.player, U = G.util;
+      if (e.ab.t === undefined) { e.ab.t = P.interval * U.rand(0.4, 0.9); e.ab.charge = 0; }
+      if (e.ab.charge > 0) {
+        e.ab.charge -= dt;
+        e.moveMult = 0.3;
+        if (e.ab.charge <= 0) {
+          e.moveMult = 1;
+          if (!p.alive) return;
+          for (const a of G.salvoAngles(e, p, P.speed, P.count)) {
+            const b = game.projectiles.spawn(e.x, e.y, a, P.speed, 0, 900, P.radius, P.color, G.TEAM_ENEMY);
+            b.effect = { status: 'disable', duration: P.duration };
+            b.style = 'pulse';
+          }
+        }
+        return;
+      }
+      e.ab.t -= dt;
+      if (e.ab.t <= 0 && p.alive && G.vec.dist(e.x, e.y, p.x, p.y) < e.def.weapon.range) {
+        e.ab.t = P.interval;
+        e.ab.charge = P.charge;
+      }
+    },
+    draw(ctx, e) {
+      if (!(e.ab.charge > 0)) return;
+      const k = 1 - e.ab.charge / e.def.pulse.charge;
+      ctx.fillStyle = `rgba(154,184,255,${0.2 + 0.5 * k})`;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.radius * (0.6 + k), 0, Math.PI * 2); ctx.fill();
+    },
+  },
+
+  // Vórtice: cada 14 s crea un área de 240 px (7 s) alrededor del jugador. Ver G.Hazards (vortex).
+  vortex: {
+    update(e, dt, game) {
+      const V = e.def.vortex, p = game.player, U = G.util;
+      if (e.ab.t === undefined) e.ab.t = V.firstDelay;
+      e.ab.t -= dt;
+      if (e.ab.t > 0 || !p.alive || G.vec.dist(e.x, e.y, p.x, p.y) > V.range) return;
+      e.ab.t = V.interval;
+      const a = Math.random() * Math.PI * 2, off = U.rand(0, 60);
+      game.hazards.add({ type: 'vortex', x: p.x + Math.cos(a) * off, y: p.y + Math.sin(a) * off, r: V.radius,
+        warn: V.warn, t: V.duration, owner: e });
+    },
+  },
+
+  // Lumen: haz continuo con apuntado imperfecto.
+  beam: {
+    update(e, dt, game) {
+      const B = e.def.beam, p = game.player, U = G.util;
+      const ab = e.ab;
+      if (!ab.state) { ab.state = 'off'; ab.t = U.rand(1, 3); }
+      ab.t -= dt;
+      e.moveMult = ab.state === 'off' ? 1 : 0.2;
+
+      if (ab.state === 'off') {
+        if (ab.t <= 0 && p.alive && G.vec.dist(e.x, e.y, p.x, p.y) < B.length * 0.9) {
+          const old = game.playerPosAgo(B.delay);
+          ab.state = 'warm'; ab.t = B.warm;
+          ab.angle = Math.atan2(old.y - e.y, old.x - e.x);
+        }
+        return;
+      }
+      // Gira hacia la posición del jugador de hace B.delay segundos, a velocidad limitada.
+      const old = game.playerPosAgo(B.delay);
+      ab.angle = U.turnTowards(ab.angle, Math.atan2(old.y - e.y, old.x - e.x), B.turnRate * U.DEG * dt);
+      const ex = e.x + Math.cos(ab.angle) * B.length, ey = e.y + Math.sin(ab.angle) * B.length;
+      const f = game.map ? game.map.raycast(e.x, e.y, ex, ey) : 1;
+      ab.endX = e.x + (ex - e.x) * f; ab.endY = e.y + (ey - e.y) * f;
+
+      if (ab.state === 'warm') {
+        if (ab.t <= 0) { ab.state = 'on'; ab.t = B.on; }
+      } else {
+        if (p.alive && U.segCircle(e.x, e.y, ab.endX, ab.endY, p.x, p.y, p.hitRadius + B.width / 2)) {
+          p.takeDamage(B.dps * e.dmgScale * dt, game, false, true);
+          if (Math.random() < 0.4) game.particles.emit(p.x, p.y, U.rand(-80, 80), U.rand(-80, 80), 0.2, 2, B.color, 'dot', 2);
+        }
+        if (ab.t <= 0) { ab.state = 'off'; ab.t = B.off; }
+      }
+    },
+    draw(ctx, e) {
+      const ab = e.ab, B = e.def.beam;
+      if (ab.state !== 'warm' && ab.state !== 'on') return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      if (ab.state === 'warm') {
+        ctx.strokeStyle = 'rgba(255,63,208,0.35)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(ab.endX, ab.endY); ctx.stroke();
+      } else {
+        ctx.strokeStyle = B.color;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = B.width * 2.2;
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(ab.endX, ab.endY); ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#ffd6f4';
+        ctx.lineWidth = B.width * 0.5;
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+  },
+
+  // Marcador: mientras marca al jugador, los Strains cercanos se vuelven más rápidos y precisos.
+  marker: {
+    update(e, dt, game) {
+      const M = e.def.marker, p = game.player, U = G.util, ab = e.ab;
+      if (ab.t === undefined) { ab.t = U.rand(0.5, 1.5); ab.cycleOn = false; }
+      ab.t -= dt;
+      if (ab.t <= 0) { ab.cycleOn = !ab.cycleOn; ab.t = ab.cycleOn ? M.on : M.off; }
+      const inRange = p.alive && G.vec.dist(e.x, e.y, p.x, p.y) < M.range;
+      const los = inRange && (!game.map || game.map.raycast(e.x, e.y, p.x, p.y) >= 1);
+      e.markOn = ab.cycleOn && los;
+    },
+    draw(ctx, e, game) {
+      if (!e.markOn) return;
+      const p = game.player;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,64,64,0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,64,64,0.8)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    },
+  },
+
+  // Arpón: rayo guía 2,5 s (amarillo -> rojo) y disparo que daña y atrae.
+  harpoon: {
+    update(e, dt, game) {
+      const H = e.def.harpoon, p = game.player, ab = e.ab;
+      if (!ab.state) { ab.state = 'idle'; ab.t = H.firstDelay; }
+      const dist = G.vec.dist(e.x, e.y, p.x, p.y);
+      const los = p.alive && dist < H.range && (!game.map || game.map.raycast(e.x, e.y, p.x, p.y) >= 1);
+
+      if (ab.state === 'idle') {
+        ab.t -= dt;
+        if (ab.t <= 0 && los) { ab.state = 'charge'; ab.t = H.charge; ab.start = game.time; }
+        return;
+      }
+      // Cargando: cancelan perder la línea de visión o un teletransporte del jugador.
+      e.moveMult = 0.15;
+      if (!los || p.lastTeleportTime > ab.start) {
+        ab.state = 'idle'; ab.t = 1.5; e.moveMult = 1;
+        return;
+      }
+      ab.t -= dt;
+      if (ab.t <= 0) {
+        const a = Math.atan2(p.y - e.y, p.x - e.x);
+        const b = game.projectiles.spawn(e.x, e.y, a, H.speed, H.dmg * e.dmgScale, H.range * 1.2, H.radius, H.color, G.TEAM_ENEMY, 30);
+        b.effect = { status: 'pull', duration: H.pullDuration, speed: H.pullSpeed, owner: e };
+        ab.state = 'idle'; ab.t = H.cooldown; e.moveMult = 1;
+      }
+    },
+    draw(ctx, e, game) {
+      const ab = e.ab;
+      if (ab.state !== 'charge') return;
+      const k = 1 - ab.t / e.def.harpoon.charge; // 0 -> 1
+      // amarillo (255,230,60) -> naranja -> rojo (255,40,30)
+      const g = Math.round(230 - 190 * k), b = Math.round(60 - 30 * k);
+      const p = game.player;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,${g},${b},${0.35 + 0.55 * k})`;
+      ctx.lineWidth = 1 + 2.5 * k;
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.restore();
+    },
+  },
+
+  // Sembrador: deja una mina cada 3 s (máx. 12 activas por Sembrador).
+  mines: {
+    update(e, dt, game) {
+      const M = e.def.mines, U = G.util;
+      if (e.ab.t === undefined) e.ab.t = U.rand(1, M.interval);
+      e.ab.t -= dt;
+      if (e.ab.t > 0) return;
+      e.ab.t = M.interval;
+      if (game.mines.countOwned(e) >= M.max) return;
+      game.mines.spawn(e.x - Math.cos(e.angle) * (e.radius + 6), e.y - Math.sin(e.angle) * (e.radius + 6), null, e);
+    },
+  },
+
+  // Égida y Médula: los efectos de aura se calculan en Game.applyAuras(); aquí solo se dibujan los enlaces.
+  shieldAura: {
+    update() {},
+    draw(ctx, e) {
+      if (!e.links || !e.links.length) return;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(111,183,255,0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      for (const o of e.links) { ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(o.x, o.y); ctx.stroke(); }
+      ctx.restore();
+    },
+  },
+  healAura: {
+    update() {},
+    draw(ctx, e) {
+      if (!e.links || !e.links.length) return;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125,255,154,0.5)';
+      ctx.lineWidth = 2;
+      for (const o of e.links) { ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(o.x, o.y); ctx.stroke(); }
+      ctx.restore();
+    },
+  },
+
+  // Bulbo: al llegar junto al jugador se detiene, parpadea 1 s y explota (ver también Enemy.die).
+  fuse: {
+    update(e, dt, game) {
+      const F = e.def.fuse, p = game.player;
+      if (p.alive && G.vec.dist(e.x, e.y, p.x, p.y) < F.trigger + e.radius) e.die(game, false);
+    },
+  },
+};

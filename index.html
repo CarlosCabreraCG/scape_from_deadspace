@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Escape from Darkspace</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- Scripts clásicos (sin módulos ES) para que funcione con doble clic (file://).
+       Todo vive en el namespace global G. El orden importa. -->
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/pool.js"></script>
+  <script src="js/core/spatialgrid.js"></script>
+  <script src="js/core/input.js"></script>
+  <script src="js/core/camera.js"></script>
+  <script src="js/core/loop.js"></script>
+  <script src="js/core/debug.js"></script>
+
+  <script src="js/data/ships.js"></script>
+  <script src="js/data/weapons.js"></script>
+  <script src="js/data/enemies.js"></script>
+  <script src="js/data/maps.js"></script>
+
+  <script src="js/world/starfield.js"></script>
+  <script src="js/world/particles.js"></script>
+  <script src="js/world/projectiles.js"></script>
+  <script src="js/world/missiles.js"></script>
+  <script src="js/world/map.js"></script>
+  <script src="js/world/scanner.js"></script>
+  <script src="js/world/hazards.js"></script>
+
+  <script src="js/player/weapons.js"></script>
+  <script src="js/player/abilities.js"></script>
+  <script src="js/player/drones.js"></script>
+  <script src="js/player/ship.js"></script>
+
+  <script src="js/enemies/ai.js"></script>
+  <script src="js/enemies/abilities.js"></script>
+  <script src="js/enemies/shapes.js"></script>
+  <script src="js/enemies/base.js"></script>
+  <script src="js/enemies/mines.js"></script>
+
+  <script src="js/mission/waves.js"></script>
+  <script src="js/mission/sandbox.js"></script>
+  <script src="js/ui/minimap.js"></script>
+  <script src="js/ui/hud.js"></script>
+
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

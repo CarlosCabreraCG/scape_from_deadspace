@@ -1,0 +1,219 @@
+// Formas vectoriales de los enemigos (provisionales hasta tener sprites). Dibujan mirando hacia +x.
+// Firma: (ctx, enemy, color, time). `color` ya viene en blanco si el enemigo acaba de recibir daño.
+G.EnemyShapes = {
+  strain(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = col;
+    ctx.strokeStyle = '#ffd6f6';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.4, 0); ctx.lineTo(-r * 0.7, -r * 0.8); ctx.lineTo(-r * 0.2, 0); ctx.lineTo(-r * 0.7, r * 0.8);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff0fb';
+    ctx.beginPath(); ctx.arc(r * 0.35, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
+  },
+
+  espina(ctx, e, col) {
+    const r = e.radius;
+    G.EnemyShapes._star(ctx, 7, r * 1.35, r * 0.8, col);
+    ctx.fillStyle = '#5a2a10';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.65, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = col === '#ffffff' ? '#ffffff' : '#ffe0a0';
+    ctx.beginPath(); ctx.arc(r * 0.3, 0, r * 0.28, 0, Math.PI * 2); ctx.fill();
+  },
+
+  cardo(ctx, e, col, t) {
+    const r = e.radius;
+    ctx.save(); ctx.rotate(t * 0.8);
+    G.EnemyShapes._star(ctx, 10, r * 1.3, r * 0.85, col);
+    ctx.restore();
+    ctx.fillStyle = '#21451a';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d4ff4a';
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.35, Math.sin(a) * r * 0.35, r * 0.15, 0, Math.PI * 2); ctx.fill();
+    }
+  },
+
+  hidra(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = col;
+    ctx.strokeStyle = '#ffd0de';
+    ctx.lineWidth = 1.5;
+    // Cuerpo
+    ctx.beginPath(); ctx.ellipse(-r * 0.2, 0, r * 0.9, r * 0.75, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Tres "cabezas"
+    for (const a of [-0.6, 0, 0.6]) {
+      ctx.save(); ctx.rotate(a);
+      ctx.beginPath(); ctx.moveTo(r * 0.4, -r * 0.18); ctx.lineTo(r * 1.25, 0); ctx.lineTo(r * 0.4, r * 0.18);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff0f4';
+      ctx.beginPath(); ctx.arc(r * 1.05, 0, r * 0.08, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = col;
+      ctx.restore();
+    }
+    ctx.fillStyle = '#4a1022';
+    ctx.beginPath(); ctx.arc(-r * 0.25, 0, r * 0.35, 0, Math.PI * 2); ctx.fill();
+  },
+
+  vortice(ctx, e, col, t) {
+    const r = e.radius;
+    ctx.save(); ctx.rotate(t * 2.5);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate((Math.PI * 2) / 3);
+      ctx.beginPath(); ctx.arc(r * 0.35, 0, r * 0.7, -1.2, 1.2); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#2a1648';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, Math.PI * 2); ctx.fill();
+  },
+
+  lumen(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.2, 0); ctx.lineTo(0, -r); ctx.lineTo(-r * 0.9, 0); ctx.lineTo(0, r);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#3a0a30';
+    ctx.beginPath(); ctx.ellipse(r * 0.2, 0, r * 0.6, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = col === '#ffffff' ? '#ffffff' : '#ffd6f4';
+    ctx.beginPath(); ctx.arc(r * 0.45, 0, r * 0.25, 0, Math.PI * 2); ctx.fill();
+  },
+
+  marcador(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = col;
+    ctx.strokeStyle = '#ffd0d0';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.rect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#300808';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = e.markOn ? '#ff2020' : '#ff9090';
+    ctx.beginPath(); ctx.arc(r * 0.2, 0, r * 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(r * 0.4, -1, r * 0.9, 2);
+  },
+
+  arpon(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = col;
+    ctx.strokeStyle = '#ffd8c8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.4, 0); ctx.lineTo(r * 0.5, -r * 0.35); ctx.lineTo(-r * 0.9, -r * 0.7);
+    ctx.lineTo(-r * 0.6, 0); ctx.lineTo(-r * 0.9, r * 0.7); ctx.lineTo(r * 0.5, r * 0.35);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#401408';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.35, 0, Math.PI * 2); ctx.fill();
+    const charging = e.ab.state === 'charge';
+    ctx.fillStyle = charging ? '#ff3020' : '#ffb090';
+    ctx.beginPath(); ctx.arc(r * 0.9, 0, r * (charging ? 0.22 : 0.14), 0, Math.PI * 2); ctx.fill();
+  },
+
+  sembrador(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 1.1, r * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3a3010';
+    for (const y of [-0.35, 0.35]) {
+      ctx.beginPath(); ctx.arc(-r * 0.3, y * r, r * 0.25, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#fff4c0';
+    ctx.beginPath(); ctx.arc(r * 0.55, 0, r * 0.18, 0, Math.PI * 2); ctx.fill();
+  },
+
+  parasito(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 1.1, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1;
+    for (const s of [-1, 1]) {
+      for (const k of [-0.4, 0.2]) {
+        ctx.beginPath(); ctx.moveTo(k * r, s * r * 0.6); ctx.lineTo(k * r - r * 0.3, s * r * 1.4); ctx.stroke();
+      }
+    }
+    ctx.fillStyle = '#203000';
+    ctx.beginPath(); ctx.arc(r * 0.6, 0, r * 0.3, 0, Math.PI * 2); ctx.fill();
+  },
+
+  egida(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = col;
+    ctx.strokeStyle = '#e0efff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const px = Math.cos(a) * r, py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.55, -1, 1); ctx.stroke();
+  },
+
+  medula(ctx, e, col, t) {
+    const r = e.radius;
+    ctx.fillStyle = col;
+    const k = 1 + 0.08 * Math.sin(t * 5);
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.75 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-r * 0.15, -r * 0.5, r * 0.3, r);
+    ctx.fillRect(-r * 0.5, -r * 0.15, r, r * 0.3);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7); ctx.lineTo(Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.2); ctx.stroke();
+    }
+  },
+
+  acechador(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.4, 0); ctx.lineTo(-r * 0.2, -r * 0.5); ctx.lineTo(-r, -r * 1.2); ctx.lineTo(-r * 0.6, 0);
+    ctx.lineTo(-r, r * 1.2); ctx.lineTo(-r * 0.2, r * 0.5);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-r * 0.2, -r * 0.5); ctx.lineTo(r * 0.9, -r * 0.9); ctx.moveTo(-r * 0.2, r * 0.5); ctx.lineTo(r * 0.9, r * 0.9); ctx.stroke();
+  },
+
+  bulbo(ctx, e, col, t) {
+    const r = e.radius;
+    const k = 1 + 0.06 * Math.sin(t * 4 + e.x);
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(0, 0, r * k, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(120,70,0,0.6)';
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, r * 0.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#fff2b0';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, Math.PI * 2); ctx.fill();
+  },
+
+  blob(ctx, e, col) {
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(0, 0, e.radius, 0, Math.PI * 2); ctx.fill();
+  },
+
+  _star(ctx, n, ro, ri, col) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const a = (i / (n * 2)) * Math.PI * 2;
+      const rr = i % 2 === 0 ? ro : ri;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.fill();
+  },
+};
