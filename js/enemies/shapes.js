@@ -200,6 +200,67 @@ G.EnemyShapes = {
     ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, Math.PI * 2); ctx.fill();
   },
 
+  // Nodriza: cuerpo ovalado con placas y 2 aberturas laterales (brillan al generar).
+  matriz(ctx, e, col, t) {
+    const r = e.radius, open = e.ab && e.ab.openT > 0;
+    ctx.fillStyle = '#2a1036';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 1.25, r, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath(); ctx.ellipse(Math.cos(a) * r * 0.75, Math.sin(a) * r * 0.6, r * 0.28, r * 0.16, a, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = open ? '#ffd0ff' : '#5a2070';
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(0, s * r * 0.8, r * 0.3, r * 0.14, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = e.awake === false ? '#4a3050' : '#ff9cff';
+    ctx.beginPath(); ctx.arc(r * 0.55, 0, r * (0.16 + 0.03 * Math.sin(t * 4)), 0, Math.PI * 2); ctx.fill();
+  },
+
+  // Torreta de una nodriza: base circular y cañón hacia delante.
+  torreta(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = '#2b1d12'; ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.fillRect(0, -r * 0.2, r * 1.5, r * 0.4);
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.35, 0, Math.PI * 2); ctx.fill();
+  },
+
+  // Legionario: caza humano visto en un espejo oscuro (alas en flecha y dos cañones).
+  legionario(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = '#2a1520'; ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.5, 0); ctx.lineTo(-r * 0.2, -r * 0.55); ctx.lineTo(-r * 1.1, -r * 1.15); ctx.lineTo(-r * 0.7, 0);
+    ctx.lineTo(-r * 1.1, r * 1.15); ctx.lineTo(-r * 0.2, r * 0.55); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col;
+    for (const s of [-1, 1]) ctx.fillRect(r * 0.2, s * r * 0.42 - 1.5, r * 1.1, 3);
+    ctx.beginPath(); ctx.arc(-r * 0.1, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
+  },
+
+  // Vant hostil de un legionario.
+  dron(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = '#2a1520'; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(r * 1.4, 0); ctx.lineTo(-r, -r * 0.9); ctx.lineTo(-r * 0.5, 0); ctx.lineTo(-r, r * 0.9); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  },
+
+  // Diana del campo de tiro.
+  diana(ctx, e, col) {
+    const r = e.radius;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    for (const k of [1, 0.62, 0.25]) { ctx.beginPath(); ctx.arc(0, 0, r * k, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.12, 0, Math.PI * 2); ctx.fill();
+  },
+
   blob(ctx, e, col) {
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.arc(0, 0, e.radius, 0, Math.PI * 2); ctx.fill();

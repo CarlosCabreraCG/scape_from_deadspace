@@ -243,6 +243,91 @@ G.EnemyAbilities = {
     },
   },
 
+  // Nodriza (DISENO 3.3): abre sus aberturas y suelta crías mientras tenga menos de `max` vivas. Con las aberturas
+  // abiertas recibe ×openDmg de daño (Enemy.takeDamage). Forma simple: { type, count, interval, max, open, openDmg }.
+  // Con varios tipos: { groups: [{ type (o lista de tipos), count, interval, max?, delay? }], max, open, openDmg },
+  // donde `max` es el tope total de crías vivas y el de cada grupo es opcional.
+  spawner: {
+    update(e, dt, game) {
+      const S = e.def.spawner, ab = e.ab, U = G.util, groups = S.groups || [S];
+      // (Mientras duerme, Enemy.update no llega hasta aquí: despierta al acercarse el jugador o al recibir daño.)
+      if (!ab.kids) {
+        ab.kids = []; ab.n = 0; ab.openT = 0;
+        ab.timers = groups.map((g) => 1.5 + (g.delay || 0));
+        game.toast(`¡${e.def.name} despierta!`, e.def.color);
+      }
+      if (ab.openT > 0) ab.openT -= dt;
+      ab.kids = ab.kids.filter((k) => k.alive);
+      groups.forEach((g, i) => {
+        ab.timers[i] -= dt;
+        if (ab.timers[i] > 0) return;
+        ab.timers[i] = g.interval;
+        const inGroup = ab.kids.filter((k) => k.kidGroup === i).length;
+        const n = Math.min(g.count, (S.max !== undefined ? S.max : 1e9) - ab.kids.length, (g.max !== undefined ? g.max : 1e9) - inGroup);
+        if (n <= 0) return;
+        ab.openT = S.open;
+        const type = Array.isArray(g.type) ? g.type[Math.floor(Math.random() * g.type.length)] : g.type;
+        for (let j = 0; j < n; j++) {
+          const side = ab.n++ % 2 ? 1 : -1, a = e.angle + side * Math.PI / 2;
+          const k = game.spawnEnemy(type, e.x + Math.cos(a) * (e.radius + 12) + U.rand(-6, 6), e.y + Math.sin(a) * (e.radius + 12) + U.rand(-6, 6));
+          k.heading = k.angle = a;
+          k.speed = 150;
+          k.kidGroup = i;
+          if (e.target) k.target = e.target;   // las crías atacan lo mismo que la nodriza (p. ej. la base)
+          if (e.tag) k.tag = e.tag + 'Cria';
+          ab.kids.push(k);
+        }
+        game.particles.emit(e.x, e.y, 0, 0, 0.4, e.radius * 1.6, e.def.color, 'ring', 0);
+      });
+    },
+    draw(ctx, e) {
+      if (!(e.ab.openT > 0)) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(255,120,255,${0.35 * Math.min(1, e.ab.openT * 2)})`;
+      for (const side of [-1, 1]) {
+        const a = e.angle + side * Math.PI / 2;
+        ctx.beginPath(); ctx.arc(e.x + Math.cos(a) * e.radius * 0.8, e.y + Math.sin(a) * e.radius * 0.8, 14, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    },
+  },
+
+  // Matriz Focal: haz que da una vuelta completa cada `period` s (continuo, con aviso de 1 s al despertar).
+  // Se corta con los asteroides como el haz del Lumen.
+  sweepBeam: {
+    update(e, dt, game) {
+      const B = e.def.sweep, p = game.player, ab = e.ab, U = G.util;
+      if (ab.angle === undefined) { ab.angle = Math.random() * Math.PI * 2; ab.warm = 1; }
+      if (ab.warm > 0) ab.warm -= dt;
+      ab.angle += (Math.PI * 2 / B.period) * dt;
+      const ex = e.x + Math.cos(ab.angle) * B.length, ey = e.y + Math.sin(ab.angle) * B.length;
+      const f = game.map ? game.map.raycast(e.x, e.y, ex, ey) : 1;
+      ab.endX = e.x + (ex - e.x) * f; ab.endY = e.y + (ey - e.y) * f;
+      if (ab.warm > 0) return;
+      if (p.alive && U.segCircle(e.x, e.y, ab.endX, ab.endY, p.x, p.y, p.hitRadius + B.width / 2)) {
+        p.takeDamage(B.dps * e.dmgScale * dt, game, false, true);
+        if (Math.random() < 0.4) game.particles.emit(p.x, p.y, U.rand(-80, 80), U.rand(-80, 80), 0.2, 2, B.color, 'dot', 2);
+      }
+    },
+    draw(ctx, e) {
+      const ab = e.ab, B = e.def.sweep;
+      if (ab.endX === undefined) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      if (ab.warm > 0) {
+        ctx.strokeStyle = 'rgba(255,200,80,0.35)'; ctx.lineWidth = 1; ctx.setLineDash([8, 8]);
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(ab.endX, ab.endY); ctx.stroke();
+      } else {
+        ctx.strokeStyle = B.color; ctx.globalAlpha = 0.35; ctx.lineWidth = B.width * 2.2;
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(ab.endX, ab.endY); ctx.stroke();
+        ctx.globalAlpha = 1; ctx.strokeStyle = '#fff1c4'; ctx.lineWidth = B.width * 0.5; ctx.stroke();
+      }
+      ctx.restore();
+    },
+  },
+
   // Bulbo: al llegar junto al jugador se detiene, parpadea 1 s y explota (ver también Enemy.die).
   fuse: {
     update(e, dt, game) {

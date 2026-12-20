@@ -1,8 +1,11 @@
 // Nave del jugador: movimiento con inercia (DISENO.md 2.1), apuntado con ratón, casco/escudo (2.2),
 // sistemas (2.3) y estados alterados (ralentizado, inhabilitado, EMP, atraído).
 G.PlayerShip = class {
-  constructor(shipId, x = 0, y = 0) {
-    const def = G.data.ships[shipId], C = G.data.shipCommon;
+  // upgrades: niveles comprados { weapons, hull, engines, systems } (DISENO.md 2.4). Opcional.
+  constructor(shipId, x = 0, y = 0, upgrades = null) {
+    const def = G.data.ships[shipId], C = G.data.shipCommon, L = G.data.upgrades.lines;
+    const up = Object.assign({ weapons: 0, hull: 0, engines: 0, systems: 0 }, upgrades);
+    this.upgrades = up;
     this.id = shipId;
     this.def = def;
     this.name = def.name;
@@ -17,17 +20,17 @@ G.PlayerShip = class {
     this.hitRadius = C.hitRadius;
 
     // Stats
-    this.maxSpeed = def.maxSpeed;
-    this.accel = def.accel;
+    this.maxSpeed = def.maxSpeed * (1 + L.engines.speed * up.engines);
+    this.accel = def.accel * (1 + L.engines.accel * up.engines);
     this.turnRate = def.turnRate * G.util.DEG;
     this.cannons = def.cannons;
-    this.resist = def.resist;
-    this.dmgMult = 1;            // mejoras de armamento (Fase 5)
-    this.cdMult = 1;             // mejoras de sistemas (Fase 5)
+    this.resist = Math.min(0.75, def.resist + L.hull.resist * up.hull);
+    this.dmgMult = 1 + L.weapons.dmg * up.weapons;       // mejora de Armamento
+    this.cdMult = 1 - L.systems.cooldown * up.systems;   // mejora de Sistemas
     this.speedMult = 1;          // calculado a partir de los estados
 
-    this.hullMax = def.hull;
-    this.hull = def.hull;
+    this.hullMax = Math.round(def.hull * (1 + L.hull.hp * up.hull));
+    this.hull = this.hullMax;
     this.shieldMax = def.shield;
     this.shield = def.shield;
     this.shieldRegen = def.shieldRegen;
@@ -36,21 +39,29 @@ G.PlayerShip = class {
     // Sistemas
     this.cd = { boost: 0, teleport: 0, shield: 0, missile: 0 };
     this.boostT = 0;
+    this.dashMax = this.sys.dash ? G.data.abilities.dash.charges : 0;   // mini-impulso (Vigía)
+    this.dashCharges = this.dashMax;
+    this.dashT = 0;              // s hacia la siguiente carga
     this.boostDur = this.sys.boost ? this.sys.boost.duration : 0;
     this.shieldQT = 0;           // escudo activable en curso
     this.immuneT = 0;            // inmunidad total (teletransporte)
-    this.missileAmmoMax = this.sys.missiles ? G.data.weapons.missile.ammo : 0;
+    this.safe = false;           // fin de misión: inmune sin efecto visual
+    this.missileAmmoMax = this.sys.missiles ? G.data.weapons.missile.ammo + L.systems.missiles * up.systems : 0;
     this.missileAmmo = this.missileAmmoMax;
     this.missileReloadT = 0;
     this.turretAngle = this.angle;
     this.turretCd = 0;
     this.repairing = false;
-    this.drones = this.sys.drones ? new G.Drones(this, this.sys.drones) : null;
+    this.drones = this.sys.drones
+      ? new G.Drones(this, { max: this.sys.drones.max + L.systems.drones * up.systems, deployTime: this.sys.drones.deployTime })
+      : null;
 
     // Estados alterados
     this.status = { slowT: 0, slowMult: 1, disabledT: 0, empT: 0, pullT: 0, pullX: 0, pullY: 0, pullSpeed: 0 };
     this.parasites = 0;          // parásitos adheridos (los calcula Game)
     this.parasiteMult = 1;       // multiplicador de velocidad por parásitos
+    this.cargoMult = 1;          // multiplicador de velocidad por la carga (cubos de hielo, misión 10)
+    this.dome = null;            // domo protector de Asil: { hp, t }
     this.lastTeleportTime = -Infinity;
 
     this.fireCd = 0;
@@ -60,6 +71,12 @@ G.PlayerShip = class {
     this.shieldFlash = 0;
     this.accelX = 0; this.accelY = 0;
     this.alive = true;
+  }
+
+  // Vants prestados (simulador de la misión D1) para una nave que no los tiene.
+  grantDrones(n) {
+    if (this.drones) return;
+    this.drones = new G.Drones(this, { max: n, deployTime: 6 });
   }
 
   get disabled() { return this.status.disabledT > 0; }   // escudo, torreta y vants fuera de servicio
@@ -97,13 +114,18 @@ G.PlayerShip = class {
     if (s.empT > 0) s.empT = Math.max(0, s.empT - dt);
     if (s.pullT > 0) s.pullT = Math.max(0, s.pullT - dt);
     if (this.boostT > 0) this.boostT = Math.max(0, this.boostT - dt);
+    if (this.dashCharges < this.dashMax) {
+      this.dashT += dt;
+      if (this.dashT >= G.data.abilities.dash.recharge) { this.dashT = 0; this.dashCharges++; }
+    } else this.dashT = 0;
     if (this.shieldQT > 0) this.shieldQT = Math.max(0, this.shieldQT - dt);
     if (this.immuneT > 0) this.immuneT -= dt;
     if (this.invuln > 0) this.invuln -= dt;
     if (this.hitFlash > 0) this.hitFlash -= dt;
     if (this.shieldFlash > 0) this.shieldFlash -= dt;
     this.sinceHit += dt;
-    this.speedMult = (s.slowT > 0 ? s.slowMult : 1) * this.parasiteMult;
+    if (this.dome) { this.dome.t -= dt; if (this.dome.t <= 0) this.dome = null; }
+    this.speedMult = (s.slowT > 0 ? s.slowMult : 1) * this.parasiteMult * this.cargoMult;
   }
 
   update(dt, game) {
@@ -149,7 +171,7 @@ G.PlayerShip = class {
     // --- Armas ---
     const interval = 1 / G.data.weapons.laserCannon.rate;
     this.fireCd -= dt;
-    if (input.mouseDown(0)) {
+    if (input.mouseDown(0) && !this.weaponsLocked) {
       while (this.fireCd <= 0) {
         G.PlayerWeapons.fireCannons(this, game);
         this.fireCd += interval;
@@ -157,7 +179,7 @@ G.PlayerShip = class {
     } else if (this.fireCd < 0) {
       this.fireCd = 0;
     }
-    G.PlayerWeapons.updateMissiles(this, dt, game);
+    if (!this.weaponsLocked) G.PlayerWeapons.updateMissiles(this, dt, game);
     if (this.sys.turret && !this.disabled) G.PlayerWeapons.updateTurret(this, dt, game);
 
     // --- Escudo pasivo (no regenera inhabilitado) ---
@@ -189,9 +211,14 @@ G.PlayerShip = class {
   // dot = daño continuo (haces, parásitos): sin sacudidas fuertes en cada paso.
   // Devuelve true si el daño se aplicó.
   takeDamage(amount, game, contact, dot) {
-    if (!this.alive) return false;
+    if (!this.alive || this.safe) return false;   // safe: misión terminada, la nave ya no recibe daño
     if (this.immuneT > 0 || this.shieldQT > 0) {
       if (this.shieldQT > 0) this.shieldFlash = 0.2;
+      return false;
+    }
+    if (this.dome) {   // domo de Asil: absorbe el daño hasta agotarse
+      this.dome.hp -= amount; this.shieldFlash = 0.2;
+      if (this.dome.hp <= 0) this.dome = null;
       return false;
     }
     if (contact) {
@@ -207,6 +234,7 @@ G.PlayerShip = class {
     if (absorbed > 0) this.shieldFlash = 0.25;
     if (rest > 0) {
       this.hull -= rest * (1 - this.resist);
+      if (!dot) G.Audio.play('hit', 0.1);
       if (dot) {
         game.hurtFlash = Math.max(game.hurtFlash, 0.35);
       } else {
@@ -242,6 +270,11 @@ G.PlayerShip = class {
     ctx.save();
     ctx.translate(x, y);
 
+    if (this.dome) {
+      ctx.strokeStyle = `rgba(159,255,176,${0.35 + 0.4 * Math.min(1, this.dome.t)})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(159,255,176,0.08)'; ctx.fill();
+    }
     // Escudo activable (Q)
     if (this.shieldQT > 0) {
       const pulse = 0.6 + 0.4 * Math.sin(this.shieldQT * 20);

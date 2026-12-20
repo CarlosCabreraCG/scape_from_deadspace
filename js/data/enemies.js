@@ -13,9 +13,16 @@ G.data.enemies = {
   // ---------- Clase menor (3.1) ----------
   strain: {
     name: 'Strain', shape: 'strain', color: '#ff4fd8',
-    radius: 9, hp: 12, speed: 340, accel: 900, turnRate: 180,
+    radius: 9, hp: 12, speed: 380, accel: 900, turnRate: 180,
     contactDmg: 15, dieOnContact: true, credits: 2,
     ai: 'chaser', trail: true, markable: true,
+    // Comportamiento OSCILANTE (G.AI.oscillator), todos los Strains por igual:
+    //  1) Perseguidor: vector PERFECTO hacia el jugador a `chaseSpeed` (algo más que la nave) durante chaseTime s.
+    //  2) Precipitador: de 2 a 3 embestidas ("balas") a `rushSpeed` cuando está a menos de `range`: el rumbo apunta al jugador con un
+    //     error de `aimMin`..`aimMax` rad (nunca perfecto: hay que moverse mucho o usar el impulso); mantiene rumbo `hold` s y tras
+    //     `recoverTime` s vuelve a apuntar. Luego vuelve a perseguidor, y así.
+    osc: { chaseSpeed: 340, rushSpeed: 650, range: 340, hold: 0.8, cooldown: 0.25, recoverTime: 0.4, recoverTurn: 0.5, decel: 700,
+           aimMin: 0.06, aimMax: 0.36, chaseTime: [2.5, 4.5], rushes: [2, 3] },
   },
 
   // Forma mutada de la Espina al bajar del 20 % de vida.
@@ -31,8 +38,9 @@ G.data.enemies = {
     radius: 13, hp: 30, speed: 220, accel: 420, turnRate: 240,
     contactDmg: 8, credits: 4, threat: true,
     ai: 'kiteShooter', keepDistance: [350, 450],
-    weapon: { dmg: 8, interval: 1.5, projSpeed: 450, range: 700, spread: 4, radius: 5, color: '#ffae4a' },
-    onLowHp: { threshold: 0.2, transformTo: 'strainFrenetico' },
+    // Débil de cuerpo pero de disparos fuertes. Al bajar del 20 % muta en un Strain idéntico a los normales (oscilante) con `hpMult` veces su vida.
+    weapon: { dmg: 16, interval: 1.1, projSpeed: 560, range: 760, spread: 3, radius: 5, color: '#ffae4a' },
+    onLowHp: { threshold: 0.2, transformTo: 'strain', hpMult: 4 },
   },
 
   cardo: {
@@ -143,11 +151,140 @@ G.data.enemies = {
     ai: 'chaser', ability: 'fuse',
     fuse: { trigger: 70, delay: 1, radius: 140, dmg: 50 },
   },
+
+  // ---------- De misión (Fase 6) ----------
+  // Nivel 1: el primer Incursor que ve la humanidad. Strain con HP ×5, más grande; no se destruye al chocar.
+  strainElite: {
+    name: 'Strain de élite', shape: 'strain', color: '#ff2fa0',
+    radius: 15, hp: 60, speed: 300, accel: 700, turnRate: 150,
+    contactDmg: 18, credits: 40, threat: true,
+    ai: 'chaser', trail: true,
+  },
+
+  // PROVISIONAL (Fase 6): Matriz Enjambre simplificada para el secundario del nivel 2. Duerme hasta que la
+  // dañan o el jugador se acerca; entonces abre sus 2 aberturas y suelta Strains (recibe ×1,5 de daño mientras genera).
+  // La Fase 7 la completa (DISENO 3.3).
+  matrizEnjambre: {
+    name: 'Matriz Enjambre', shape: 'matriz', color: '#d04fff',
+    radius: 48, hp: 600, speed: 50, accel: 60, turnRate: 30,
+    contactDmg: 25, credits: 80, threat: true,
+    ai: 'drifter', ability: 'spawner', dormant: true,
+    spawner: { type: 'strain', count: 4, interval: 5, max: 20, open: 1.2, openDmg: 1.5, wakeRadius: 650 },
+  },
+
+  // ---------- Nodrizas (Fase 7, DISENO 3.3) ----------
+  // `children`: enemigos que nacen pegados a la nodriza (G.Enemy.parent) y mueren con ella.
+  // Las aberturas (open/openDmg) se abren al generar: ×1,5 de daño mientras están abiertas.
+  matrizArtillera: {
+    name: 'Matriz Artillera', shape: 'matriz', color: '#ff8a3c',
+    radius: 52, hp: 900, speed: 40, accel: 50, turnRate: 25,
+    contactDmg: 25, credits: 120, threat: true,
+    ai: 'drifter', ability: 'spawner',
+    spawner: { groups: [{ type: 'espina', count: 2, interval: 8 }, { type: 'cardo', count: 1, interval: 16, delay: 3 }],
+      max: 10, open: 1.2, openDmg: 1.5, wakeRadius: 700 },
+    children: [{ type: 'torretaMatriz', dx: -6, dy: -34 }, { type: 'torretaMatriz', dx: -6, dy: 34 }],
+  },
+  matrizFocal: {
+    name: 'Matriz Focal', shape: 'matriz', color: '#ffd24a',
+    radius: 54, hp: 1000, speed: 35, accel: 45, turnRate: 25,
+    contactDmg: 25, credits: 140, threat: true,
+    ai: 'drifter', ability: 'spawner', ability2: 'sweepBeam',
+    spawner: { groups: [{ type: ['lumen', 'marcador'], count: 1, interval: 12, max: 4 }, { type: 'strain', count: 3, interval: 8, delay: 2, max: 9 }],
+      max: 12, open: 1.2, openDmg: 1.5, wakeRadius: 700 },
+    sweep: { period: 10, dps: 15, length: 700, width: 7, color: '#ffd24a' },
+  },
+  matrizSembradora: {
+    name: 'Matriz Sembradora', shape: 'matriz', color: '#e0c060',
+    radius: 50, hp: 800, speed: 60, accel: 70, turnRate: 30,
+    contactDmg: 25, credits: 120, threat: true,
+    ai: 'drifter', ability: 'spawner', ability2: 'mines',
+    spawner: { groups: [{ type: 'sembrador', count: 1, interval: 15 }], max: 3, open: 1.2, openDmg: 1.5, wakeRadius: 700 },
+    mines: { interval: 2, max: 14 },
+  },
+  matrizSimbionte: {
+    name: 'Matriz Simbionte', shape: 'matriz', color: '#7dffb0',
+    radius: 56, hp: 1200, speed: 30, accel: 40, turnRate: 20,
+    contactDmg: 25, credits: 150, threat: true,
+    ai: 'drifter', ability: 'spawner',
+    spawner: { groups: [{ type: 'parasito', count: 3, interval: 10, max: 8 }, { type: 'acechador', count: 1, interval: 14, delay: 4, max: 3 }],
+      max: 10, open: 1.2, openDmg: 1.5, wakeRadius: 700 },
+    children: [{ type: 'egidaAcoplada', dx: 18, dy: 0 }],
+  },
+  // Defensas pegadas a las nodrizas.
+  torretaMatriz: {
+    name: 'Torreta', shape: 'torreta', color: '#ffb070',
+    radius: 11, hp: 60, speed: 0, accel: 0, turnRate: 200,
+    contactDmg: 0, noContact: true, credits: 8,
+    ai: 'turret',
+    weapon: { dmg: 9, interval: 1.4, projSpeed: 480, range: 760, spread: 3, radius: 5, color: '#ffb070' },
+  },
+  egidaAcoplada: {
+    name: 'Égida', shape: 'egida', color: '#6fb7ff',
+    radius: 14, hp: 90, speed: 0, accel: 0, turnRate: 120,
+    contactDmg: 0, noContact: true, credits: 15,
+    ai: 'turret', ability: 'shieldAura',
+    aura: { radius: 200, reduction: 0.5, color: '#6fb7ff' },
+  },
+
+  // ---------- Clase Legionario (Fase 7, DISENO 3.4) ----------
+  // Naves "espejo" con nombre propio. legion: habilidades que usa (G.AI.legion). `mirror` = copia la mejor nave que
+  // tenga el jugador (Game.mirrorShip): casco, escudo, velocidad y un sistema (G.Game.setupLegion).
+  legionario1: {
+    name: 'Vástago', title: 'Legionario I — Vástago', shape: 'legionario', color: '#ff9a7a',
+    radius: 13, hp: 70, speed: 250, accel: 520, turnRate: 360,
+    contactDmg: 8, credits: 150, threat: true, mini: true,
+    ai: 'legion', keepDistance: [300, 460],
+    legion: { dodge: true },
+    weapon: { dmg: 6, interval: 0.55, projSpeed: 620, range: 760, spread: 3, radius: 4, color: '#ffb59a', twin: true },
+  },
+  legionario2: {
+    name: 'Réplica', title: 'Legionario II — Réplica', shape: 'legionario', color: '#ff7ab0',
+    radius: 14, hp: 100, speed: 280, accel: 560, turnRate: 420,
+    contactDmg: 8, credits: 300, threat: true, mini: true,
+    ai: 'legion', keepDistance: [320, 480],
+    legion: { dodge: true, shield: true, mirror: true, drones: 2 },
+    weapon: { dmg: 7, interval: 0.5, projSpeed: 650, range: 780, spread: 3, radius: 4, color: '#ffa0d0', twin: true },
+  },
+  dronLegion: {
+    name: 'Vant hostil', shape: 'dron', color: '#ff9acb',
+    radius: 6, hp: 18, speed: 300, accel: 800, turnRate: 360,
+    contactDmg: 0, noContact: true, credits: 5,
+    ai: 'wingman',
+    weapon: { dmg: 3, interval: 0.9, projSpeed: 520, range: 520, spread: 4, radius: 3, color: '#ff9acb' },
+  },
+
+  // Dianas del campo de tiro (D1): estáticas, inofensivas y sin créditos.
+  diana: {
+    name: 'Diana', shape: 'diana', color: '#6fe6ff',
+    radius: 16, hp: 20, speed: 0, accel: 0, turnRate: 0,
+    contactDmg: 0, noContact: true, credits: 0,
+    ai: 'drifter',
+  },
 };
+
+// Drones de práctica de Farlon (nivel 3, campo de pruebas): inofensivos (daño mínimo, sin créditos ni códice al ser `holo`).
+//  dianaMovil  : diana que se desplaza sola dentro de su zona (IA 'wanderer'): hay que anticipar el disparo.
+//  dianaStrain : imita al Strain (oscilante: persigue y embiste) pero más lento y casi sin daño.
+//  dianaEspina : imita a la Espina (se mantiene a distancia y dispara) con un arma débil; no muta.
+G.data.enemies.dianaMovil = {
+  name: 'Diana móvil', shape: 'diana', color: '#6fe6ff',
+  radius: 16, hp: 20, speed: 170, accel: 400, turnRate: 0,
+  contactDmg: 0, noContact: true, credits: 0,
+  ai: 'wanderer', wander: { radius: 420, reach: 60 },
+};
+G.data.enemies.dianaStrain = Object.assign({}, G.data.enemies.strain, {
+  name: 'Dron Strain (práctica)', color: '#6fe6ff', contactDmg: 3, credits: 0, markable: false,
+  osc: Object.assign({}, G.data.enemies.strain.osc, { chaseSpeed: 250, rushSpeed: 480 }),
+});
+G.data.enemies.dianaEspina = Object.assign({}, G.data.enemies.espina, {
+  name: 'Dron Espina (práctica)', color: '#6fe6ff', contactDmg: 2, credits: 0, threat: false, onLowHp: null,
+  weapon: Object.assign({}, G.data.enemies.espina.weapon, { dmg: 4, interval: 1.7, color: '#8ff0ff' }),
+});
 
 // Orden del selector de pruebas (Z/X + G).
 G.data.enemyOrder = ['strain', 'espina', 'cardo', 'hidra', 'vortice', 'lumen', 'marcador', 'arpon',
-  'sembrador', 'parasito', 'egida', 'medula', 'acechador', 'bulbo'];
+  'sembrador', 'parasito', 'egida', 'medula', 'acechador', 'bulbo', 'strainElite', 'matrizEnjambre',
+  'matrizArtillera', 'matrizFocal', 'matrizSembradora', 'matrizSimbionte', 'legionario1', 'legionario2'];
 
 // Minas del Sembrador (DISENO.md 3.1).
 G.data.mines = {

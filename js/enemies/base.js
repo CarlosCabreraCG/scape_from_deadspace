@@ -20,6 +20,44 @@ G.Enemy = class {
     this.scanT = 0;     // > 0: marcado por el escaneo (visible en minimapa)
     this.moveMult = 1;  // las habilidades lo bajan mientras cargan/disparan
     this.ab = {};       // estado de la habilidad especial
+    this.ab2 = {};      // estado de la segunda habilidad (def.ability2: nodrizas con haz o minas además de las crías)
+    this.parent = null; // enemigo al que va pegado (torretas y Égida de las nodrizas); muere con él
+    this.shieldHp = 0;  // escudo pasivo (legionarios espejo); se regenera tras unos segundos sin daño
+    this.shieldMax = 0; this.shieldDelay = 0;
+    this.baseMove = 1;  // multiplicador de velocidad fijo (legionarios que copian una nave)
+    // Campos que otros módulos rellenan después: declararlos aquí mantiene todos los enemigos con la misma forma
+    // (si no, el motor los trata como objetos distintos y el acceso a sus propiedades se vuelve lento).
+    this.kidGroup = -1;     // grupo de la nodriza que lo generó
+    this.decoy = 0;         // señuelo de Asil: 0 sin decidir, 1 ignora, 2 la persigue
+    this.owner = null;      // legionario dueño del vant
+    this.orbitOff = 0; this.orbitA = 0;
+    this.lg = null;         // estado de las habilidades del legionario
+    this.legionCfg = null;
+    this.stalk = null;      // estado del Acechador
+    this.wn = null;         // estado de la diana móvil (punto de origen y destino)
+    this.markOn = false;    // Marcador activo
+    this.holo = false;      // holograma del simulador
+    this.wakeRadius = 0;    // distancia a la que despierta (0 = la de su definición)
+    this.noSuicide = false; // aunque su tipo sea kamikaze, no muere al chocar (rebota): el primer Strain del nivel 1
+    this.speedMult = 1;     // multiplicador de velocidad de esta unidad (el primer Strain del nivel 1 es lento)
+    this.osc = this.def.osc || null;   // comportamiento oscilante perseguidor/precipitador (G.AI.oscillator); la misión puede sustituirlo
+    this.mode = 0;          // 0 sin iniciar · 1 perseguidor · 2 precipitador
+    this.modeT = 0;         // s que quedan de perseguidor
+    this.rushLeft = 0;      // embestidas que le quedan en este turno de precipitador
+    this.rushT = 0;         // s que quedan de la embestida en curso (rumbo fijo)
+    this.rushCd = 0;        // s hasta poder embestir otra vez
+    this.recoverT = 0;      // s con giro reducido tras una embestida
+    this.hold = false;      // quieto, sin IA (lo mueve el guion: aparición del primer Strain)
+    this.rock = null;       // asteroide en el que está escondido (Strain latente); null = a la vista
+    // Jefes (js/bosses/bossbase.js): el cuerpo es un enemigo "fantasma" (def.noHit) y las partes van pegadas (parent).
+    this.bs = null;         // estado del jefe (fases, ataques, partes)
+    this.bsOpts = null;     // ajustes de la misión sobre el jefe ({ passive, torpedoOnly })
+    this.immune = false;    // las partes protegidas (núcleos cerrados) ignoran el daño
+    this.open = false;      // núcleo abierto (vulnerable al torpedo)
+    this.damageMult = 1;    // multiplicador de daño recibido (placas que protegen al núcleo)
+    this.awake = !this.def.dormant; // los dormidos (Matriz del nivel 2) despiertan al recibir daño o al acercarse el jugador
+    this.target = null; // objetivo de misión en lugar del jugador (ver G.AI.targetOf)
+    this.tag = null;    // etiqueta de misión (pasos killAll / boss)
 
     // Auras (se recalculan cada paso en Game.applyAuras)
     this.protectedBy = null;
@@ -44,14 +82,26 @@ G.Enemy = class {
     this.defId = defId;
     this.def = G.data.enemies[defId];
     this.radius = this.def.radius;
+    this.ghost = !!this.def.noHit;   // cuerpo de jefe: no recibe disparos (copia plana: se consulta en los bucles calientes)
   }
 
   // ¿Se ve? (los camuflados solo de cerca, escaneados o justo después de atacar/recibir daño)
   isVisible(game) {
+    if (this.rock) return this.scanT > 0;   // escondido en un asteroide: solo se ve escaneado
     if (!this.def.stealth) return true;
     if (this.scanT > 0 || this.revealT > 0) return true;
     const p = game.player;
     return G.vec.dist(this.x, this.y, p.x, p.y) < this.def.revealRadius;
+  }
+
+  // Sale de su asteroide (Strain latente): despierta y se lanza hacia el jugador.
+  emerge(game) {
+    this.awake = true;
+    if (!this.rock) return;
+    if (this.rock.host === this) this.rock.host = null;
+    this.rock = null;
+    game.particles.burst(this.x, this.y, 8, 40, 180, 0.3, 2, '#c8b8a0', 'spark');
+    this.face(game.player.x, game.player.y);
   }
 
   face(x, y) {
@@ -74,8 +124,41 @@ G.Enemy = class {
       return;
     }
 
+    // Acoplado a otro enemigo (torretas y Égida de las nodrizas): va en su casco y no se mueve solo.
+    if (this.parent) {
+      const P = this.parent;
+      if (!P.alive) { this.die(game, false); return; }
+      if (P.tag && !this.tag) this.tag = P.tag + 'Hijo';
+      const c = Math.cos(P.angle), s = Math.sin(P.angle);
+      this.x = P.x + this.offX * c - this.offY * s;
+      this.y = P.y + this.offX * s + this.offY * c;
+      this.vx = P.vx; this.vy = P.vy;
+      if (!P.awake) return;
+      G.AI[this.def.ai](this, dt, game);
+      if (this.def.ability) this.runAbility(this.def.ability, 'ab', dt, game);
+      return;
+    }
+
+    if (this.hold) { this.vx = this.vy = 0; this.speed = 0; return; }   // el guion lo mueve
+
+    // Dormido (guardias de misión, nodrizas): quieto hasta que el jugador se acerca o lo dañan.
+    if (!this.awake) {
+      const p = game.player, wr = this.wakeRadius || (this.def.spawner && this.def.spawner.wakeRadius) || 700;
+      if (p.alive && G.vec.dist(this.x, this.y, p.x, p.y) < wr) { this.awake = true; this.emerge(game); }
+      else {
+        this.vx *= 0.9; this.vy *= 0.9;
+        this.x += this.vx * dt; this.y += this.vy * dt;
+        return;
+      }
+    }
+
     G.AI[this.def.ai](this, dt, game);
     if (this.def.ability) G.EnemyAbilities[this.def.ability].update(this, dt, game);
+    if (this.def.ability2 && this.alive) this.runAbility(this.def.ability2, 'ab2', dt, game);
+    if (this.shieldMax > 0) {
+      if (this.shieldDelay > 0) this.shieldDelay -= dt;
+      else this.shieldHp = Math.min(this.shieldMax, this.shieldHp + this.shieldMax * 0.12 * dt);
+    }
     if (!this.alive) return;
     this.x += this.vx * dt;
     this.y += this.vy * dt;
@@ -86,9 +169,31 @@ G.Enemy = class {
     }
   }
 
+  // Ejecuta una habilidad guardando su estado en e[slot] (ab o ab2): las habilidades leen e.ab.
+  runAbility(name, slot, dt, game) {
+    const A = G.EnemyAbilities[name];
+    if (!A) return;
+    const keep = this.ab;
+    this.ab = this[slot];
+    A.update(this, dt, game);
+    this[slot] = this.ab; this.ab = keep;
+  }
+
   takeDamage(amount, game) {
-    if (!this.alive) return;
+    if (!this.alive || this.ghost) return;
+    if (this.immune) { this.flash = 0.04; return; }
+    amount *= this.damageMult;
+    if (this.def.legion) amount = G.AI.legionHit(this, amount, game);
+    if (this.shieldHp > 0) {            // escudo pasivo: absorbe primero
+      const abs = Math.min(this.shieldHp, amount);
+      this.shieldHp -= abs; amount -= abs; this.shieldDelay = 3;
+      if (amount <= 0) { this.flash = 0.05; return; }
+    }
     if (this.protectedBy && this.protectedBy.alive) amount *= 1 - this.protectedBy.def.aura.reduction;
+    if (this.ab.openT > 0 && this.def.spawner) amount *= this.def.spawner.openDmg; // nodriza con las aberturas abiertas
+    this.awake = true;
+    if (this.rock) this.emerge(game);
+    if (this.osc && game.strains) game.strains.alert(this);   // los Strains latentes cercanos lo notan
     this.hp -= amount;
     this.flash = 0.08;
     this.revealT = Math.max(this.revealT, 0.4);
@@ -101,7 +206,14 @@ G.Enemy = class {
 
   transform(defId, game) {
     this.transformed = true;
+    const old = this.def, mult = old.onLowHp && old.onLowHp.hpMult;
     this.setDef(defId);
+    if (mult) {   // el nuevo cuerpo llega con la vida completa de su tipo (x mult) y el comportamiento de los de su especie
+      this.maxHp = this.def.hp * (this.maxHp / old.hp) * mult; this.hp = this.maxHp;
+      this.osc = this.def.osc || null;
+      if (this.osc) this.mode = 0;   // al azar: perseguidor o precipitador, como el resto
+      this.credits = this.def.credits || this.credits;
+    }
     const p = game.player;
     this.face(p.x, p.y);
     this.speed = this.def.speed * 0.4;
@@ -118,6 +230,7 @@ G.Enemy = class {
     if (byPlayer) {
       game.credits += this.credits;
       game.kills++;
+      if (game.killsByType && !this.holo) game.killsByType[this.defId] = (game.killsByType[this.defId] || 0) + 1;
     }
     // Bulbo: deja una detonación retardada (también si lo mata el jugador demasiado cerca).
     const F = this.def.fuse;
@@ -128,9 +241,12 @@ G.Enemy = class {
   drawAbility(ctx, game) {
     const A = this.def.ability && G.EnemyAbilities[this.def.ability];
     if (A && A.draw) A.draw(ctx, this, game);
+    const B = this.def.ability2 && G.EnemyAbilities[this.def.ability2];
+    if (B && B.draw) { const keep = this.ab; this.ab = this.ab2; B.draw(ctx, this, game); this.ab = keep; }
   }
 
   draw(ctx, alpha, game) {
+    if (this.rock && this.scanT <= 0) return;   // escondido en un asteroide
     const x = this.prevX + (this.x - this.prevX) * alpha;
     const y = this.prevY + (this.y - this.prevY) * alpha;
     const col = this.flash > 0 ? '#ffffff' : this.def.color;
@@ -138,6 +254,7 @@ G.Enemy = class {
 
     ctx.save();
     ctx.translate(x, y);
+    if (this.holo) ctx.globalAlpha = 0.55 + 0.15 * Math.sin(game.time * 20); // holograma del simulador
     if (hidden) {
       // Camuflado: solo un leve reflejo
       ctx.globalAlpha = 0.07 + 0.05 * Math.sin(game.time * 9 + this.x);
@@ -146,7 +263,7 @@ G.Enemy = class {
       ctx.globalAlpha = 0.14;
       ctx.fillStyle = this.def.color;
       ctx.beginPath(); ctx.arc(0, 0, this.radius * 1.9, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = this.holo ? 0.6 : 1;
       if (this.protectedBy && this.protectedBy.alive) {
         ctx.strokeStyle = 'rgba(111,183,255,0.6)';
         ctx.lineWidth = 2;
@@ -167,6 +284,28 @@ G.Enemy = class {
     ctx.rotate(this.angle);
     (G.EnemyShapes[this.def.shape] || G.EnemyShapes.blob)(ctx, this, col, game.time);
     ctx.restore();
+
+    // Nombre propio (legionarios) y escudo pasivo
+    if (!hidden && this.def.title) {
+      ctx.save();
+      ctx.font = '11px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = this.def.color;
+      ctx.fillText(this.def.title, x, y - this.radius - 20);
+      ctx.restore();
+    }
+    if (!hidden && this.shieldHp > 0) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(120,200,255,${0.25 + 0.5 * this.shieldHp / this.shieldMax})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, this.radius + 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    if (!hidden && this.lg && this.lg.shieldT > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(160,230,255,0.9)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, y, this.radius + 10, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
 
     // Barra de vida si está dañado
     if (!hidden && this.hp < this.maxHp) {

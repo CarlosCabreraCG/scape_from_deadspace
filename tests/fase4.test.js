@@ -6,6 +6,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const files = [...html.matchAll(/src="(js\/[^"]+)"/g)].map((m) => m[1])
   .filter((f) => !/main\.js|input\.js|loop\.js|debug\.js|starfield\.js|hud\.js|minimap\.js/.test(f));
 for (const f of files) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+G.dev = true;   // esta prueba usa las teclas de depuración (Z/X/G/K...)
 
 const keys = new Set(), pressedOnce = new Set(); const mouse = [false, false, false], mousePr = [false, false, false];
 const input = {
@@ -92,10 +93,10 @@ e = freeze(spawn('marcador', 600, 0)); e.ab.t = 0.01; e.ab.cycleOn = false;
 step(3);
 check('Marca al jugador con línea de visión', game.marked && e.markOn);
 const s1 = spawn('strain', -700, 0); step(45);
-check('Strains cerca: +35 % velocidad', Math.abs(s1.speed - 340 * 1.35) < 1, `v=${s1.speed.toFixed(0)}`);
+check('Strains cerca: +35 % velocidad', Math.abs(s1.speed - G.data.enemies.strain.osc.chaseSpeed * 1.35) < 1, `v=${s1.speed.toFixed(0)}`);
 e.die(game, true); s1.die(game, true); step(2);
 const s2 = spawn('strain', -700, 0); step(45);
-check('Sin Marcador, velocidad normal', Math.abs(s2.speed - 340) < 1, `v=${s2.speed.toFixed(0)}`);
+check('Sin Marcador, velocidad normal', Math.abs(s2.speed - G.data.enemies.strain.osc.chaseSpeed) < 1, `v=${s2.speed.toFixed(0)}`);
 
 console.log('--- Arpón ---');
 p = fresh(); p.hull = p.hullMax = 1e6;
@@ -197,6 +198,8 @@ check('Sin fuego amigo: la explosión no daña a otros enemigos', other.hp === o
 console.log('--- Sin fuego amigo (proyectiles) ---');
 p = fresh(); p.hull = p.hullMax = 1e6;
 const shooter = freeze(spawn('espina', 600, 0)), shield = freeze(spawn('cardo', 300, 0));
+// Sin dispersión: con ±4° a 600 px la Espina podía fallar todos sus disparos y la prueba fallaba a veces.
+shooter.def = Object.assign({}, shooter.def, { weapon: Object.assign({}, shooter.def.weapon, { spread: 0 }) });
 shield.def = Object.assign({}, shield.def, { weapon: null, ability: null });
 step(60 * 4);
 check('Los disparos enemigos atraviesan a sus aliados', shield.hp === shield.maxHp && p.hull < 1e6);

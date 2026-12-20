@@ -2,19 +2,28 @@
 G.WorldMap = class {
   constructor(def) {
     this.def = def;
-    this.w = def.w;
+    this.w = def.w;          // ZONA DE MISIÓN: (0,0)..(w,h). Los guiones de misión usan estas coordenadas.
     this.h = def.h;
+    // Zona jugable = zona de misión + anillo explorable. La línea roja (difusa) es su borde.
+    const W = G.data.world;
+    this.cell = W.cell;
+    this.margin = W.margin * W.cell;
+    this.minX = -this.margin; this.minY = -this.margin;
+    this.maxX = this.w + this.margin; this.maxY = this.h + this.margin;
+    this.hardPad = W.hardPad;   // tope duro por fuera de la línea roja
     this.grid = new G.SpatialGrid(256);   // solo asteroides (estáticos: se rellena una vez)
     this.asteroids = [];
-    this.pois = (def.pois || []).map((p) => Object.assign({}, p, { discovered: !!p.discovered, t: Math.random() * 10 }));
+    // POI: hidden = no se dibuja hasta descubrirlo; scanOnly = solo lo descubre el escáner (no al acercarse); glow = brilla unos s tras cada pulso
+    this.pois = (def.pois || []).map((p) => Object.assign({}, p, { discovered: !!p.discovered, t: Math.random() * 10, glowT: 0 }));
     this.pickups = [];
-    for (const pk of def.pickups || []) this.addPickup(pk.kind, pk.x, pk.y, pk.value, pk.item);
+    for (const pk of def.pickups || []) this.addPickup(pk.kind, pk.x, pk.y, pk.value, pk.item, pk.hidden);
     this.generateAsteroids();
+    this.generateOuterAsteroids();
 
-    // Exploración (para el mapa grande): celdas de 500 px.
-    this.exploreCell = 500;
-    this.ecols = Math.ceil(this.w / this.exploreCell);
-    this.erows = Math.ceil(this.h / this.exploreCell);
+    // Exploración (para el mapa grande): cuadros de 500 px sobre toda la zona jugable (origen en minX, minY).
+    this.exploreCell = W.cell;
+    this.ecols = Math.ceil((this.maxX - this.minX) / this.exploreCell);
+    this.erows = Math.ceil((this.maxY - this.minY) / this.exploreCell);
     this.explored = new Uint8Array(this.ecols * this.erows);
     this._exploreT = 0;
     this._near = [];
@@ -23,10 +32,22 @@ G.WorldMap = class {
 
   poi(id) { return this.pois.find((p) => p.id === id); }
 
-  addPickup(kind, x, y, value = 0, item = null) {
-    const pk = { kind, x, y, value, item, alive: true, bob: Math.random() * 6, scanT: 0 };
+  // hidden: no se ve ni se puede recoger hasta que lo revela el escaneo (muestras del nivel 2).
+  // weak (con hidden): señal débil. El escaneo lejano solo marca una zona aproximada (pk.hint, durante pk.hintT s);
+  // hay que escanear de cerca (< 450 px) para que aparezca de verdad (piezas Axion del nivel 4).
+  addPickup(kind, x, y, value = 0, item = null, hidden = false, weak = false) {
+    const pk = { kind, x, y, value, item, hidden: !!hidden, weak: !!weak, hint: null, hintT: 0, revealed: false, alive: true, bob: Math.random() * 6, scanT: 0 };
     this.pickups.push(pk);
     return pk;
+  }
+
+  // Quita los asteroides que tapan un punto (objetos de misión y anillos tienen que poder alcanzarse).
+  clearAsteroids(x, y, r) {
+    const keep = this.asteroids.filter((a) => G.vec.dist(a.x, a.y, x, y) > a.r + r);
+    if (keep.length === this.asteroids.length) return;
+    this.asteroids = keep;
+    this.grid = new G.SpatialGrid(256);   // la rejilla de colisiones es estática: se rehace sin los retirados
+    for (const ast of keep) this.grid.insert(ast);
   }
 
   // --- Generación determinista de asteroides (en cúmulos + dispersos) ---
@@ -70,14 +91,70 @@ G.WorldMap = class {
       const nc = Math.floor(rng() * 3);
       for (let i = 0; i < nc; i++) craters.push((rng() - 0.5) * r, (rng() - 0.5) * r, r * (0.12 + rng() * 0.15));
       const shade = 70 + Math.floor(rng() * 40);
+      const rot = rng() * Math.PI * 2, spin = (rng() - 0.5) * 0.25;
+      // Asteroides de hielo (misión 10): destructibles (HP 60) y sueltan cubos. Solo consumen rng() si el mapa los pide.
+      const ice = A.iceFrac ? rng() < A.iceFrac : false;
       const ast = {
-        x, y, r, radius: r * 0.92, verts, craters,
-        rot: rng() * Math.PI * 2, spin: (rng() - 0.5) * 0.25,
-        fill: `rgb(${shade},${shade - 8},${shade - 18})`,
-        edge: `rgb(${shade + 40},${shade + 32},${shade + 20})`,
+        x, y, r, radius: r * 0.92, verts, craters, rot, spin, ice, hp: ice ? 60 : Infinity,
+        fill: ice ? `rgb(${shade + 10},${shade + 60},${shade + 90})` : `rgb(${shade},${shade - 8},${shade - 18})`,
+        edge: ice ? 'rgb(200,240,255)' : `rgb(${shade + 40},${shade + 32},${shade + 20})`,
       };
       this.asteroids.push(ast);
       this.grid.insert(ast);
+    }
+  }
+
+  // Asteroides del anillo exterior (fuera de la zona de misión). Usa su propia semilla para no alterar
+  // la disposición de la zona de misión. Densidad y tope en G.data.world.
+  generateOuterAsteroids() {
+    const def = this.def, A = def.asteroids, W = G.data.world;
+    if (!A || !A.count) return;
+    const missionArea = this.w * this.h;
+    const ringArea = (this.maxX - this.minX) * (this.maxY - this.minY) - missionArea;
+    const total = Math.min(W.outerAsteroidMax, Math.round(A.count / missionArea * ringArea * W.outerAsteroidDensity));
+    const rng = G.util.rng((def.seed || 1) + 7919);
+    const near = [];
+    let made = 0, tries = 0;
+    while (made < total && tries < total * 20) {
+      tries++;
+      const x = this.minX + rng() * (this.maxX - this.minX), y = this.minY + rng() * (this.maxY - this.minY);
+      if (x >= 0 && x <= this.w && y >= 0 && y <= this.h) continue;   // dentro de la zona de misión: ya generada
+      const r = A.minR + (A.maxR - A.minR) * rng() * rng();
+      if (x < this.minX + r + 50 || y < this.minY + r + 50 || x > this.maxX - r - 50 || y > this.maxY - r - 50) continue;
+      this.grid.query(x, y, r + 100, near);
+      let bad = false;
+      for (const n of near) if (G.vec.dist(x, y, n.x, n.y) < n.r + r + 12) { bad = true; break; }
+      if (bad) continue;
+      const nv = 9 + Math.floor(rng() * 5), verts = [];
+      for (let i = 0; i < nv; i++) { const a = (i / nv) * Math.PI * 2, rr = r * (0.82 + rng() * 0.28); verts.push(Math.cos(a) * rr, Math.sin(a) * rr); }
+      const shade = 70 + Math.floor(rng() * 40);
+      const rot = rng() * Math.PI * 2, spin = (rng() - 0.5) * 0.25;
+      const ast = { x, y, r, radius: r * 0.92, verts, craters: [], rot, spin, ice: false, hp: Infinity,
+        fill: `rgb(${shade},${shade - 8},${shade - 18})`, edge: `rgb(${shade + 40},${shade + 32},${shade + 20})` };
+      this.asteroids.push(ast);
+      this.grid.insert(ast);
+      made++;
+    }
+  }
+
+  // ¿Está dentro de la zona jugable (dentro de la línea roja)?
+  inPlayable(x, y) { return x >= this.minX && x <= this.maxX && y >= this.minY && y <= this.maxY; }
+
+  // Fichas coleccionables: posiciones deterministas en el anillo exterior. owned: ids ya conseguidos (no aparecen).
+  placeTokens(mapId, owned) {
+    const def = this.def, n = def.tokens === undefined ? G.data.world.tokensDefault : def.tokens;
+    const rng = G.util.rng((def.seed || 1) + 31337);
+    for (let i = 0; i < n; i++) {
+      let x = 0, y = 0;
+      for (let t = 0; t < 200; t++) {
+        x = this.minX + 800 + rng() * (this.maxX - this.minX - 1600);
+        y = this.minY + 800 + rng() * (this.maxY - this.minY - 1600);
+        if (!(x >= -1000 && x <= this.w + 1000 && y >= -1000 && y <= this.h + 1000) && this.isFree(x, y, 60)) break;
+      }
+      const id = mapId + '#' + i;
+      if (owned && owned.includes(id)) continue;
+      const pk = this.addPickup('item', x, y, 1, 'ficha');
+      pk.tokenId = id;
     }
   }
 
@@ -91,8 +168,10 @@ G.WorldMap = class {
       if (!pk.alive) continue;
       pk.bob += dt;
       if (pk.scanT > 0) pk.scanT -= dt;
-      if (!p.alive) continue;
+      if (pk.hintT > 0) pk.hintT -= dt;
+      if (!p.alive || (pk.hidden && !pk.revealed)) continue;
       const dx = p.x - pk.x, dy = p.y - pk.y, d = Math.sqrt(dx * dx + dy * dy);
+      if (!game.canCollect(pk)) continue;   // p. ej. ya lleva 10 cubos de hielo
       if (d < 26) { pk.alive = false; game.collectPickup(pk); }
       else if (d < 150) { const s = 420 * dt / d; pk.x += dx * s; pk.y += dy * s; }
     }
@@ -101,7 +180,8 @@ G.WorldMap = class {
     // POIs: se descubren al acercarse
     for (const poi of this.pois) {
       poi.t += dt;
-      if (!poi.discovered && p.alive && G.vec.dist(p.x, p.y, poi.x, poi.y) < 700) game.discoverPoi(poi);
+      if (poi.glowT > 0) poi.glowT -= dt;
+      if (!poi.discovered && !poi.scanOnly && p.alive && G.vec.dist(p.x, p.y, poi.x, poi.y) < 700) game.discoverPoi(poi);
     }
 
     // Exploración
@@ -109,26 +189,28 @@ G.WorldMap = class {
     if (this._exploreT <= 0 && p.alive) {
       this._exploreT = 0.25;
       const c = this.exploreCell, R = 1000;
-      const x0 = Math.max(0, Math.floor((p.x - R) / c)), x1 = Math.min(this.ecols - 1, Math.floor((p.x + R) / c));
-      const y0 = Math.max(0, Math.floor((p.y - R) / c)), y1 = Math.min(this.erows - 1, Math.floor((p.y + R) / c));
+      const px = p.x - this.minX, py = p.y - this.minY;
+      const x0 = Math.max(0, Math.floor((px - R) / c)), x1 = Math.min(this.ecols - 1, Math.floor((px + R) / c));
+      const y0 = Math.max(0, Math.floor((py - R) / c)), y1 = Math.min(this.erows - 1, Math.floor((py + R) / c));
       for (let cy = y0; cy <= y1; cy++) {
         for (let cx = x0; cx <= x1; cx++) {
-          if (G.vec.dist(p.x, p.y, (cx + 0.5) * c, (cy + 0.5) * c) < R + c * 0.5) this.explored[cy * this.ecols + cx] = 1;
+          if (G.vec.dist(px, py, (cx + 0.5) * c, (cy + 0.5) * c) < R + c * 0.5) this.explored[cy * this.ecols + cx] = 1;
         }
       }
     }
 
-    this.edgeWarning = p.alive && (p.x < 400 || p.y < 400 || p.x > this.w - 400 || p.y > this.h - 400);
+    this.edgeWarning = p.alive && !this.inPlayable(p.x, p.y);   // fuera de la línea roja
   }
 
   // --- Colisiones ---
   // Mantiene un objeto dentro de los límites. bounce: fracción de velocidad que rebota.
   clampToBounds(o, bounce = 0.3) {
-    const r = o.radius || 0;
-    if (o.x < r) { o.x = r; if (o.vx < 0) o.vx = -o.vx * bounce; }
-    if (o.y < r) { o.y = r; if (o.vy < 0) o.vy = -o.vy * bounce; }
-    if (o.x > this.w - r) { o.x = this.w - r; if (o.vx > 0) o.vx = -o.vx * bounce; }
-    if (o.y > this.h - r) { o.y = this.h - r; if (o.vy > 0) o.vy = -o.vy * bounce; }
+    const r = o.radius || 0, pad = this.hardPad;
+    const x0 = this.minX - pad + r, y0 = this.minY - pad + r, x1 = this.maxX + pad - r, y1 = this.maxY + pad - r;
+    if (o.x < x0) { o.x = x0; if (o.vx < 0) o.vx = -o.vx * bounce; }
+    if (o.y < y0) { o.y = y0; if (o.vy < 0) o.vy = -o.vy * bounce; }
+    if (o.x > x1) { o.x = x1; if (o.vx > 0) o.vx = -o.vx * bounce; }
+    if (o.y > y1) { o.y = y1; if (o.vy > 0) o.vy = -o.vy * bounce; }
   }
 
   // Jugador contra asteroides: lo saca, rebota y aplica daño si el choque es fuerte.
@@ -167,6 +249,33 @@ G.WorldMap = class {
     }
   }
 
+  // Primer asteroide que toca un proyectil (segmento), o null.
+  hitAsteroid(x0, y0, x1, y1, r) {
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const half = Math.abs(x1 - x0) + Math.abs(y1 - y0);
+    const near = this.grid.query(mx, my, half + r + 100, this._near);
+    for (const a of near) if (G.util.segCircle(x0, y0, x1, y1, a.x, a.y, a.radius + r)) return a;
+    return null;
+  }
+
+  // Asteroide de hielo dañado por un disparo del jugador: al romperse suelta de 1 a 3 cubos.
+  damageAsteroid(a, dmg, game) {
+    if (!a.ice) return;
+    a.hp -= dmg;
+    if (a.hp > 0) return;
+    const keep = this.asteroids.filter((q) => q !== a);
+    this.asteroids = keep;
+    this.grid = new G.SpatialGrid(256);
+    for (const q of keep) this.grid.insert(q);
+    const n = 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const ang = Math.random() * Math.PI * 2, d = G.util.rand(0, a.r * 0.6);
+      this.addPickup('item', a.x + Math.cos(ang) * d, a.y + Math.sin(ang) * d, 1, 'hielo');
+    }
+    game.particles.burst(a.x, a.y, 14, 40, 220, 0.5, 3, '#bfe8ff', 'spark');
+    game.iceBroken = (game.iceBroken || 0) + 1;
+  }
+
   // ¿Un proyectil (segmento) choca con un asteroide?
   segmentHitsAsteroid(x0, y0, x1, y1, r) {
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
@@ -199,7 +308,7 @@ G.WorldMap = class {
 
   // ¿Un punto está libre de asteroides?
   isFree(x, y, r) {
-    if (x < r || y < r || x > this.w - r || y > this.h - r) return false;
+    if (x < this.minX + r || y < this.minY + r || x > this.maxX - r || y > this.maxY - r) return false;
     const near = this.grid.query(x, y, r + 100, this._near);
     for (const a of near) if (G.vec.dist(x, y, a.x, a.y) < a.radius + r) return false;
     return true;
@@ -211,6 +320,8 @@ G.WorldMap = class {
     this.drawBounds(ctx, cam, v);
     for (const poi of this.pois) {
       if (poi.x < v.x0 - 300 || poi.x > v.x1 + 300 || poi.y < v.y0 - 300 || poi.y > v.y1 + 300) continue;
+      if (poi.hidden && !poi.discovered) continue;
+      if (poi.glow && !(poi.glowT > 0)) continue;
       G.PoiShapes[poi.kind](ctx, poi, time);
     }
     for (const a of this.asteroids) {
@@ -218,24 +329,39 @@ G.WorldMap = class {
       this.drawAsteroid(ctx, a);
     }
     for (const pk of this.pickups) {
-      if (pk.x < v.x0 || pk.x > v.x1 || pk.y < v.y0 || pk.y > v.y1) continue;
+      const hx = pk.hint && pk.hintT > 0 ? pk.hint.x : pk.x, hy = pk.hint && pk.hintT > 0 ? pk.hint.y : pk.y;
+      if (hx < v.x0 - 260 || hx > v.x1 + 260 || hy < v.y0 - 260 || hy > v.y1 + 260) continue;
+      if (pk.hidden && !pk.revealed) {
+        if (pk.hint && pk.hintT > 0) {   // señal débil: zona aproximada
+          ctx.save();
+          ctx.strokeStyle = `rgba(111,230,255,${Math.min(0.7, pk.hintT * 0.15)})`;
+          ctx.lineWidth = 2; ctx.setLineDash([10, 10]);
+          ctx.beginPath(); ctx.arc(pk.hint.x, pk.hint.y, 260, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        continue;
+      }
       this.drawPickup(ctx, pk);
     }
   }
 
+  // Línea roja difusa en el borde de la zona jugable; por fuera, el espacio sin cobertura se oscurece.
   drawBounds(ctx, cam, v) {
-    // Zona exterior oscurecida
+    const x0 = this.minX, y0 = this.minY, x1 = this.maxX, y1 = this.maxY;
     ctx.fillStyle = 'rgba(60,0,10,0.35)';
-    if (v.x0 < 0) ctx.fillRect(v.x0, v.y0, -v.x0, v.y1 - v.y0);
-    if (v.x1 > this.w) ctx.fillRect(this.w, v.y0, v.x1 - this.w, v.y1 - v.y0);
-    if (v.y0 < 0) ctx.fillRect(Math.max(0, v.x0), v.y0, Math.min(this.w, v.x1) - Math.max(0, v.x0), -v.y0);
-    if (v.y1 > this.h) ctx.fillRect(Math.max(0, v.x0), this.h, Math.min(this.w, v.x1) - Math.max(0, v.x0), v.y1 - this.h);
-    // Borde
+    if (v.x0 < x0) ctx.fillRect(v.x0, v.y0, x0 - v.x0, v.y1 - v.y0);
+    if (v.x1 > x1) ctx.fillRect(x1, v.y0, v.x1 - x1, v.y1 - v.y0);
+    if (v.y0 < y0) ctx.fillRect(Math.max(x0, v.x0), v.y0, Math.min(x1, v.x1) - Math.max(x0, v.x0), y0 - v.y0);
+    if (v.y1 > y1) ctx.fillRect(Math.max(x0, v.x0), y1, Math.min(x1, v.x1) - Math.max(x0, v.x0), v.y1 - y1);
+    if (v.x0 > x0 + 400 && v.x1 < x1 - 400 && v.y0 > y0 + 400 && v.y1 < y1 - 400) return;   // lejos del borde
+    // Borde difuso: varias pasadas anchas y tenues
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,80,90,0.55)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([24, 16]);
-    ctx.strokeRect(0, 0, this.w, this.h);
+    ctx.setLineDash([]);
+    for (const [lw, a] of [[90, 0.05], [50, 0.08], [24, 0.12], [8, 0.18]]) {
+      ctx.strokeStyle = `rgba(255,80,90,${a})`;
+      ctx.lineWidth = lw;
+      ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    }
     ctx.restore();
   }
 
@@ -287,6 +413,24 @@ G.WorldMap = class {
 
 // Dibujo de los puntos de interés en el mundo.
 G.PoiShapes = {
+  // Esquirlas de metal: puntos que brillan unos segundos tras un pulso de escáner (poi.glowT).
+  shard(ctx, poi, t) {
+    const k = Math.min(1, poi.glowT / 1.5), rng = G.util.rng(G.util.hash2(poi.x, poi.y, 11));
+    ctx.save();
+    ctx.translate(poi.x, poi.y);
+    for (let i = 0; i < 16; i++) {
+      const a = rng() * Math.PI * 2, d = rng() * 170, s = 2 + rng() * 3;
+      const tw = 0.55 + 0.45 * Math.sin(t * 6 + i * 1.7);
+      const x = Math.cos(a) * d, y = Math.sin(a) * d;
+      ctx.globalAlpha = k * 0.25 * tw;
+      ctx.fillStyle = '#ffe38f';
+      ctx.beginPath(); ctx.arc(x, y, s * 4, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = k * (0.6 + 0.4 * tw);
+      ctx.fillStyle = '#fff6cf';
+      ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  },
   wreck(ctx, poi, t) {
     const rng = G.util.rng(G.util.hash2(poi.x, poi.y, 7));
     ctx.save();
@@ -347,6 +491,48 @@ G.PoiShapes = {
     g.addColorStop(1, 'rgba(140,200,255,0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(0, 0, 80, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  },
+
+  // Restos biológicos de Incursores (nivel 2): masa orgánica con venas luminosas.
+  bio(ctx, poi, t) {
+    const rng = G.util.rng(G.util.hash2(poi.x, poi.y, 11));
+    ctx.save();
+    ctx.translate(poi.x, poi.y);
+    for (let i = 0; i < 9; i++) {
+      const a = rng() * Math.PI * 2, d = rng() * 110, s = 14 + rng() * 26;
+      ctx.fillStyle = i % 2 ? '#3a1a44' : '#4a2050';
+      ctx.strokeStyle = '#b05ad0';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(Math.cos(a) * d, Math.sin(a) * d, s, s * 0.6, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.4 + 0.3 * Math.sin(t * 2);
+    ctx.fillStyle = '#e080ff';
+    ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  },
+
+  // Estación en ruinas (tras el colapso de Halley-9).
+  ruin(ctx, poi, t) {
+    const rng = G.util.rng(G.util.hash2(poi.x, poi.y, 3));
+    ctx.save();
+    ctx.translate(poi.x, poi.y);
+    ctx.strokeStyle = '#ff9a6a';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 10; i++) {
+      const a = rng() * Math.PI * 2, d = 40 + rng() * 260;
+      ctx.save();
+      ctx.translate(Math.cos(a) * d, Math.sin(a) * d);
+      ctx.rotate(rng() * 6 + t * (rng() - 0.5) * 0.15);
+      ctx.fillStyle = '#3c4656';
+      ctx.fillRect(-30 - rng() * 30, -10, 60 + rng() * 40, 20);
+      ctx.strokeRect(-30, -10, 60, 20);
+      ctx.restore();
+    }
+    if (Math.sin(t * 7) > 0.5) {
+      ctx.fillStyle = 'rgba(255,120,60,0.35)';
+      ctx.beginPath(); ctx.arc(0, 0, 50, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
   },
 

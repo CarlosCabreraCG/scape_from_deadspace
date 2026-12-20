@@ -1,6 +1,13 @@
 // Utilidades generales. Namespace global G.
 window.G = window.G || {};
 
+// Herramientas de prueba (teclas de depuración 1-8, Z/X/G/K y F4, panel F3, F8/F9 del hangar y la línea "Pruebas" de la
+// ayuda): desactivadas salvo con `?dev` en la dirección o localStorage 'darkspace.dev' = '1'. Las pruebas sin navegador
+// las activan con `G.dev = true`.
+G.dev = (() => {
+  try { return /[?&]dev\b/.test(location.search) || localStorage.getItem('darkspace.dev') === '1'; } catch (e) { return false; }
+})();
+
 G.util = {
   clamp(v, min, max) { return v < min ? min : v > max ? max : v; },
   lerp(a, b, t) { return a + (b - a) * t; },

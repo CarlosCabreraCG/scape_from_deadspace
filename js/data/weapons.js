@@ -46,6 +46,13 @@ G.data.weapons = {
 // Habilidades del jugador (DISENO.md 2.2, 2.3 y 2.5).
 G.data.abilities = {
   boost: { cooldown: 10, speedMult: 1.8, accelMult: 2.5 },
+  // Mini-impulso de la Vigía (tecla de boost): sacude la nave en la dirección que pulsas para esquivar.
+  dash: {
+    charges: 5,         // cargas máximas
+    recharge: 3.5,      // s para recuperar 1 carga
+    speed: 1.9,         // la velocidad pasa a ser maxSpeed × esto (luego decae sola)
+    keep: 0.3,          // fracción de la velocidad anterior que se conserva
+  },
   teleport: { distance: 320, cooldown: 6, immune: 0.3 },
   activeShield: { duration: 2.5, cooldown: 18, pushRadius: 150 },
   repairBot: {

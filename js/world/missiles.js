@@ -8,6 +8,7 @@ G.Missiles = class {
   get count() { return this.list.length; }
 
   spawn(x, y, angle, target, W, team, dmgMult = 1) {
+    G.Audio.at('missile', x, y, 0.08);
     this.list.push({
       x, y, prevX: x, prevY: y, angle, speed: W.speed, target, W, team,
       dmg: W.dmg * dmgMult, aoeDmg: W.aoeDmg * dmgMult,
@@ -28,7 +29,7 @@ G.Missiles = class {
         m.target = null;
         let best = W.retargetRadius;
         for (const e of game.enemies) {
-          if (!e.alive || e.attached) continue;
+          if (!e.alive || e.attached || e.def.noHit) continue;
           const d = G.vec.dist(m.x, m.y, e.x, e.y);
           if (d < best) { best = d; m.target = e; }
         }

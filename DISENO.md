@@ -247,7 +247,7 @@ Notas:
 - Si su vida llega a 0, **se retira** y se aplica el enfriamiento completo. No muere salvo cuando lo pide el guion.
 
 ### Otros aliados guionizados
-- **Instructora (comandante) Reyes:** solo aparece en la radio. Da el tutorial y los diálogos de misión.
+- **Instructora (comandante) Ofelia:** solo aparece en la radio. Da el tutorial y los diálogos de misión.
 - **Escuadrones humanos y fragatas** en los niveles 7 y 17: IA simple y vida limitada.
 - **Supervivientes, cargueros y lanzaderas:** objetivos de escolta.
 
@@ -268,7 +268,7 @@ Formato de cada misión: *objetivo principal · objetivos secundarios · enemigo
   - Tutorial del escaneo (F) → aparecen los restos destrozados.
   - Una señal en el radar se acerca: es un **Strain de élite** (HP ×5), algo extraño.
   - Combate contra él.
-  - Reyes ordena activar el radar → el minimapa se llena de **cientos de puntos rojos**.
+  - Ofelia ordena activar el radar → el minimapa se llena de **cientos de puntos rojos**.
 - **Objetivo:** huir hasta el punto de salto (a unos 5000 px) **o** aguantar 6 oleadas (~4 min). Las oleadas son de Strains, y Espinas a partir de la oleada 3.
 - **Secundario:** recuperar la caja negra de Corvus.
 - **Recompensa:** 800 créditos; se desbloquea la Lanza.

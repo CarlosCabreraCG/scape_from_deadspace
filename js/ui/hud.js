@@ -1,20 +1,36 @@
-// HUD (DISENO.md 7): barras, habilidades, objetivo, avisos, flechas de borde, minimapa, mapa grande, pausa y muerte.
+// HUD (DISENO.md 7): barras, habilidades, objetivo (con contador, cuenta atrás y secundarios), barra de jefe,
+// avisos, flechas de borde, minimapa, radio, mapa grande, pausa, muerte y final de misión.
 G.HUD = {
   draw(ctx, game, cam) {
     this._dronePanelVisible = !!game.player.drones;
     this.hurtVignette(ctx, game, cam);
     this.edgeIndicators(ctx, game, cam);
     this.stats(ctx, game);
-    this.objective(ctx, game, cam);
-    this.toasts(ctx, game, cam);
-    if (game.map.edgeWarning) this.centerText(ctx, cam, 'LÍMITE DEL SECTOR', cam.viewH * 0.28, '#ff5a6a', 16, 0.5 + 0.5 * Math.sin(game.time * 8));
+    let top = this.objective(ctx, game, cam);
+    top = this.bossBar(ctx, game, cam, top);
+    this.toasts(ctx, game, cam, top);
+    const ch = game.chunks;
+    if (ch.recalling) {
+      this.centerText(ctx, cam, 'FUERA DE COBERTURA — PILOTO AUTOMÁTICO DE REGRESO', cam.viewH * 0.28, '#ff8a6a', 16, 0.6 + 0.4 * Math.sin(game.time * 8));
+    } else if (ch.outside) {
+      this.centerText(ctx, cam, `FUERA DE LAS ANTENAS — VUELVE AL SECTOR (${Math.ceil(ch.oobT)} s)`, cam.viewH * 0.28, '#ff5a6a', 16, 0.5 + 0.5 * Math.sin(game.time * 8));
+    }
     G.Minimap.draw(ctx, game, cam);
-    if (game.showHint) this.hint(ctx, cam);
+    if (game.showHint && !game.dialogue.cur) this.hint(ctx, cam, game);
+    game.dialogue.draw(ctx, cam, game.time);
 
     if (game.bigMap) G.BigMap.draw(ctx, game, cam);
     if (game.state === 'paused') this.overlay(ctx, cam, 'PAUSA', 'Esc para continuar');
+    const cp = game.mission && game.mission.checkpoint ? ' desde el punto de control' : '';
     if (game.state === 'dead' && game.deadT > 1) {
-      this.overlay(ctx, cam, 'NAVE DESTRUIDA', `Bajas: ${game.kills} · Créditos: ${game.credits}   —   Enter para reintentar`);
+      this.overlay(ctx, cam, 'NAVE DESTRUIDA',
+        `Bajas: ${game.kills} · Créditos: +${game.credits}   —   Enter reintentar${cp} · Esc volver al hangar`);
+    }
+    if (game.state === 'failed' && game.deadT > 1) {
+      this.overlay(ctx, cam, 'MISIÓN FALLIDA', `${game.endReason}   —   Enter reintentar${cp} · Esc volver al hangar`, '#ff8a6a');
+    }
+    if (game.state === 'won') {
+      this.overlay(ctx, cam, 'MISIÓN CUMPLIDA', game.deadT > 1.2 ? 'Enter para continuar' : '', '#5dff8a');
     }
   },
 
@@ -47,7 +63,7 @@ G.HUD = {
     }
 
     ctx.fillStyle = '#ffd36b';
-    ctx.fillText(`CRÉDITOS ${game.credits}`, x, yy + 4);
+    ctx.fillText(`CRÉDITOS +${game.credits}`, x, yy + 4);
     ctx.fillStyle = '#b0bcd8';
     const sp = game.spawner;
     let waves = 'OFF';
@@ -56,7 +72,7 @@ G.HUD = {
       else if (sp.state === 'waiting') waves = `${sp.number} en ${Math.ceil(sp.t)} s`;
       else waves = `${sp.number} (${sp.remaining})`;
     }
-    ctx.fillText(`BAJAS ${game.kills}   ENEMIGOS ${game.enemies.length}   OLEADA ${waves}`, x, yy + 20);
+    ctx.fillText(`BAJAS ${game.kills}   ENEMIGOS ${game.enemies.length}${sp.setId ? `   OLEADA ${waves}` : ''}`, x, yy + 20);
 
     // Habilidades
     let ax = x;
@@ -78,6 +94,26 @@ G.HUD = {
     ctx.restore();
 
     this.dronePanel(ctx, game, game.camera);
+    this.asilPanel(ctx, game, game.camera);
+  },
+
+  // Estado de Asil (abajo a la derecha, sobre los vants): lista, en el mapa (tiempo) o en enfriamiento.
+  asilPanel(ctx, game, cam) {
+    const A = game.asil;
+    if (!A || !(A.unlocked || A.mode === 'always' || A.mode === 'locked')) return;
+    const w = 170, h = 40, x = cam.viewW - w - 16, y = cam.viewH - h - 16 - (game.player.drones ? 62 : 0);
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(159,255,176,0.4)'; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.font = '12px Consolas, monospace'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#9fffb0';
+    const frac = A.mode === 'always' ? 1 : A.present ? A.t / G.data.asil.duration : A.cd > 0 ? 1 - A.cd / G.data.asil.cooldown : 1;
+    const txt = A.mode === 'locked' ? 'ASIL · no disponible' : A.mode === 'always' ? 'ASIL · presente'
+      : A.present ? `ASIL · ${Math.ceil(A.t)} s` : A.cd > 0 ? `ASIL · ${Math.ceil(A.cd)} s` : 'ASIL [' + G.Keys.label(G.Keys.code('asil')) + '] lista';
+    ctx.fillText(txt, x + 10, y + 13);
+    ctx.fillStyle = 'rgba(159,255,176,0.2)'; ctx.fillRect(x + 10, y + 26, w - 20, 5);
+    ctx.fillStyle = A.mode === 'locked' ? '#5a6478' : '#9fffb0'; ctx.fillRect(x + 10, y + 26, (w - 20) * Math.max(0, Math.min(1, frac)), 5);
+    ctx.restore();
   },
 
   // Lista de iconos de habilidad según los sistemas de la nave.
@@ -90,6 +126,10 @@ G.HUD = {
     if (sys.missiles) {
       const frac = p.missileAmmo > 0 ? 1 : p.missileReloadT / W.missile.reload;
       list.push({ key: 'ESP', label: `MISIL ${p.missileAmmo}`, frac, secs: null, blocked: p.emp });
+    }
+    if (sys.dash) {
+      const D = A.dash, none = p.dashCharges <= 0;
+      list.push({ key: 'SHIFT', label: `IMPULSO ${p.dashCharges}`, frac: none ? p.dashT / D.recharge : 1, secs: null, blocked: p.emp });
     }
     if (sys.boost) list.push(cdItem('SHIFT', 'BOOST', p.cd.boost, A.boost.cooldown * p.cdMult, { active: p.boosting, blocked: p.emp }));
     if (sys.teleport) list.push(cdItem('E', 'SALTO', p.cd.teleport, A.teleport.cooldown * p.cdMult, { blocked: p.emp }));
@@ -104,7 +144,7 @@ G.HUD = {
   dronePanel(ctx, game, cam) {
     const dr = game.player.drones;
     if (!dr) return;
-    const w = 170, h = 54, x = cam.viewW - w - 16, y = cam.viewH - h - 16;
+    const w = Math.max(170, 110 + dr.max * 15), h = 54, x = cam.viewW - w - 16, y = cam.viewH - h - 16;
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.fillRect(x, y, w, h);
@@ -168,25 +208,66 @@ G.HUD = {
     ctx.restore();
   },
 
-  // --- Arriba al centro: objetivo actual ---
+  // --- Arriba al centro: objetivo actual, contador/cuenta atrás y objetivos secundarios ---
+  // Devuelve la y libre por debajo (para la barra de jefe y los avisos).
+  fmtTime(t) { t = Math.ceil(t); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; },
+
   objective(ctx, game, cam) {
     const o = game.objective;
-    if (!o) return;
+    if (!o) return 52;
     let text = o.text;
+    if (o.info) text += `  [${o.info}]`;
+    if (o.timer != null) text += `  ⏱ ${this.fmtTime(o.timer)}`;
     if (o.x != null) text += `   ${Math.round(game.distTo(o) / 10) * 10} m`;
+    const urgent = o.timer != null && o.timer < 30;
     ctx.save();
     ctx.font = 'bold 14px Consolas, monospace';
     const w = ctx.measureText(text).width + 30;
     const x = cam.viewW / 2, y = this.objectiveY(cam, w);
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.fillRect(x - w / 2, y - 13, w, 26);
-    ctx.strokeStyle = 'rgba(255,226,74,0.5)';
+    ctx.strokeStyle = urgent ? `rgba(255,90,90,${0.5 + 0.5 * Math.sin(game.time * 8)})` : 'rgba(255,226,74,0.5)';
     ctx.strokeRect(x - w / 2 + 0.5, y - 12.5, w - 1, 25);
-    ctx.fillStyle = '#ffe24a';
+    ctx.fillStyle = urgent ? '#ff8a6a' : '#ffe24a';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, x, y + 1);
+
+    // Secundarios
+    let yy = y + 26;
+    const secs = game.mission ? game.mission.secondary : [];
+    ctx.font = '12px Consolas, monospace';
+    for (const s of secs) {
+      ctx.fillStyle = s.done ? '#5dff8a' : s.failed ? '#7a6a6a' : '#b0bcd8';
+      ctx.fillText(`${s.done ? '✓' : s.failed ? '✗' : '◇'} Secundario: ${s.def.text}`, x, yy);
+      yy += 16;
+    }
     ctx.restore();
+    return yy + 4;
+  },
+
+  // Barra de jefe: nombre y vida total de los enemigos con la etiqueta del paso 'boss'.
+  bossBar(ctx, game, cam, top) {
+    const B = game.bossBar;
+    if (!B) return top;
+    let hp = 0, max = 0;
+    for (const e of game.enemies) if (e.alive && e.tag === B.tag) { hp += Math.max(0, e.hp); max += e.maxHp; }
+    if (max <= 0) return top;
+    const w = Math.min(460, cam.viewW - 80), x = cam.viewW / 2 - w / 2, y = top + 8;
+    ctx.save();
+    ctx.font = 'bold 13px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ff6a8a';
+    ctx.fillText((B.name || 'Jefe').toUpperCase(), cam.viewW / 2, y + 6);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(x, y + 16, w, 10);
+    ctx.fillStyle = '#ff3a6a';
+    ctx.fillRect(x, y + 16, w * hp / max, 10);
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.strokeRect(x + 0.5, y + 16.5, w - 1, 9);
+    ctx.restore();
+    return y + 34;
   },
 
   // Arriba del todo si cabe entre el bloque de stats (izq.) y el depurador (der.); si no, debajo de las stats.
@@ -195,12 +276,8 @@ G.HUD = {
     return cam.viewW / 2 - w / 2 > this.statsWidth ? 22 : 250;
   },
 
-  toasts(ctx, game, cam) {
+  toasts(ctx, game, cam, top) {
     ctx.save();
-    ctx.font = 'bold 14px Consolas, monospace';
-    const o = game.objective;
-    const ow = o ? ctx.measureText(o.text + '   0000 m').width + 30 : 0;
-    const top = (o ? this.objectiveY(cam, ow) : 22) + 30;
     ctx.font = '13px Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -223,6 +300,7 @@ G.HUD = {
     for (const e of game.enemies) {
       if (n >= 12) break;
       if (!e.alive || !e.def.threat || !e.isVisible(game)) continue;
+      if (game.dark && !(e.scanT > 0)) continue;   // en el Espacio Oscuro solo se señala lo escaneado
       if (G.vec.dist(p.x, p.y, e.x, e.y) > 1600) continue;
       if (this.edgeArrow(ctx, cam, e.x, e.y, '#ffae4a', 7)) n++;
     }
@@ -258,15 +336,17 @@ G.HUD = {
     return true;
   },
 
-  hint(ctx, cam) {
+  hint(ctx, cam, game) {
+    const K = (a) => G.Keys.label(G.Keys.code(a));
     const lines = [
-      'WASD mover · Ratón apuntar · Clic izq. disparar · Espacio misiles · Shift boost · E salto · Q escudo',
-      'R vants auto · Clic der. orden a vant · F escanear · M/Tab mapa · Esc pausa · H ocultar ayuda',
-      `Pruebas: Z/X elegir enemigo [${G.data.enemies[G.data.enemyOrder[G.game.spawnSel]].name}] · G generar en cursor · K borrar · 3 oleadas · 4 radar · 5-8 estados · F4 nave · F3`,
+      `${[K('up'), K('left'), K('down'), K('right')].join('')} mover · Ratón apuntar · Clic izq. disparar · ${K('missile')} misiles · ${K('boost')} boost · ${K('teleport')} salto · ${K('shield')} escudo`,
+      `${K('drones')} vants auto · Clic der. orden a vant · ${K('scan')} escanear · ${K('asil')} Asil · ${K('map')}/Tab mapa · Esc pausa · ${K('hint')} ocultar ayuda`,
     ];
+    if (G.dev) lines.push(
+      `Pruebas: Z/X elegir enemigo [${G.data.enemies[G.data.enemyOrder[G.game.spawnSel]].name}] · G generar en cursor · K borrar · 3 oleadas · 4 radar · 5-8 estados · F4 nave · F3`);
     // Se centra en el espacio entre el minimapa y el panel de vants.
     const left = G.Minimap.margin * 2 + G.Minimap.R * 2;
-    const avail = cam.viewW - left - 16 - (this._dronePanelVisible ? 190 : 0);
+    const avail = cam.viewW - left - 16 - (this._dronePanelVisible ? Math.max(190, 130 + game.player.drones.max * 15) : 0);
     ctx.save();
     ctx.font = '11px Consolas, monospace';
     const tw = Math.max(...lines.map((l) => ctx.measureText(l).width));
@@ -291,13 +371,13 @@ G.HUD = {
     ctx.restore();
   },
 
-  overlay(ctx, cam, title, sub) {
+  overlay(ctx, cam, title, sub, color = '#e8f0ff') {
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,10,0.55)';
     ctx.fillRect(0, 0, cam.viewW, cam.viewH);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#e8f0ff';
+    ctx.fillStyle = color;
     ctx.font = 'bold 34px Consolas, monospace';
     ctx.fillText(title, cam.viewW / 2, cam.viewH / 2 - 16);
     ctx.font = '14px Consolas, monospace';

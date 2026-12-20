@@ -56,7 +56,7 @@ G.Drones = class {
     // 1-2) Enemigo con más vida a menos de clickRadius del clic; empate -> el más cercano al clic.
     let target = null, tDist = Infinity;
     for (const e of game.enemies) {
-      if (!e.alive) continue;
+      if (!e.alive || e.def.noHit) continue;
       const d = G.vec.dist(e.x, e.y, wx, wy);
       if (d > A.clickRadius) continue;
       if (!target || e.hp > target.hp + 1e-6 || (Math.abs(e.hp - target.hp) <= 1e-6 && d < tDist)) { target = e; tDist = d; }
@@ -86,7 +86,7 @@ G.Drones = class {
     const v = game.camera.visibleRect(0), s = this.ship;
     let best = null, bd = Infinity;
     for (const e of game.enemies) {
-      if (!e.alive) continue;
+      if (!e.alive || e.def.noHit) continue;
       if (e.x < v.x0 || e.x > v.x1 || e.y < v.y0 || e.y > v.y1) continue;
       if (e.def.stealth && !(e.scanT > 0)) continue;
       const d = G.vec.dist(s.x, s.y, e.x, e.y);

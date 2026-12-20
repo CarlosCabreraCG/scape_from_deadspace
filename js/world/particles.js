@@ -26,6 +26,7 @@ G.Particles = class {
 
   // Explosión completa. scale ~1 para un enemigo pequeño.
   explosion(x, y, scale, color) {
+    G.Audio.at(scale >= 2 ? 'bigBoom' : 'boom', x, y, 0.05);
     this.burst(x, y, Math.round(10 * scale), 80, 320 * scale, 0.45, 2, color, 'spark');
     this.burst(x, y, Math.round(8 * scale), 30, 160 * scale, 0.6, 2.5 * scale, '#ffe2b0', 'dot');
     this.emit(x, y, 0, 0, 0.35, 28 * scale, color, 'ring', 0);

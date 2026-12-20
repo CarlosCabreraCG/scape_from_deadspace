@@ -7,7 +7,8 @@
 // Un conjunto (G.data.waveSets) puede ser una lista fija ({ waves: [...] }) o infinito ({ generator: 'arena' }).
 G.data = G.data || {};
 
-G.data.waveSets = {
+// (Las misiones pueden añadir sus propios conjuntos en js/data/missions/, que se cargan antes que este archivo.)
+G.data.waveSets = Object.assign(G.data.waveSets || {}, {
   // Modo arena: oleadas infinitas con presupuesto creciente; los tipos se desbloquean poco a poco.
   arena: { generator: 'arena', firstDelay: 20 },
 
@@ -24,7 +25,7 @@ G.data.waveSets = {
         { type: 'espina', count: 3, delay: 10 }], clearAt: 0, timeout: 60 },
     ],
   },
-};
+});
 
 // Coste de cada tipo para el generador de arena y oleada a partir de la cual aparece.
 G.data.arenaCosts = {
@@ -34,9 +35,13 @@ G.data.arenaCosts = {
 };
 
 G.WaveDirector = class {
+  // setId null o desconocido: director vacío y apagado (misiones antes de que su guion arranque oleadas).
   constructor(setId) {
-    this.set = G.data.waveSets[setId];
-    this.enabled = true;
+    this.setId = G.data.waveSets[setId] ? setId : null;
+    this.set = G.data.waveSets[setId] || { waves: [] };
+    this.enabled = !!this.setId;
+    this.allyTarget = null;      // aliado de misión al que va una parte de los enemigos (defensa/escolta)
+    this.allyFrac = 0;
     this.index = 0;              // oleada actual (0 = primera)
     this.state = 'waiting';      // waiting | running | done
     this.t = this.set.firstDelay !== undefined ? this.set.firstDelay : 5;
@@ -57,7 +62,7 @@ G.WaveDirector = class {
   }
 
   update(dt, game) {
-    if (!this.enabled || this.state === 'done' || !game.player.alive) return;
+    if (!this.enabled || !this.setId || this.state === 'done' || !game.player.alive) return;
     if (this.state === 'waiting') {
       this.t -= dt;
       if (this.t <= 0) this.startWave(game);
@@ -117,6 +122,8 @@ G.WaveDirector = class {
     for (let i = 0; i < count; i++) {
       const e = game.spawnEnemy(type, pt.x + U.rand(-spread, spread), pt.y + U.rand(-spread, spread));
       e.face(p.x, p.y);
+      const al = this.allyTarget;
+      if (al && al.alive && Math.random() < this.allyFrac) { e.target = al; e.face(al.x, al.y); }
       list.push(e);
       if (out) out.push(e);
     }

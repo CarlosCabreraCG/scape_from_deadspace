@@ -1,10 +1,22 @@
 // Comportamientos de movimiento. Cada uno ajusta vx, vy, angle (y dispara su arma básica si la tiene).
 // La integración de la posición la hace G.Enemy.update; las habilidades especiales, G.EnemyAbilities.
 G.AI = {
-  // Persigue al jugador con giro limitado (Strains, Parásito, Bulbo). Velocidad siempre hacia donde "mira".
+  // A quién persigue/dispara: el jugador, o un objetivo de misión (G.MissionAlly) si el enemigo lo tiene
+  // asignado (e.target) y sigue vivo. Los objetivos tienen x, y, vx, vy, alive y hitRadius como el jugador.
+  // Las habilidades especiales (esporas, haces, arpones...) siguen apuntando solo al jugador.
+  targetOf(e, game) {
+    const t = e.target;
+    if (t && t.alive) return t;
+    if (t) e.target = null;
+    return game.player;
+  },
+
+  // Persigue al jugador con giro limitado (Parásito, Bulbo...). Velocidad siempre hacia donde "mira".
+  // Los que tienen `osc` (Strains) usan el comportamiento oscilante (ver oscillator).
   chaser(e, dt, game) {
-    const d = e.def, p = game.player, U = G.util;
-    let speed = d.speed, turn = d.turnRate;
+    if (e.osc) return G.AI.oscillator(e, dt, game);
+    const d = e.def, p = G.AI.targetOf(e, game), U = G.util;
+    let speed = d.speed * e.speedMult, turn = d.turnRate;
     // Bonificación del Marcador para los Strains cercanos al jugador marcado.
     if (d.markable && game.marked && G.vec.dist(e.x, e.y, p.x, p.y) < game.markStrainRadius) {
       speed *= 1 + game.markSpeedBonus;
@@ -20,9 +32,58 @@ G.AI = {
     e.angle = e.heading;
   },
 
+  // Strain: alterna al azar entre dos comportamientos.
+  //  Perseguidor (mode 1): rumbo PERFECTO al jugador a chaseSpeed durante modeT s.
+  //  Precipitador (mode 2): rushLeft (2-3) embestidas; cada una apunta al jugador con un error y mantiene rumbo `hold` s
+  //  (si no te mueves de forma impredecible te alcanza; si te mueves, pasa de largo). Al acabar vuelve a perseguidor.
+  oscillator(e, dt, game) {
+    const d = e.def, O = e.osc, p = G.AI.targetOf(e, game), U = G.util;
+    let chase = O.chaseSpeed, rush = O.rushSpeed;
+    if (d.markable && game.marked && G.vec.dist(e.x, e.y, p.x, p.y) < game.markStrainRadius) {
+      chase *= 1 + game.markSpeedBonus; rush *= 1 + game.markSpeedBonus;
+    }
+    if (e.mode === 0) {   // al azar y desfasados: una horda no se mueve al unísono
+      e.mode = Math.random() < 0.5 ? 1 : 2;
+      e.modeT = U.rand(O.chaseTime[0], O.chaseTime[1]) * (0.4 + 0.6 * Math.random());
+      e.rushLeft = U.randInt(O.rushes[0], O.rushes[1]);
+    }
+    if (!p.alive) {   // sin objetivo: sigue recto
+      e.vx = Math.cos(e.heading) * e.speed; e.vy = Math.sin(e.heading) * e.speed;
+      return;
+    }
+    const bearing = Math.atan2(p.y - e.y, p.x - e.x), dist = G.vec.dist(e.x, e.y, p.x, p.y);
+    const accel = d.accel;
+    if (e.mode === 1) {
+      e.heading = bearing;   // vector perfecto
+      e.speed = e.speed > chase ? Math.max(chase, e.speed - O.decel * dt) : Math.min(chase, e.speed + accel * dt);
+      e.modeT -= dt;
+      if (e.modeT <= 0) { e.mode = 2; e.rushLeft = U.randInt(O.rushes[0], O.rushes[1]); e.rushCd = 0; e.rushT = 0; }
+    } else if (e.rushT > 0) {
+      e.rushT -= dt;
+      e.speed = Math.min(rush, e.speed + accel * 3 * dt);
+      if (e.rushT <= 0) {
+        e.rushCd = O.cooldown; e.recoverT = O.recoverTime; e.rushLeft--;
+        if (e.rushLeft <= 0) { e.mode = 1; e.modeT = U.rand(O.chaseTime[0], O.chaseTime[1]); }
+      }
+    } else {
+      let turn = d.turnRate;
+      if (e.recoverT > 0) { e.recoverT -= dt; turn *= O.recoverTurn; }
+      e.heading = U.turnTowards(e.heading, bearing, turn * U.DEG * dt);
+      e.speed = e.speed > chase ? Math.max(chase, e.speed - O.decel * dt) : Math.min(chase, e.speed + accel * dt);
+      if (e.rushCd > 0) e.rushCd -= dt;
+      else if (dist < O.range) {
+        e.rushT = O.hold;
+        e.heading = bearing + (Math.random() < 0.5 ? -1 : 1) * U.rand(O.aimMin, O.aimMax);   // apunta, pero no perfecto
+      }
+    }
+    e.vx = Math.cos(e.heading) * e.speed;
+    e.vy = Math.sin(e.heading) * e.speed;
+    e.angle = e.heading;
+  },
+
   // Se mantiene a distancia (keepDistance), rodea al jugador y le dispara si tiene arma.
   kiteShooter(e, dt, game) {
-    const d = e.def, p = game.player, U = G.util;
+    const d = e.def, p = G.AI.targetOf(e, game), U = G.util;
     let dx = p.x - e.x, dy = p.y - e.y;
     const dist = Math.sqrt(dx * dx + dy * dy) || 1;
     dx /= dist; dy /= dist;
@@ -43,7 +104,37 @@ G.AI = {
     G.AI.steer(e, mx, my, d.speed * e.moveMult, d.accel, dt);
 
     if (p.alive) e.angle = U.turnTowards(e.angle, Math.atan2(dy, dx), d.turnRate * U.DEG * dt);
-    G.AI.fireWeapon(e, dt, game, dist);
+    G.AI.fireWeapon(e, dt, game, dist, p);
+  },
+
+  // Lento o estático (Matriz, dianas): deriva hacia el jugador si está despierto (e.awake) y gira hacia él.
+  drifter(e, dt, game) {
+    const d = e.def, p = G.AI.targetOf(e, game), U = G.util;
+    let mx = 0, my = 0;
+    if (e.awake && p.alive && d.speed > 0) {
+      const dist = G.vec.dist(e.x, e.y, p.x, p.y) || 1;
+      if (dist > 350) { mx = (p.x - e.x) / dist; my = (p.y - e.y) / dist; }
+    }
+    G.AI.steer(e, mx, my, d.speed * e.moveMult, d.accel, dt);
+    if (e.awake && p.alive && d.turnRate > 0) {
+      e.angle = U.turnTowards(e.angle, Math.atan2(p.y - e.y, p.x - e.x), d.turnRate * U.DEG * dt);
+    }
+  },
+
+  // Diana móvil (nivel 3): deambula por puntos al azar dentro de `wander.radius` px de donde apareció, sin atacar.
+  wanderer(e, dt, game) {
+    const d = e.def, W = d.wander, U = G.util;
+    if (!e.wn) e.wn = { hx: e.x, hy: e.y, tx: e.x, ty: e.y };
+    const w = e.wn;
+    if (G.vec.dist(e.x, e.y, w.tx, w.ty) < W.reach) {
+      for (let k = 0; k < 8; k++) {
+        const a = Math.random() * Math.PI * 2, r = U.rand(W.radius * 0.4, W.radius);
+        w.tx = w.hx + Math.cos(a) * r; w.ty = w.hy + Math.sin(a) * r;
+        if (!game.map || game.map.isFree(w.tx, w.ty, e.radius + 6)) break;
+      }
+    }
+    const gd = G.vec.dist(e.x, e.y, w.tx, w.ty) || 1;
+    G.AI.steer(e, (w.tx - e.x) / gd, (w.ty - e.y) / gd, d.speed * e.moveMult, d.accel, dt);
   },
 
   // Apoyo (Égida, Médula): se coloca detrás de un aliado respecto al jugador; huye si el jugador se acerca.
@@ -116,6 +207,105 @@ G.AI = {
     if (sp > 10) e.angle = U.turnTowards(e.angle, Math.atan2(e.vy, e.vx), d.turnRate * U.DEG * dt);
   },
 
+  // Parte de un jefe sin comportamiento propio (placas, núcleos): el jefe la maneja (G.Boss).
+  inert() {},
+
+  // El cuerpo de un jefe: toda su lógica está en js/bosses/bossbase.js.
+  boss(e, dt, game) { G.Boss.update(e, dt, game); },
+
+  // Torreta fija (la mueve su padre, Enemy.parent): solo gira hacia el objetivo y dispara si tiene arma.
+  turret(e, dt, game) {
+    const d = e.def, p = G.AI.targetOf(e, game), U = G.util;
+    if (!p.alive) return;
+    e.angle = U.turnTowards(e.angle, Math.atan2(p.y - e.y, p.x - e.x), (d.turnRate || 200) * U.DEG * dt);
+    G.AI.fireWeapon(e, dt, game, G.vec.dist(e.x, e.y, p.x, p.y), p);
+  },
+
+  // Vant de un legionario: orbita a su dueño (e.owner) y dispara al jugador si está a tiro. Muere con el dueño.
+  wingman(e, dt, game) {
+    const d = e.def, o = e.owner, p = game.player, U = G.util;
+    if (!o || !o.alive) { e.die(game, false); return; }
+    e.orbitA = (e.orbitA || 0) + dt * 1.6;
+    const gx = o.x + Math.cos(e.orbitA + e.orbitOff) * 70, gy = o.y + Math.sin(e.orbitA + e.orbitOff) * 70;
+    const gd = G.vec.dist(e.x, e.y, gx, gy) || 1;
+    G.AI.steer(e, (gx - e.x) / gd, (gy - e.y) / gd, Math.min(d.speed, gd * 4), d.accel, dt);
+    if (p.alive) {
+      e.angle = U.turnTowards(e.angle, Math.atan2(p.y - e.y, p.x - e.x), d.turnRate * U.DEG * dt);
+      G.AI.fireWeapon(e, dt, game, G.vec.dist(e.x, e.y, p.x, p.y), p);
+    }
+  },
+
+  // Legionario (DISENO 3.4): nave "espejo". Se mueve de lado alrededor del jugador (kiteShooter) y usa las
+  // habilidades de las naves humanas: esquiva lateral, teletransporte para escapar del cuerpo a cuerpo, boost
+  // y escudo Q cuando recibe mucho daño de golpe (ver legionHit). def.legion = { dodge, teleport, boost, shield }.
+  legion(e, dt, game) {
+    const d = e.def, L = e.legionCfg || d.legion, p = game.player, U = G.util;
+    const lg = e.lg || (e.lg = { dodgeCd: U.rand(1, 2.5), tpCd: 2, boostCd: 3, boostT: 0, shieldCd: 0, shieldT: 0, missileCd: 3, summoned: false, hits: [] });
+    for (const k of ['dodgeCd', 'tpCd', 'boostCd', 'boostT', 'shieldCd', 'shieldT', 'missileCd']) if (lg[k] > 0) lg[k] -= dt;
+    const dist = p.alive ? G.vec.dist(e.x, e.y, p.x, p.y) : 9999;
+    const dx = (p.x - e.x) / (dist || 1), dy = (p.y - e.y) / (dist || 1);
+
+    e.moveMult = e.baseMove * (lg.boostT > 0 ? 1.8 : 1);
+    G.AI.kiteShooter(e, dt, game);
+
+    if (!p.alive) return;
+    // Esquiva lateral: un impulso perpendicular a la línea de fuego de vez en cuando.
+    if (L.dodge && lg.dodgeCd <= 0 && dist < 700) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      e.vx += -dy * side * 320; e.vy += dx * side * 320;
+      lg.dodgeCd = U.rand(2, 3.5);
+      game.particles.burst(e.x, e.y, 6, 40, 160, 0.25, 2, d.color, 'spark');
+    }
+    // Teletransporte: escapa si el jugador se pega demasiado.
+    if (L.teleport && lg.tpCd <= 0 && dist < 150) {
+      for (let k = 0; k < 8; k++) {
+        const a = Math.atan2(-dy, -dx) + U.rand(-1.2, 1.2), tx = e.x + Math.cos(a) * 420, ty = e.y + Math.sin(a) * 420;
+        if (!game.map || game.map.isFree(tx, ty, e.radius + 6)) {
+          game.particles.emit(e.x, e.y, 0, 0, 0.3, e.radius * 2, d.color, 'ring', 0);
+          e.x = tx; e.y = ty; e.vx = e.vy = 0;
+          game.particles.emit(e.x, e.y, 0, 0, 0.3, e.radius * 2, d.color, 'ring', 0);
+          break;
+        }
+      }
+      lg.tpCd = 6;
+    }
+    // Boost: para cerrar distancia cuando el jugador se aleja.
+    if (L.boost && lg.boostCd <= 0 && dist > 650) { lg.boostT = 1.5; lg.boostCd = 7; }
+    // Misiles autoguiados (Heraldo): dos cada 7 s.
+    if (L.missiles && lg.missileCd <= 0 && dist < 1000) {
+      lg.missileCd = 7;
+      for (const side of [-1, 1]) game.missiles.spawn(e.x, e.y, e.angle + 0.35 * side, null, G.data.weapons.missile, G.TEAM_ENEMY, 0.5 * e.dmgScale);
+    }
+    // Con poca vida llama a dos Réplicas (una sola vez).
+    if (L.summon && !lg.summoned && e.hp < e.maxHp * L.summon) {
+      lg.summoned = true;
+      for (let i = 0; i < 2; i++) {
+        const a = Math.random() * Math.PI * 2, k = game.spawnEnemy('legionario2', e.x + Math.cos(a) * 160, e.y + Math.sin(a) * 160);
+        if (e.tag) k.tag = e.tag + 'Hijo';
+      }
+      game.toast('¡El Heraldo llama a dos Réplicas!', '#ff7ab0');
+      game.particles.emit(e.x, e.y, 0, 0, 0.6, 140, '#ff7ab0', 'ring', 0);
+    }
+  },
+
+  // Entrada de daño de un legionario: con más de 30 de daño en menos de 1 s activa su escudo Q (2,5 s, daño ×0,15).
+  // Devuelve el daño que pasa.
+  legionHit(e, amount, game) {
+    const L = e.legionCfg || e.def.legion, lg = e.lg;
+    if (!lg) return amount;
+    if (lg.shieldT > 0) return amount * 0.15;
+    if (L.shield) {
+      const now = game.time;
+      lg.hits.push({ t: now, a: amount });
+      while (lg.hits.length && lg.hits[0].t < now - 1) lg.hits.shift();
+      if (lg.shieldCd <= 0 && lg.hits.reduce((s, h) => s + h.a, 0) > 30) {
+        lg.shieldT = 2.5; lg.shieldCd = 9; lg.hits.length = 0;
+        game.particles.emit(e.x, e.y, 0, 0, 0.4, e.radius * 3, '#a0e6ff', 'ring', 0);
+      }
+    }
+    return amount;
+  },
+
   // Acerca la velocidad a (dirX,dirY)*speed con aceleración limitada.
   steer(e, dirX, dirY, speed, accel, dt) {
     let dvx = dirX * speed - e.vx, dvy = dirY * speed - e.vy;
@@ -125,8 +315,8 @@ G.AI = {
   },
 
   // Arma básica (con ráfagas opcionales).
-  fireWeapon(e, dt, game, dist) {
-    const w = e.def.weapon, p = game.player, U = G.util;
+  fireWeapon(e, dt, game, dist, target) {
+    const w = e.def.weapon, p = target || game.player, U = G.util;
     if (!w || !p.alive) return;
     if (e.burstLeft > 0) {
       e.burstT -= dt;
@@ -143,9 +333,17 @@ G.AI = {
 
   shoot(e, game, w) {
     const U = G.util;
+    G.Audio.at('enemyShot', e.x, e.y, 0.06);
     const a = e.angle + U.rand(-w.spread, w.spread) * U.DEG;
     const x = e.x + Math.cos(e.angle) * (e.radius + 4), y = e.y + Math.sin(e.angle) * (e.radius + 4);
-    game.projectiles.spawn(x, y, a, w.projSpeed, w.dmg * e.dmgScale, w.range, w.radius, w.color, G.TEAM_ENEMY);
+    if (w.twin) {   // dos cañones paralelos (naves espejo)
+      for (const side of [-1, 1]) {
+        const ox = x - Math.sin(e.angle) * 6 * side, oy = y + Math.cos(e.angle) * 6 * side;
+        game.projectiles.spawn(ox, oy, a, w.projSpeed, w.dmg * e.dmgScale, w.range, w.radius, w.color, G.TEAM_ENEMY);
+      }
+    } else {
+      game.projectiles.spawn(x, y, a, w.projSpeed, w.dmg * e.dmgScale, w.range, w.radius, w.color, G.TEAM_ENEMY);
+    }
     game.particles.emit(x, y, 0, 0, 0.1, 8, w.color, 'flash', 0);
   },
 };

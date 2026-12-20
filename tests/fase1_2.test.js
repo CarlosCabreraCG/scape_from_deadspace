@@ -40,7 +40,7 @@ check('Girar no cambia la velocidad', Math.abs(p.vx - v0) < 0.01 && Math.abs(p.v
 
 fresh(); const esp = game.spawnEnemy('espina', game.player.x + 400, game.player.y);
 esp.takeDamage(25, game);
-check('Espina <20 % muta', esp.defId === 'strainFrenetico');
+check('Espina <20 % muta en Strain con más vida', esp.defId === 'strain' && esp.osc && esp.hp > 30 && esp.hp === esp.maxHp, `hp=${esp.hp}`);
 
 console.log('--- Fase 2 ---');
 p = fresh();
@@ -71,7 +71,7 @@ game.setRadar(true); check('Radar se enciende por código', game.radarEnabled ==
 // Recorrido de objetivos: ir a Corvus, recoger caja negra, ir al salto
 p.x = corvus.x - 200; p.y = corvus.y; p.vx = p.vy = 0; step(2);
 check('Llegar a Corvus avanza al paso "caja negra"', game.objective.text.includes('caja negra'));
-const bb = game.sandbox.blackBox;
+const bb = game.map.pickups.find((k) => k.item === "cajaNegra");
 p.x = bb.x - 100; p.y = bb.y; step(30);
 check('Imán + recogida de la caja negra', game.inventory.cajaNegra === 1);
 check('Objetivo pasa al punto de salto', game.objective.text.includes('salto'));
@@ -84,9 +84,15 @@ p.x = rep.x; p.y = rep.y; step(2);
 check('Reparación +25 casco', p.hull === 75, `hull=${p.hull}`);
 
 // Límites del mapa
-p = fresh(); p.x = 20; p.y = 4000; p.vx = -280; keys.add('KeyA'); step(60); keys.delete('KeyA');
-check('No se sale por el borde izquierdo', p.x >= p.radius - 0.01, `x=${p.x.toFixed(1)}`);
-check('Aviso de límite del sector', game.map.edgeWarning);
+p = fresh(); p.hullMax = p.hull = 1e9; const mp = game.map; p.x = mp.minX + 20; p.y = 4000; p.vx = -280; keys.add('KeyA'); step(60); keys.delete('KeyA');
+check('Cruza la línea roja sin chocar (zona exterior)', p.x < mp.minX && p.x > mp.minX - mp.hardPad, `x=${p.x.toFixed(1)}`);
+check('Aviso fuera de las antenas', mp.edgeWarning && game.chunks.outside && game.chunks.oobT < 10 && game.chunks.oobT > 8, `t=${game.chunks.oobT}`);
+step(60 * 11);
+check('Tras 10 s el piloto automático toma el mando', game.chunks.recalling || mp.inPlayable(p.x, p.y));
+step(60 * 30);
+check('El piloto automático devuelve la nave a la zona jugable', mp.inPlayable(p.x, p.y) && !game.chunks.recalling, `x=${p.x.toFixed(0)}`);
+p = fresh(); const mp2 = game.map; p.x = mp2.minX - mp2.hardPad - 5000; p.vx = -300; keys.add('KeyA'); step(30); keys.delete('KeyA');
+check('Tope duro del mapa', p.x >= mp2.minX - mp2.hardPad - 1, `x=${p.x.toFixed(1)}`);
 
 // Asteroides
 p = fresh(); const ast = game.map.asteroids.find((a) => a.r > 50);

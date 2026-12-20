@@ -2,6 +2,7 @@
 G.PlayerWeapons = {
   // Dispara todos los cañones de la nave en la dirección `ship.angle`.
   fireCannons(ship, game) {
+    G.Audio.play('laser', 0.05);
     const w = G.data.weapons.laserCannon;
     const layout = G.data.cannonLayouts[ship.cannons] || G.data.cannonLayouts[1];
     const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle);
@@ -27,13 +28,13 @@ G.PlayerWeapons = {
     } else {
       ship.missileReloadT = 0;
     }
-    if (!game.input.down('Space') || ship.cd.missile > 0 || ship.missileAmmo <= 0 || ship.emp) return;
+    if (!game.input.down(G.Keys.code('missile')) || ship.missilesLocked || ship.cd.missile > 0 || ship.missileAmmo <= 0 || ship.emp) return;
 
     // Objetivo: el enemigo más cercano al cursor (dentro del alcance desde la nave).
     const mx = game.input.mouse.worldX, my = game.input.mouse.worldY;
     let target = null, best = Infinity;
     for (const e of game.enemies) {
-      if (!e.alive || e.attached || G.vec.dist(ship.x, ship.y, e.x, e.y) > W.range) continue;
+      if (!e.alive || e.attached || e.def.noHit || G.vec.dist(ship.x, ship.y, e.x, e.y) > W.range) continue;
       const d = G.vec.dist(mx, my, e.x, e.y);
       if (d < best) { best = d; target = e; }
     }
@@ -52,7 +53,7 @@ G.PlayerWeapons = {
     ship.turretCd = Math.max(0, ship.turretCd - dt);
     let target = null, best = W.range;
     for (const e of game.enemies) {
-      if (!e.alive) continue;
+      if (!e.alive || e.def.noHit) continue;
       const d = G.vec.dist(ship.x, ship.y, e.x, e.y) - e.radius;
       if (d < best) { best = d; target = e; }
     }

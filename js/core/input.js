@@ -20,10 +20,12 @@ G.Input = class {
 
     // Teclas cuyo comportamiento por defecto bloqueamos (scroll, foco, menú del navegador).
     this.blocked = new Set(['Space', 'Tab', 'F3', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+    this.capture = null;   // si es una función, recibe la siguiente tecla pulsada (reasignar controles) y el juego no la ve
 
     window.addEventListener('keydown', (e) => {
       if (this.blocked.has(e.code)) e.preventDefault();
       if (e.repeat) return;
+      if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; f(e.code); return; }
       if (!this.keys.has(e.code)) this.keysPressed.add(e.code);
       this.keys.add(e.code);
     });
@@ -71,9 +73,10 @@ G.Input = class {
 
   // Dirección WASD sin normalizar: x,y en {-1,0,1}. W = arriba (y negativa), D = derecha.
   axis() {
+    const K = G.Keys;
     return {
-      x: (this.down('KeyD') ? 1 : 0) - (this.down('KeyA') ? 1 : 0),
-      y: (this.down('KeyS') ? 1 : 0) - (this.down('KeyW') ? 1 : 0),
+      x: (this.down(K.code('right')) ? 1 : 0) - (this.down(K.code('left')) ? 1 : 0),
+      y: (this.down(K.code('down')) ? 1 : 0) - (this.down(K.code('up')) ? 1 : 0),
     };
   }
 

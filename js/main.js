@@ -1,10 +1,11 @@
-// Punto de entrada: crea el canvas, la entrada, la cámara y la partida, y arranca el bucle.
+// Punto de entrada: crea el canvas, la entrada, la cámara y la aplicación (menús + partida), y arranca el bucle.
 (function () {
   const canvas = document.getElementById('game');
   canvas.tabIndex = 0;
   const ctx = canvas.getContext('2d');
 
   const input = new G.Input(canvas);
+  for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => G.Audio.resume());   // WebAudio exige un gesto previo
   const camera = new G.Camera();
   const starfield = new G.Starfield();
   const debug = new G.Debug();
@@ -21,20 +22,27 @@
   window.addEventListener('resize', resize);
   resize();
 
-  const game = new G.Game(input, camera);
-  G.game = game;
+  const app = new G.App(input, camera, G.Save.browserStorage(), canvas);
+  G.app = app;
+  G.game = app.game;
 
   function update(dt) {
-    if (input.pressed('F3')) debug.toggle();
-    game.update(dt);
+    if (G.dev && input.pressed('F3')) debug.toggle();
+    app.update(dt);
   }
 
   function render(alpha) {
+    const game = app.game;
     camera.interpolate(alpha);
 
     // Todo se dibuja en px CSS; el dpr se aplica aquí una vez.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     starfield.draw(ctx, camera, loop.time + alpha * loop.step);
+
+    if (app.screen !== 'mission') {
+      app.drawMenu(ctx);
+      return;
+    }
 
     // Mundo
     ctx.save();
@@ -42,9 +50,11 @@
     debug.drawWorld(ctx, camera, input);
     game.drawWorld(ctx, game.state === 'paused' ? 1 : alpha);
     ctx.restore();
+    G.Dark.draw(ctx, game, camera);   // visión limitada del Espacio Oscuro (solo si game.dark)
 
     // Pantalla
     G.HUD.draw(ctx, game, camera);
+    app.drawMissionOverlay(ctx);
     debug.drawScreen(ctx, {
       viewW: camera.viewW,
       fps: loop.fps,

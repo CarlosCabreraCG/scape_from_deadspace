@@ -1,0 +1,32 @@
+// Códice de enemigos (hangar). Una entrada se desbloquea con la primera baja de ese tipo.
+// El orden es el de G.data.enemyOrder; los stats se leen de G.data.enemies.
+G.data = G.data || {};
+
+G.data.codex = {
+  strain:    'Enjambre básico de los Incursores. Persigue a su presa y se destruye al impactar. Uno solo no es peligroso; cien sí.',
+  espina:    'Disparador ligero que mantiene la distancia. Herido de muerte muta en un Strain frenético, más rápido y rojo.',
+  cardo:     'Lanza esporas lentas que entorpecen los motores durante unos segundos. El boost las sacude.',
+  hidra:     'Ráfagas de tres disparos. Su pulso disruptor, que se ve venir, apaga escudos, torreta y vants.',
+  vortice:   'Crea un círculo del que no se puede salir. Si el Vórtice muere, el círculo desaparece.',
+  lumen:     'Haz continuo que apunta a donde estabas, no a donde estás. Muévete y fallará.',
+  marcador:  'Marca su objetivo con un láser fino. Mientras marca, los Strains cercanos son casi infalibles. Prioritario.',
+  arpon:     'Fija el objetivo con un rayo guía que pasa de amarillo a rojo y lo atrae. Rompe la línea de visión o salta.',
+  sembrador: 'Deja minas explosivas, EMP, gravitatorias o de esporas. Se ven de cerca o con el escaneo.',
+  parasito:  'Se adhiere al casco, ralentiza y corroe. Se suelta con boost, salto o escudo Q, o con la torreta y los vants.',
+  egida:     'Protege con un escudo de luz a los aliados cercanos: reciben la mitad de daño. Prioritario.',
+  medula:    'Cura a los aliados cercanos y huye de ti.',
+  acechador: 'Invisible salvo de muy cerca o escaneado. Ataca por la espalda y se retira.',
+  bulbo:     'Kamikaze lento y enorme. Parpadea antes de explotar, también si lo matas demasiado cerca.',
+  strainElite: 'El primer Incursor que vio un humano. Un Strain cinco veces más resistente que no se deshace al embestir. ' +
+    'Nadie sabe si es un líder o solo un explorador.',
+  matrizEnjambre: 'Nodriza lenta que pare Strains sin descanso. Sus aberturas solo se abren al generar: es entonces cuando más daño recibe.',
+  matrizArtillera: 'Nodriza con dos torretas de 60 de casco. Pare Espinas y Cardos: destruye primero las torretas y ataca cuando abra sus aberturas.',
+  matrizFocal: 'Su haz da una vuelta completa cada diez segundos: hay que saltarlo, no huir de él. Cría Lumen y Marcadores.',
+  matrizSembradora: 'Deja un rastro de minas a su paso y suelta Sembradores. No la persigas a ciegas: escanea (F) antes.',
+  matrizSimbionte: 'Lleva una Égida pegada que reduce a la mitad el daño que recibe. Cría Parásitos y Acechadores.',
+  legionario1: 'Vástago. Una nave "espejo" con la mitad de los medios de la tuya: imitan nuestros cazas, y sus pilotos no existen.',
+  legionario2: 'Réplica. Copia la mejor nave que tengas, con su casco, su escudo y su sistema, y vuela con dos vants.',
+};
+
+// Tipos que cuentan para la entrada de otro (las formas mutadas).
+G.data.codexAlias = { strainFrenetico: 'espina' };

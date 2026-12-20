@@ -2,11 +2,12 @@
 G.Abilities = {
   handleInput(ship, game) {
     const i = game.input, sys = ship.sys;
-    if (sys.boost && (i.pressed('ShiftLeft') || i.pressed('ShiftRight'))) this.boost(ship, game);
-    if (sys.teleport && i.pressed('KeyE')) this.teleport(ship, game);
-    if (sys.activeShield && i.pressed('KeyQ')) this.activeShield(ship, game);
+    if (sys.boost && (i.pressed(G.Keys.code('boost')) || (G.Keys.code('boost') === 'ShiftLeft' && i.pressed('ShiftRight')))) this.boost(ship, game);
+    if (sys.dash && (i.pressed(G.Keys.code('boost')) || (G.Keys.code('boost') === 'ShiftLeft' && i.pressed('ShiftRight')))) this.dash(ship, game);
+    if (sys.teleport && i.pressed(G.Keys.code('teleport'))) this.teleport(ship, game);
+    if (sys.activeShield && i.pressed(G.Keys.code('shield'))) this.activeShield(ship, game);
     if (ship.drones) {
-      if (i.pressed('KeyR')) ship.drones.toggleAuto(game);
+      if (i.pressed(G.Keys.code('drones'))) ship.drones.toggleAuto(game);
       if (i.mousePressed(2)) ship.drones.command(game, i.mouse.worldX, i.mouse.worldY);
     }
   },
@@ -16,10 +17,33 @@ G.Abilities = {
     const A = G.data.abilities.boost;
     if (ship.cd.boost > 0 || ship.emp) return false;
     ship.boostT = ship.boostDur;
+    G.Audio.play('boost');
     ship.cd.boost = A.cooldown * ship.cdMult;
     ship.status.slowT = 0;
     game.detachParasites();
     game.particles.emit(ship.x, ship.y, 0, 0, 0.3, 40, '#7fc8ff', 'ring', 0);
+    return true;
+  },
+
+  // Mini-impulso: arranque corto en la dirección pulsada (o la de la velocidad / la de apuntado) para esquivar.
+  dash(ship, game) {
+    const A = G.data.abilities.dash;
+    if (ship.dashCharges <= 0 || ship.emp || !ship.alive) return false;
+    const ax = game.input.axis();
+    let n = G.vec.norm(ax.x, ax.y);
+    if (n.x === 0 && n.y === 0) {
+      const sp = Math.sqrt(ship.vx * ship.vx + ship.vy * ship.vy);
+      n = sp > 20 ? { x: ship.vx / sp, y: ship.vy / sp } : { x: Math.cos(ship.angle), y: Math.sin(ship.angle) };
+    }
+    const v = ship.maxSpeed * A.speed;
+    ship.vx = ship.vx * A.keep + n.x * v;
+    ship.vy = ship.vy * A.keep + n.y * v;
+    ship.dashCharges--;
+    G.Audio.play('boost', 0.05);
+    ship.status.slowT = 0;
+    game.detachParasites();
+    for (let k = 0; k < 8; k++) game.particles.emit(ship.x, ship.y, -n.x * G.util.rand(120, 300) + G.util.rand(-60, 60), -n.y * G.util.rand(120, 300) + G.util.rand(-60, 60), 0.3, 3, '#9fd8ff', 'dot', 0);
+    game.particles.emit(ship.x, ship.y, 0, 0, 0.25, 30, '#7fc8ff', 'ring', 0);
     return true;
   },
 
@@ -39,6 +63,7 @@ G.Abilities = {
     if (!ok) return false;
 
     game.detachParasites();
+    G.Audio.play('teleport');
     const P = game.particles;
     P.burst(ship.x, ship.y, 16, 40, 220, 0.35, 2.5, '#c99bff', 'spark');
     P.emit(ship.x, ship.y, 0, 0, 0.3, 36, '#c99bff', 'ring', 0);
@@ -59,6 +84,7 @@ G.Abilities = {
     const A = G.data.abilities.activeShield;
     if (ship.cd.shield > 0 || ship.emp || ship.disabled) return false;
     ship.shieldQT = A.duration;
+    G.Audio.play('shield');
     ship.cd.shield = A.cooldown * ship.cdMult;
     game.detachParasites();
     for (const e of game.enemies) {

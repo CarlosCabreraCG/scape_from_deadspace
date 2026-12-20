@@ -14,7 +14,8 @@ G.Mines = class {
   }
 
   // type null = al azar según los pesos.
-  spawn(x, y, type, owner) {
+  // permanent: no caduca (campos de minas de las misiones)
+  spawn(x, y, type, owner, permanent = false) {
     const M = G.data.mines;
     if (!type) {
       const types = Object.entries(M.types);
@@ -22,7 +23,7 @@ G.Mines = class {
       type = types[0][0];
       for (const [id, t] of types) { r -= t.weight; if (r <= 0) { type = id; break; } }
     }
-    const m = { x, y, type, owner, life: M.life, t: Math.random() * 6, scanT: 0, alive: true, radius: M.hitRadius };
+    const m = { x, y, type, owner, life: permanent ? Infinity : M.life, t: Math.random() * 6, scanT: 0, alive: true, radius: M.hitRadius };
     this.list.push(m);
     return m;
   }

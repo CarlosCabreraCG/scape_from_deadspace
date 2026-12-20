@@ -27,10 +27,9 @@ G.Minimap = {
     ctx.beginPath(); ctx.arc(cx, cy, game.radarRange * s, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
 
-    // Límites del mapa
-    const b0 = toMini(0, 0);
-    ctx.strokeStyle = 'rgba(255,80,90,0.6)';
-    ctx.strokeRect(b0.x, b0.y, game.map.w * s, game.map.h * s);
+    // Línea roja de la zona jugable (difusa)
+    const mp = game.map, b0 = toMini(mp.minX, mp.minY);
+    G.MapIcons.redLine(ctx, b0.x, b0.y, (mp.maxX - mp.minX) * s, (mp.maxY - mp.minY) * s);
 
     // Pulso de escaneo
     const sc = game.scanner;
@@ -78,6 +77,17 @@ G.Minimap = {
       ctx.fillRect(m.x - sz / 2, m.y - sz / 2, sz, sz);
     }
     ctx.globalAlpha = 1;
+
+    // Contactos lejanos del radar (escena del nivel 1)
+    if (game.radarEnabled && game.radarBlips.length) {
+      ctx.fillStyle = '#ff3a4a';
+      for (const b of game.radarBlips) {
+        const m = toMini(b.x, b.y);
+        ctx.globalAlpha = Math.min(1, b.life / 5) * (0.6 + 0.4 * Math.sin(game.time * 5 + b.x));
+        ctx.fillRect(m.x - 1.2, m.y - 1.2, 2.4, 2.4);
+      }
+      ctx.globalAlpha = 1;
+    }
     ctx.restore(); // fin del clip
 
     // Objetivo (pegado al borde si está fuera de alcance)
@@ -87,6 +97,15 @@ G.Minimap = {
       const d = Math.sqrt(dx * dx + dy * dy);
       if (d > R - 6) { dx *= (R - 6) / d; dy *= (R - 6) / d; }
       G.MapIcons.objective(ctx, cx + dx, cy + dy, 5, game.time);
+    }
+
+    // Aliados de misión
+    for (const a of game.allies) {
+      if (!a.alive) continue;
+      const m = toMini(a.x, a.y);
+      if ((m.x - cx) ** 2 + (m.y - cy) ** 2 > (R - 4) ** 2) continue;
+      ctx.fillStyle = a.color;
+      ctx.beginPath(); ctx.arc(m.x, m.y, 3.5, 0, Math.PI * 2); ctx.fill();
     }
 
     // Jugador
@@ -106,28 +125,58 @@ G.Minimap = {
   },
 };
 
+// Mapa grande (M / Tab): como el minimapa, centrado en el jugador (no es fijo). Abarca `bigMapCells` cuadros.
 G.BigMap = {
   draw(ctx, game, cam) {
-    const m = game.map, W = cam.viewW, H = cam.viewH, pad = 40;
-    const s = Math.min((W - pad * 2) / m.w, (H - pad * 2 - 40) / m.h);
-    const ox = (W - m.w * s) / 2, oy = (H - m.h * s) / 2 + 14;
-    const T = (wx, wy) => ({ x: ox + wx * s, y: oy + wy * s });
+    const m = game.map, p = game.player, W = cam.viewW, H = cam.viewH;
+    const cells = G.data.world.bigMapCells, c = m.exploreCell;
+    const size = Math.min(W - 80, H - 110);                 // lado de la ventana cuadrada en pantalla
+    const s = size / (cells * c);
+    const cx = W / 2, cy = H / 2 + 14;
+    const T = (wx, wy) => ({ x: cx + (wx - p.x) * s, y: cy + (wy - p.y) * s });
+    const half = size / 2;
 
     ctx.save();
     ctx.fillStyle = 'rgba(0,4,14,0.88)';
     ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(4,12,26,0.9)';
+    ctx.fillRect(cx - half, cy - half, size, size);
+    ctx.beginPath(); ctx.rect(cx - half, cy - half, size, size); ctx.clip();
 
-    // Zonas exploradas
-    const c = m.exploreCell * s;
+    // Cuadros explorados y rejilla
+    const span = cells / 2 + 1, pcx = Math.floor((p.x - m.minX) / c), pcy = Math.floor((p.y - m.minY) / c);
+    const q0 = T(m.minX + (pcx - Math.ceil(span)) * c, m.minY + (pcy - Math.ceil(span)) * c);
     ctx.fillStyle = 'rgba(50,90,150,0.28)';
-    for (let y = 0; y < m.erows; y++) {
-      for (let x = 0; x < m.ecols; x++) {
-        if (m.explored[y * m.ecols + x]) ctx.fillRect(ox + x * c, oy + y * c, c + 0.5, c + 0.5);
+    for (let y = pcy - Math.ceil(span); y <= pcy + Math.ceil(span); y++) {
+      for (let x = pcx - Math.ceil(span); x <= pcx + Math.ceil(span); x++) {
+        if (x < 0 || y < 0 || x >= m.ecols || y >= m.erows || !m.explored[y * m.ecols + x]) continue;
+        const o = T(m.minX + x * c, m.minY + y * c);
+        ctx.fillRect(o.x, o.y, c * s + 0.5, c * s + 0.5);
       }
     }
-    ctx.strokeStyle = 'rgba(255,80,90,0.7)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(ox, oy, m.w * s, m.h * s);
+    ctx.strokeStyle = 'rgba(120,160,220,0.10)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = -Math.ceil(span); i <= Math.ceil(span); i++) {
+      const gx = T(m.minX + (pcx + i) * c, 0).x, gy = T(0, m.minY + (pcy + i) * c).y;
+      ctx.moveTo(gx, cy - half); ctx.lineTo(gx, cy + half);
+      ctx.moveTo(cx - half, gy); ctx.lineTo(cx + half, gy);
+    }
+    ctx.stroke();
+
+    // Zona cargada (11 × 11 cuadros alrededor del jugador)
+    const R = G.data.world.activeRadius, a0 = T((game.chunks.pcx - R) * c, (game.chunks.pcy - R) * c);
+    ctx.strokeStyle = 'rgba(110,230,255,0.25)';
+    ctx.setLineDash([6, 6]);
+    ctx.strokeRect(a0.x, a0.y, (2 * R + 1) * c * s, (2 * R + 1) * c * s);
+    ctx.setLineDash([]);
+
+    // Zona de misión y línea roja difusa
+    const z = T(0, 0);
+    ctx.strokeStyle = 'rgba(255,230,120,0.18)';
+    ctx.strokeRect(z.x, z.y, m.w * s, m.h * s);
+    const b0 = T(m.minX, m.minY);
+    G.MapIcons.redLine(ctx, b0.x, b0.y, (m.maxX - m.minX) * s, (m.maxY - m.minY) * s);
 
     // POIs descubiertos
     ctx.font = '11px Consolas, monospace';
@@ -141,6 +190,14 @@ G.BigMap = {
       ctx.fillText(poi.label, q.x, q.y + 9);
     }
 
+    // Objetos escaneados
+    for (const pk of m.pickups) {
+      if (pk.scanT <= 0) continue;
+      const q = T(pk.x, pk.y);
+      ctx.fillStyle = G.data.pickupStyle[pk.kind].color;
+      ctx.fillRect(q.x - 2, q.y - 2, 4, 4);
+    }
+
     // Enemigos escaneados
     for (const e of game.enemies) {
       if (!e.alive || e.scanT <= 0) continue;
@@ -151,14 +208,31 @@ G.BigMap = {
     }
     ctx.globalAlpha = 1;
 
-    // Objetivo y jugador
+    for (const a of game.allies) {
+      if (!a.alive) continue;
+      const q = T(a.x, a.y);
+      ctx.fillStyle = a.color;
+      ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // Objetivo (flecha amarilla pegada al borde de la ventana si queda fuera)
+    ctx.save();
     const obj = game.objective;
-    if (obj && obj.x != null) { const q = T(obj.x, obj.y); G.MapIcons.objective(ctx, q.x, q.y, 7, game.time); }
-    const pq = T(game.player.x, game.player.y);
-    G.MapIcons.player(ctx, pq.x, pq.y, game.player.angle, game.player.color, 8);
+    if (obj && obj.x != null) {
+      let dx = (obj.x - p.x) * s, dy = (obj.y - p.y) * s;
+      const k = Math.max(Math.abs(dx), Math.abs(dy)) / (half - 8);
+      if (k > 1) { dx /= k; dy /= k; }
+      G.MapIcons.objective(ctx, cx + dx, cy + dy, 7, game.time);
+    }
+    G.MapIcons.player(ctx, cx, cy, p.angle, p.color, 8);
+    ctx.strokeStyle = 'rgba(140,190,255,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cx - half, cy - half, size, size);
 
     // Título
     ctx.fillStyle = '#e8f0ff';
+    ctx.textAlign = 'center';
     ctx.font = 'bold 16px Consolas, monospace';
     ctx.textBaseline = 'top';
     ctx.fillText('MAPA DEL SECTOR', W / 2, 14);
@@ -171,6 +245,17 @@ G.BigMap = {
 
 // Iconos compartidos por minimapa y mapa grande.
 G.MapIcons = {
+  // Línea roja difusa (borde de la zona jugable): varias pasadas anchas y tenues.
+  redLine(ctx, x, y, w, h) {
+    ctx.save();
+    for (const [lw, a] of [[9, 0.07], [5, 0.12], [2.5, 0.25]]) {
+      ctx.strokeStyle = `rgba(255,80,90,${a})`;
+      ctx.lineWidth = lw;
+      ctx.strokeRect(x, y, w, h);
+    }
+    ctx.restore();
+  },
+
   poi(ctx, kind, x, y, r) {
     const st = G.data.poiStyle[kind];
     ctx.strokeStyle = ctx.fillStyle = st.color;

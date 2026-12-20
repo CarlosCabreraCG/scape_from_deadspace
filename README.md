@@ -3,29 +3,32 @@
 Shooter espacial 2D con vista cenital, hecho en HTML5 Canvas y JavaScript puro, sin dependencias ni build.
 
 - **Diseño completo** (historia, enemigos, naves, stats, 17 niveles): [`DISENO.md`](DISENO.md)
-- **Qué falta y cómo continuar** (Fases 5–10): [`PENDIENTE.md`](PENDIENTE.md)
+- **Estado de las fases, decisiones y limitaciones**: [`PENDIENTE.md`](PENDIENTE.md)
 
 ## Cómo jugar
 
-Abre `index.html` con doble clic: funciona desde `file://`, sin servidor.
+Abre `index.html` con doble clic: funciona desde `file://`, sin servidor. La partida se guarda sola en el navegador (`localStorage`).
 
 | Acción | Control |
 |---|---|
 | Moverse (con inercia) | W A S D |
 | Apuntar / disparar | Ratón / clic izquierdo |
-| Misiles | Espacio |
+| Misiles (o Torpedo de Túnel en las misiones 6 y 17) | Espacio |
 | Boost | Shift |
 | Teletransporte | E |
 | Escudo activable | Q |
 | Vants: ataque automático / orden manual | R / clic derecho |
 | Escanear | F |
+| Invocar a Asil (desde la misión D3) | C |
 | Mapa grande | M o Tab |
 | Pausa | Esc |
 | Ocultar la ayuda en pantalla | H |
+| Radio: completar la línea / pasar a la siguiente | Enter |
+| Tras morir o fallar: reintentar desde el punto de control / volver al hangar | Enter / Esc |
 
 Cada nave tiene sus propios sistemas, así que no todas responden a todas las teclas.
 
-**Teclas de prueba (provisionales):**
+**Herramientas de prueba:** están desactivadas. Se activan abriendo el juego con `?dev` en la dirección (`index.html?dev`) o con `localStorage.setItem('darkspace.dev', '1')`:
 
 | Tecla | Acción |
 |---|---|
@@ -38,6 +41,9 @@ Cada nave tiene sus propios sistemas, así que no todas responden a todas las te
 | 5 / 6 / 7 / 8 | Estados de prueba: ralentizado / inhabilitado / EMP / atraído |
 | F4 | Cambiar de nave |
 | F3 | Panel de depuración |
+| F8 / F9 (hangar) | Completar la misión seleccionada / +1000 créditos |
+
+**Sonido:** efectos sintetizados con WebAudio (sin archivos). El volumen se cambia en Opciones del hangar.
 
 ## Estado
 
@@ -48,7 +54,12 @@ Cada nave tiene sus propios sistemas, así que no todas responden a todas las te
 | 2 | Mapa con límites, asteroides, POIs, objetos, minimapa, escaneo, radar, mapa grande, HUD | ✅ |
 | 3 | Misiles, torreta, boost, teletransporte, escudo Q, bot de reparación, vants, estados alterados | ✅ |
 | 4 | Los 14 enemigos, minas, peligros de área, oleadas, escalado por nivel | ✅ |
-| 5–10 | Hangar y guardado, misiones, nodrizas, jefes, Asil, pulido | ⏳ ver [`PENDIENTE.md`](PENDIENTE.md) |
+| 5 | Menú, hangar (misiones, tienda, mejoras, códice, opciones), créditos, fragmentos, guardado | ✅ |
+| 6 | Motor de misiones, radio con retratos, aliados (defensa y escolta), puntos de control, misiones 1, 2, D1 y 3 | ✅ |
+| 7 | Las 5 Matrices, Legionarios I y II, misiones 4, 5, 7, 8, D2 y las 5 secundarias repetibles | ✅ |
+| 8 | Jefes con partes destruibles: Leviatán y Behemot; misiones 6 (Torpedo de Túnel), 9 y 11 | ✅ |
+| 9 | Asil (C), Espacio Oscuro, Heraldo, Progenitoras y Corazón Oscuro; misiones D3, 10, 12–17, créditos y Supervivencia | ✅ |
+| 10 | Sonido, herramientas de prueba tras `?dev`, dificultad, balance y rendimiento | ✅ |
 
 ## Pruebas
 
@@ -58,7 +69,9 @@ Las pruebas de lógica no necesitan navegador; solo Node.js:
 node tests/run_all.js
 ```
 
-Simulan partidas con una entrada falsa y comprueban cada mecánica descrita en `DISENO.md` (inercia, escaneo, vants, cada enemigo, oleadas…). También incluyen una prueba de rendimiento: la lógica debe ir por debajo de 4 ms por paso con 300 enemigos.
+Simulan partidas con una entrada falsa y comprueban cada mecánica descrita en `DISENO.md` (inercia, escaneo, vants, cada enemigo, oleadas…). También incluyen pruebas de rendimiento: la lógica debe ir por debajo de 4 ms por paso con 300 enemigos de todos los tipos y por debajo de 6 ms con el jefe final, 250 enemigos, Asil y la flota (más de 800 entidades).
+
+Para ver la curva de dificultad hay un bot de balance (no forma parte de las pruebas): `node tests/balance.js [segundos] [repeticiones]`.
 
 ## Estructura
 
@@ -67,14 +80,18 @@ index.html            carga los scripts en orden (scripts clásicos, namespace g
 css/style.css
 docs/                 imagen de referencia de la perspectiva
 js/
-  core/      utils, pool, spatialgrid, input, camera, loop, debug
-  data/      ships, weapons (+ habilidades), enemies (+ minas), maps   ← solo datos, sin lógica
-  world/     starfield, particles, projectiles, missiles, map (asteroides/POIs/objetos), scanner, hazards
-  player/    weapons, abilities, drones (vants), ship
+  core/      utils (G.dev), pool, spatialgrid, input, camera, loop, debug, save, audio (WebAudio sintetizado)
+  data/      ships, upgrades, weapons, enemies, codex, bosses, maps, campaign, progression   ← solo datos
+    missions/  una por misión (m01…m17, d1…d3, side = 5 secundarias; act3/act4 agrupan las del final): mapa, oleadas, pasos y diálogos
+  meta/      progress (economía y guardado)
+  world/     starfield, particles, projectiles, missiles, map (asteroides/POIs/objetos), scanner, hazards, dark (visión limitada)
+  player/    weapons, abilities, drones (vants), ship, asil (invocación con C)
   enemies/   ai (movimiento), abilities (habilidades), shapes (dibujo), base (G.Enemy), mines
-  mission/   waves (oleadas), sandbox (objetivos PROVISIONALES)
-  ui/        minimap (+ mapa grande), hud
+  bosses/    bossbase (partes, fases y ataques de los jefes), shapes
+  mission/   waves (oleadas), dialogue (radio), allies (cápsulas, lanzaderas), mission (motor de misiones)
+  ui/        minimap (+ mapa grande), hud, widgets, menus (menú, hangar, resultados, pausa)
   game.js    estado de la partida y reglas de colisión
+  app.js     pantallas: menú → hangar → misión → resultados
   main.js    punto de entrada
 tests/       pruebas de lógica en Node
 ```

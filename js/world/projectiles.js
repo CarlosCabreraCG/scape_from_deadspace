@@ -22,6 +22,8 @@ G.Projectiles = class {
     b.effect = null;          // estado que aplica al jugador: { status, ...params }
     b.style = null;           // 'spore' | 'pulse' (dibujo)
     b.ignoreAttached = false; // los cañones y misiles del jugador no dañan a los parásitos adheridos
+    b.pierce = false;         // lanza de luz de Asil: atraviesa a los enemigos (los daña una sola vez cada uno)
+    b.hits = null;
     return b;
   }
 
@@ -53,9 +55,14 @@ G.Projectiles = class {
       let dead = b.life <= 0;
 
       // Los asteroides detienen todos los proyectiles.
-      if (!dead && game.map && game.map.segmentHitsAsteroid(b.prevX, b.prevY, b.x, b.y, b.radius)) {
-        game.particles.burst(b.x, b.y, 4, 40, 160, 0.2, 2, '#c8b8a0', 'spark');
-        dead = true;
+      if (!dead && game.map) {
+        const ast = game.map.hitAsteroid(b.prevX, b.prevY, b.x, b.y, b.radius);
+        if (ast) {
+          if (ast.ice && b.team === G.TEAM_PLAYER && b.dmg > 0) game.map.damageAsteroid(ast, b.dmg, game);   // hielo: se rompe
+          if (ast.host && b.team === G.TEAM_PLAYER && game.strains) game.strains.hitHost(ast);               // Strain escondido
+          game.particles.burst(b.x, b.y, 4, 40, 160, 0.2, 2, ast.ice ? '#bfe8ff' : '#c8b8a0', 'spark');
+          dead = true;
+        }
       }
 
       if (!dead && b.team === G.TEAM_PLAYER) {
@@ -64,8 +71,16 @@ G.Projectiles = class {
         game.grid.query(mx, my, half + b.radius + 40, near);
         for (let j = 0; j < near.length; j++) {
           const e = near[j];
-          if (!e.alive || (e.attached && b.ignoreAttached)) continue;
+          if (!e.alive || e.ghost || (e.attached && b.ignoreAttached)) continue;
           if (U.segCircle(b.prevX, b.prevY, b.x, b.y, e.x, e.y, e.radius + b.radius)) {
+            if (b.pierce) {   // perfora: daña una vez a cada enemigo y sigue
+              if (!b.hits) b.hits = [];
+              if (b.hits.includes(e)) continue;
+              b.hits.push(e);
+              e.takeDamage(b.dmg, game);
+              game.particles.burst(b.x, b.y, 5, 60, 240, 0.22, 2, b.color, 'spark');
+              continue;
+            }
             e.takeDamage(b.dmg, game);
             game.particles.burst(b.x, b.y, 5, 60, 240, 0.22, 2, b.color, 'spark');
             dead = true;
@@ -92,6 +107,17 @@ G.Projectiles = class {
             if (d.alive && U.segCircle(b.prevX, b.prevY, b.x, b.y, d.x, d.y, d.radius + b.radius)) {
               dr.damage(d, b.dmg, game);
               game.particles.burst(b.x, b.y, 5, 60, 200, 0.2, 2, '#8fffe0', 'spark');
+              dead = true;
+              break;
+            }
+          }
+        }
+        // Aliados de misión (cápsulas, lanzaderas): solo les afecta el daño, no los efectos.
+        if (!dead && b.dmg > 0 && game.allies) {
+          for (const al of game.allies) {
+            if (al.alive && U.segCircle(b.prevX, b.prevY, b.x, b.y, al.x, al.y, al.hitRadius + b.radius)) {
+              al.takeDamage(b.dmg, game);
+              game.particles.burst(b.x, b.y, 5, 60, 200, 0.2, 2, b.color, 'spark');
               dead = true;
               break;
             }
