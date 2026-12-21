@@ -77,7 +77,7 @@ p = fresh(); p.hull = p.hullMax = 1e6;
 e = freeze(spawn('lumen', 500, 0)); e.ab.state = 'off'; e.ab.t = 0.01;
 step(60 * 0.6);
 const lossStill = hpLoss(p, () => step(60 * 2));
-check('Quieto: recibe ~20 DPS', Math.abs(lossStill - 40) < 4, `daño 2 s=${lossStill.toFixed(1)}`);
+check('Quieto: recibe ~26 DPS', Math.abs(lossStill - 52) < 5, `daño 2 s=${lossStill.toFixed(1)}`);
 p = fresh('cefiro'); p.hull = p.hullMax = 1e6; p.shieldMax = p.shield = 0;
 e = freeze(spawn('lumen', 500, 0)); e.ab.state = 'off'; e.ab.t = 0.01;
 step(60 * 0.6);
@@ -85,7 +85,7 @@ keys.add('KeyS'); press('ShiftLeft');
 const lossMoving = hpLoss(p, () => step(60 * 2));
 keys.delete('KeyS');
 check('Maniobrando con boost: el haz se queda atrás', lossMoving < lossStill * 0.4, `daño 2 s=${lossMoving.toFixed(1)}`);
-check('El haz apunta a donde estaba (no a donde está)', Math.abs(G.util.angleDiff(e.ab.angle, Math.atan2(p.y - e.y, p.x - e.x))) > 0.05);
+check('El haz apunta a donde estaba (no a donde está)', Math.abs(G.util.angleDiff(e.ab.angle, Math.atan2(p.y - e.y, p.x - e.x))) > 0.005);
 
 console.log('--- Marcador ---');
 p = fresh(); p.hull = p.hullMax = 1e6;

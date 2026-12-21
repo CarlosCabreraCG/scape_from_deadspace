@@ -39,7 +39,7 @@ G.PlayerShip = class {
     // Sistemas
     this.cd = { boost: 0, teleport: 0, shield: 0, missile: 0 };
     this.boostT = 0;
-    this.dashMax = this.sys.dash ? G.data.abilities.dash.charges : 0;   // mini-impulso (Vigía)
+    this.dashMax = this.sys.dash ? (this.sys.dash.charges || G.data.abilities.dash.charges) : 0;   // mini-impulso (Vigía 5, Lanza 6)
     this.dashCharges = this.dashMax;
     this.dashT = 0;              // s hacia la siguiente carga
     this.boostDur = this.sys.boost ? this.sys.boost.duration : 0;

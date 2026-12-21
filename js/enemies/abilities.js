@@ -83,7 +83,8 @@ G.EnemyAbilities = {
   // Lumen: haz continuo con apuntado imperfecto.
   beam: {
     update(e, dt, game) {
-      const B = e.def.beam, p = game.player, U = G.util;
+      const B = e.def.beam, U = G.util;
+      const p = G.AI.targetOf(e, game), isP = p === game.player;   // el haz sigue a su objetivo (el jugador o un acompañante)
       const ab = e.ab;
       if (!ab.state) { ab.state = 'off'; ab.t = U.rand(1, 3); }
       ab.t -= dt;
@@ -91,14 +92,14 @@ G.EnemyAbilities = {
 
       if (ab.state === 'off') {
         if (ab.t <= 0 && p.alive && G.vec.dist(e.x, e.y, p.x, p.y) < B.length * 0.9) {
-          const old = game.playerPosAgo(B.delay);
+          const old = isP ? game.playerPosAgo(B.delay) : p;
           ab.state = 'warm'; ab.t = B.warm;
           ab.angle = Math.atan2(old.y - e.y, old.x - e.x);
         }
         return;
       }
       // Gira hacia la posición del jugador de hace B.delay segundos, a velocidad limitada.
-      const old = game.playerPosAgo(B.delay);
+      const old = isP ? game.playerPosAgo(B.delay) : p;
       ab.angle = U.turnTowards(ab.angle, Math.atan2(old.y - e.y, old.x - e.x), B.turnRate * U.DEG * dt);
       const ex = e.x + Math.cos(ab.angle) * B.length, ey = e.y + Math.sin(ab.angle) * B.length;
       const f = game.map ? game.map.raycast(e.x, e.y, ex, ey) : 1;
@@ -107,8 +108,8 @@ G.EnemyAbilities = {
       if (ab.state === 'warm') {
         if (ab.t <= 0) { ab.state = 'on'; ab.t = B.on; }
       } else {
-        if (p.alive && U.segCircle(e.x, e.y, ab.endX, ab.endY, p.x, p.y, p.hitRadius + B.width / 2)) {
-          p.takeDamage(B.dps * e.dmgScale * dt, game, false, true);
+        if (p.alive && U.segCircle(e.x, e.y, ab.endX, ab.endY, p.x, p.y, (p.hitRadius || p.radius) + B.width / 2)) {
+          if (isP) p.takeDamage(B.dps * e.dmgScale * dt, game, false, true); else p.takeDamage(B.dps * e.dmgScale * dt, game);
           if (Math.random() < 0.4) game.particles.emit(p.x, p.y, U.rand(-80, 80), U.rand(-80, 80), 0.2, 2, B.color, 'dot', 2);
         }
         if (ab.t <= 0) { ab.state = 'off'; ab.t = B.off; }
@@ -305,7 +306,7 @@ G.EnemyAbilities = {
       const f = game.map ? game.map.raycast(e.x, e.y, ex, ey) : 1;
       ab.endX = e.x + (ex - e.x) * f; ab.endY = e.y + (ey - e.y) * f;
       if (ab.warm > 0) return;
-      if (p.alive && U.segCircle(e.x, e.y, ab.endX, ab.endY, p.x, p.y, p.hitRadius + B.width / 2)) {
+      if (p.alive && U.segCircle(e.x, e.y, ab.endX, ab.endY, p.x, p.y, (p.hitRadius || p.radius) + B.width / 2)) {
         p.takeDamage(B.dps * e.dmgScale * dt, game, false, true);
         if (Math.random() < 0.4) game.particles.emit(p.x, p.y, U.rand(-80, 80), U.rand(-80, 80), 0.2, 2, B.color, 'dot', 2);
       }

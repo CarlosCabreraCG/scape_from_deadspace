@@ -20,3 +20,10 @@ Diseño (solo si hace falta, por sección con Grep): `DISENO.md` §3.
 
 ## Notas (embestida)
 - `def.osc` (Strain): `G.AI.oscillator` alterna perseguidor (vector perfecto) y precipitador (2-3 embestidas con error de puntería). Por unidad: `e.osc`, `e.mode`, `e.hold` (quieto, lo mueve el guion), `e.noSuicide`, `e.speedMult`. Strains latentes: `e.rock` + `e.emerge(game)`; `game.strains.alert()` despierta a los cercanos.
+
+## Notas (nivel 3: Cardo y persecución)
+- `weapon.pattern` (Cardo): ciclo de disparos `{ speedMult, dmgMult, spreadMult, lead, wait }`. `lead` (0–1) apunta por delante del movimiento del objetivo (`G.AI.leadAngle`); `wait` multiplica el intervalo hasta el siguiente. Estado por unidad: `e.shotI`, `e.waitMult`.
+- `def.chase = { boost, ramp, giveUp, fade, slack }` (Espina y Cardo, en `kiteShooter`): si el jugador supera la distancia máxima de combate acelera hasta `boost`×; si se aleja más de `giveUp` px de más, cae a `slack`× (pierde el ritmo). `G.AI.chaseMult`. El radio activo de los chunks no cambia (ver `world/chunks.js`).
+- Enemigos de práctica del nivel de pruebas (`dianaMovil` con IA `wanderer`, `dianaStrain`, `dianaEspina`).
+
+- Lumen (reforzado): `turnRate` del haz 150°/s, `delay` 0,2 s, longitud 1100, 26 dps, `keepDistance` [600,820], 80 de casco y 150 de velocidad.

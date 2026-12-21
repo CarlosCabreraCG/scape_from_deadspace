@@ -172,7 +172,7 @@ G.Game = class {
     for (const d of dr.list) if (d.alive && G.vec.dist(x, y, d.x, d.y) < r) dr.damage(d, dmg, this);
   }
 
-  // Suelta a todos los parásitos adheridos (boost, teletransporte, escudo Q).
+  // Suelta a todos los parásitos adheridos (boost, teletransporte, escudo activo).
   detachParasites() {
     const p = this.player;
     for (const e of this.enemies) {
@@ -541,7 +541,7 @@ G.Game = class {
         if (e.detachCd <= 0 && p.shieldQT <= 0) {
           e.attached = true;
           e.offX = nx * (p.hitRadius + 3); e.offY = ny * (p.hitRadius + 3);
-          this.toast('¡Parásito adherido! (boost, salto o escudo Q para soltarlo)', e.def.color);
+          this.toast(`¡Parásito adherido! (boost, salto o escudo [${G.Keys.label(G.Keys.code('shield'))}] para soltarlo)`, e.def.color);
         }
         continue;
       }

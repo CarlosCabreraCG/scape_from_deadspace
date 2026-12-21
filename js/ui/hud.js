@@ -122,19 +122,20 @@ G.HUD = {
     const cdItem = (key, label, cd, total, extra = {}) =>
       Object.assign({ key, label, frac: cd > 0 ? 1 - cd / total : 1, secs: cd > 0 ? Math.ceil(cd) : null }, extra);
     const sc = game.scanner;
-    const list = [cdItem('F', 'ESCANEO', sc.cd, sc.cooldown)];
+    const KL = (a) => G.Keys.label(G.Keys.code(a)).toUpperCase();
+    const list = [cdItem(KL('scan'), 'ESCANEO', sc.cd, sc.cooldown)];
     if (sys.missiles) {
       const frac = p.missileAmmo > 0 ? 1 : p.missileReloadT / W.missile.reload;
-      list.push({ key: 'ESP', label: `MISIL ${p.missileAmmo}`, frac, secs: null, blocked: p.emp });
+      list.push({ key: KL('missile'), label: `MISIL ${p.missileAmmo}`, frac, secs: null, blocked: p.emp });
     }
     if (sys.dash) {
       const D = A.dash, none = p.dashCharges <= 0;
-      list.push({ key: 'SHIFT', label: `IMPULSO ${p.dashCharges}`, frac: none ? p.dashT / D.recharge : 1, secs: null, blocked: p.emp });
+      list.push({ key: KL('boost'), label: `IMPULSO ${p.dashCharges}`, frac: none ? p.dashT / D.recharge : 1, secs: null, blocked: p.emp });
     }
-    if (sys.boost) list.push(cdItem('SHIFT', 'BOOST', p.cd.boost, A.boost.cooldown * p.cdMult, { active: p.boosting, blocked: p.emp }));
-    if (sys.teleport) list.push(cdItem('E', 'SALTO', p.cd.teleport, A.teleport.cooldown * p.cdMult, { blocked: p.emp }));
+    if (sys.boost) list.push(cdItem(KL('boost'), 'BOOST', p.cd.boost, A.boost.cooldown * p.cdMult, { active: p.boosting, blocked: p.emp }));
+    if (sys.teleport) list.push(cdItem(KL('teleport'), 'SALTO', p.cd.teleport, A.teleport.cooldown * p.cdMult, { blocked: p.emp }));
     if (sys.activeShield) {
-      list.push(cdItem('Q', 'ESCUDO', p.cd.shield, A.activeShield.cooldown * p.cdMult,
+      list.push(cdItem(KL('shield'), 'ESCUDO', p.cd.shield, A.activeShield.cooldown * p.cdMult,
         { active: p.shieldQT > 0, blocked: p.emp || p.disabled }));
     }
     return list;

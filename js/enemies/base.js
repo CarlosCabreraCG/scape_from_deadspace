@@ -35,6 +35,8 @@ G.Enemy = class {
     this.legionCfg = null;
     this.stalk = null;      // estado del Acechador
     this.wn = null;         // estado de la diana móvil (punto de origen y destino)
+    this.shotI = 0;         // disparo en curso del patrón del arma (def.weapon.pattern)
+    this.waitMult = 1;      // multiplicador del intervalo hasta el siguiente disparo (lo fija el patrón)
     this.markOn = false;    // Marcador activo
     this.holo = false;      // holograma del simulador
     this.wakeRadius = 0;    // distancia a la que despierta (0 = la de su definición)

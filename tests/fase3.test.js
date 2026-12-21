@@ -49,8 +49,8 @@ const a1 = still(game.spawnEnemy('strain', p.x, p.y - 400)), a2 = still(game.spa
 a1.maxHp = a1.hp = 100; a2.maxHp = a2.hp = 100;
 aim(0, -400); keys.add('Space'); step(1); keys.delete('Space'); step(90);
 check('Daño directo 45 + área 40 al vecino', a1.hp + a2.hp === 200 - 85, `hp=${a1.hp},${a2.hp}`);
-p.missileAmmo = 0; p.missileReloadT = 0; step(Math.round(60 * 3.05));
-check('Recarga 1 misil cada 3 s', p.missileAmmo === 1);
+p.missileAmmo = 0; p.missileReloadT = 0; step(Math.round(60 * (G.data.weapons.missile.reload + 0.05)));
+check(`Recarga 1 misil cada ${G.data.weapons.missile.reload} s`, p.missileAmmo === 1);
 p.applyStatus('emp', { duration: 3 }); keys.add('Space'); step(5); keys.delete('Space');
 check('EMP bloquea los misiles', p.missileAmmo >= 1 && game.missiles.count === 0);
 

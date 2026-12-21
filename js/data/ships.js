@@ -1,7 +1,7 @@
 // Naves del jugador (DISENO.md, sección 4). Solo datos, sin lógica.
 // systems: sistemas especiales de cada nave (ver G.data.abilities y G.data.weapons).
 //   missiles: true · turret: true · boost: { duration } · teleport: true · activeShield: true
-//   repairBot: true · drones: { max, deployTime } · dash: true (mini-impulso con cargas, tecla de boost)
+//   repairBot: true · drones: { max, deployTime } · dash: true | { charges } (mini-impulso con cargas, tecla de boost; `charges` sustituye las de abilities.dash)
 G.data = G.data || {};
 
 // Tienda (Fase 5):
@@ -14,8 +14,8 @@ G.data.ships = {
                systems: { dash: true }, price: 0, upgradeBase: 100,
                desc: 'Nave de entrenamiento. Sencilla y barata de mejorar.' },
   lanza:     { name: 'Lanza',     hull: 110, shield: 30,  shieldRegen: 6,  resist: 0.05, maxSpeed: 290, accel: 520, turnRate: 540, cannons: 2, color: '#b4ff8f',
-               systems: { missiles: true }, price: 1500, unlock: { mission: 'm01' }, upgradeBase: 300,
-               desc: 'Caza de línea con lanzamisiles autoguiados.' },
+               systems: { missiles: true, dash: { charges: 6 } }, price: 1500, unlock: { mission: 'm01' }, upgradeBase: 300,
+               desc: 'Caza de línea con lanzamisiles autoguiados y mini-impulsos (uno más que la Vigía).' },
   cefiro:    { name: 'Céfiro',    hull: 85,  shield: 30,  shieldRegen: 8,  resist: 0.00, maxSpeed: 360, accel: 750, turnRate: 720, cannons: 2, color: '#ffe38f',
                systems: { boost: { duration: 2.5 } }, price: 2500, unlock: { mission: 'm02' }, upgradeBase: 400,
                desc: 'La más rápida. Poco casco, mucho motor y boost.' },
@@ -40,7 +40,7 @@ G.data.ships = {
 // Nombres legibles de los sistemas (HUD / tienda).
 G.data.systemNames = {
   missiles: 'Misiles', turret: 'Torreta', boost: 'Boost', teleport: 'Teletransporte',
-  activeShield: 'Escudo Q', repairBot: 'Bot de reparación', drones: 'Vants', dash: 'Impulso',
+  activeShield: 'Escudo activo', repairBot: 'Bot de reparación', drones: 'Vants', dash: 'Impulso',
 };
 
 G.data.shipOrder = ['vigia', 'lanza', 'cefiro', 'centinela', 'umbral', 'colmena', 'bastion', 'aurora'];

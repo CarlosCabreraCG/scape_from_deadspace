@@ -20,8 +20,8 @@ G.data.campaign = [
   { id: 'd1',  label: 'D1', act: 1, kind: 'rest', level: 2,  title: 'BISMO y campo de pruebas',
     desc: 'Lleva las muestras a BISMO, prueba tu puntería con las dianas de Farlon y los vants en el simulador.',
     rewards: { credits: 300, freeUpgrade: 'systems' } },
-  { id: 'm03', label: '3',  act: 1, kind: 'main', level: 3,  title: 'Estación Halley-9',
-    desc: 'Defiende las cápsulas de supervivientes y busca los módulos de investigación Axion.',
+  { id: 'm03', label: '3',  act: 1, kind: 'main', level: 3,  title: 'Escolta del Obregon',
+    desc: 'Adéntrate en la zona y escolta al transporte Obregon mientras evacua las estaciones, defendiéndolo de las oleadas.',
     rewards: { credits: 1500 } },
   // Acto II — La amenaza crece
   { id: 'm04', label: '4',  act: 2, kind: 'main', level: 4,  title: 'Rastro Axion I',

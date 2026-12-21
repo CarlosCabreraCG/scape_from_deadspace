@@ -18,6 +18,9 @@ G.data.allyKinds = {
   // Caza del escuadrón humano (misión 17): acompaña al jugador y dispara.
   wing:    { radius: 14, hp: 300, color: '#8fd3ff', follow: { dist: 420, speed: 330 },
     guns: { range: 800, dmg: 8, interval: 0.28, speed: 800, color: '#8fd3ff' } },
+  // Caza de escolta (misión 3): orbita alrededor de otro aliado (`guard`, p. ej. el Obregon) y dispara a los hostiles. Puede morir.
+  escort:  { radius: 15, hp: 300, color: '#8fd3ff', follow: { dist: 230, speed: 420 },
+    guns: { range: 850, dmg: 7, interval: 0.3, speed: 800, color: '#8fd3ff' } },
   // Estación con torretas aliadas (Halcón-3): dispara al enemigo más cercano dentro de `range`.
   base:    { radius: 80, hp: 5000, color: '#9fffb0', guns: { range: 950, dmg: 11, interval: 0.16, speed: 800, color: '#9fffb0' } },
 };
@@ -44,11 +47,13 @@ G.MissionAlly = class {
     this.gunCd = 0;
     this.lanceCd = 0;
     this.life = K.torpedo ? K.torpedo.life : 0;   // torpedo: segundos de vuelo
-    this.orbit = K.follow ? Math.random() * Math.PI * 2 : 0;   // seguidor (Asil, escuadrón): ángulo de su órbita
+    this.guard = o.guard || null;   // id del aliado al que escolta (si no, orbita al jugador)
+    this.orbit = o.orbit !== undefined ? o.orbit : K.follow ? Math.random() * Math.PI * 2 : 0;   // seguidor (Asil, escuadrón): ángulo de su órbita
   }
 
   takeDamage(amount, game) {
     if (!this.alive) return;
+    if (this.immune) return;   // inmune (animación de salida)
     this.hp -= amount;
     this.flash = 0.08;
     if (this.kind === 'asil') {   // Asil no muere: se retira herida (y entra en enfriamiento) o se recupera si está siempre presente
@@ -66,6 +71,7 @@ G.MissionAlly = class {
       game.particles.explosion(this.x, this.y, 2.2, this.color);
       game.particles.explosion(this.x, this.y, 1.3, '#ffb45e');
       game.camera.shake(0.5);
+      if (this.kind === 'escort') game.toast(`${this.label} ha caído`, '#ff6a6a');
     }
   }
 
@@ -87,10 +93,10 @@ G.MissionAlly = class {
     if (K.torpedo) { this.updateTorpedo(dt, game, K.torpedo); return; }
     if (K.follow) {
       // Orbita alrededor del jugador y dispara a los enemigos cercanos.
-      const p = game.player;
+      const g0 = this.guard && game.ally(this.guard), p = g0 && g0.alive ? g0 : game.player;   // ancla: el aliado escoltado o el jugador
       this.orbit += dt * 0.7;
       const gx = p.x + Math.cos(this.orbit) * K.follow.dist, gy = p.y + Math.sin(this.orbit) * K.follow.dist;
-      const dx = gx - this.x, dy = gy - this.y, d = Math.sqrt(dx * dx + dy * dy) || 1, sp = Math.min(K.follow.speed, d * 3);
+      const dx = gx - this.x, dy = gy - this.y, d = Math.sqrt(dx * dx + dy * dy) || 1, sp = Math.min(K.follow.speed * (this.burst ? 4 : 1), d * 3);   // burst: motor de pulsos
       this.vx += ((dx / d) * sp - this.vx) * Math.min(1, dt * 3);
       this.vy += ((dy / d) * sp - this.vy) * Math.min(1, dt * 3);
       this.x += this.vx * dt; this.y += this.vy * dt;
@@ -202,7 +208,7 @@ G.MissionAlly = class {
     if (this.kind === 'torpedo') {
       ctx.fillStyle = col;
       ctx.beginPath(); ctx.moveTo(r * 1.6, 0); ctx.lineTo(-r, -r * 0.7); ctx.lineTo(-r * 0.5, 0); ctx.lineTo(-r, r * 0.7); ctx.closePath(); ctx.fill();
-    } else if (this.kind === 'asil' || this.kind === 'wing') {
+    } else if (this.kind === 'asil' || this.kind === 'wing' || this.kind === 'escort') {
       ctx.fillStyle = '#2a3446';
       ctx.beginPath(); ctx.moveTo(r * 1.5, 0); ctx.lineTo(-r * 0.4, -r * 0.55); ctx.lineTo(-r * 1.1, -r * 1.2); ctx.lineTo(-r * 0.7, 0);
       ctx.lineTo(-r * 1.1, r * 1.2); ctx.lineTo(-r * 0.4, r * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();

@@ -41,6 +41,7 @@ G.data.enemies = {
     // Débil de cuerpo pero de disparos fuertes. Al bajar del 20 % muta en un Strain idéntico a los normales (oscilante) con `hpMult` veces su vida.
     weapon: { dmg: 16, interval: 1.1, projSpeed: 560, range: 760, spread: 3, radius: 5, color: '#ffae4a' },
     onLowHp: { threshold: 0.2, transformTo: 'strain', hpMult: 4 },
+    chase: { boost: 1.7, ramp: 300, giveUp: 1300, fade: 500, slack: 0.6 },
   },
 
   cardo: {
@@ -48,8 +49,15 @@ G.data.enemies = {
     radius: 15, hp: 80, speed: 160, accel: 320, turnRate: 200,
     contactDmg: 10, credits: 10, threat: true,
     ai: 'kiteShooter', keepDistance: [380, 480],
-    weapon: { dmg: 10, interval: 1.2, projSpeed: 460, range: 720, spread: 5, radius: 5, color: '#a6ff7a' },
+    // Patrón cíclico (ver G.AI.shoot): dos disparos LENTOS al punto donde está el jugador y dos RÁPIDOS que apuntan por delante de su
+    // movimiento (`lead` = fracción de la predicción; 1 = intercepción perfecta). `wait` multiplica el intervalo hasta el siguiente.
+    weapon: { dmg: 10, interval: 1.2, projSpeed: 460, range: 720, spread: 5, radius: 5, color: '#a6ff7a',
+      pattern: [{ speedMult: 0.55, wait: 1.1 }, { speedMult: 0.55, wait: 1.3 },
+                { speedMult: 2.2, lead: 0.85, dmgMult: 0.8, spreadMult: 0.35, wait: 0.55 }, { speedMult: 2.2, lead: 0.85, dmgMult: 0.8, spreadMult: 0.35, wait: 1.6 }] },
     ability: 'sporeVolley',
+    // Persecución (G.AI.kiteShooter): si el jugador se aleja de la distancia de combate acelera hasta `boost` veces; si se aleja MUCHO
+    // (más de `giveUp` px de más) pierde el ritmo y baja a `slack` veces: una nave veloz se les escapa.
+    chase: { boost: 1.7, ramp: 350, giveUp: 1300, fade: 500, slack: 0.55 },
     spore: { interval: 6, count: 2, dmg: 6, speed: 320, radius: 7, color: '#d4ff4a', slowMult: 0.6, slowDuration: 3 },
   },
 
@@ -74,12 +82,12 @@ G.data.enemies = {
 
   lumen: {
     name: 'Lumen', shape: 'lumen', color: '#ff3fd0',
-    radius: 14, hp: 60, speed: 120, accel: 240, turnRate: 150,
+    radius: 14, hp: 80, speed: 150, accel: 300, turnRate: 190,
     contactDmg: 8, credits: 12, threat: true,
-    ai: 'kiteShooter', keepDistance: [450, 600],
+    ai: 'kiteShooter', keepDistance: [600, 820],
     ability: 'beam',
-    // Apuntado imperfecto: gira a 55°/s hacia donde estaba el jugador hace 0,35 s.
-    beam: { on: 3, off: 4, warm: 0.5, dps: 20, turnRate: 55, delay: 0.35, length: 750, width: 6, color: '#ff3fd0' },
+    // Apuntado imperfecto pero ágil: gira a 70°/s hacia donde estaba el jugador hace 0,3 s; rayo largo y más intenso.
+    beam: { on: 3.5, off: 3, warm: 0.45, dps: 26, turnRate: 70, delay: 0.3, length: 1100, width: 7, color: '#ff3fd0' },
   },
 
   marcador: {

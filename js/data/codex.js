@@ -12,7 +12,7 @@ G.data.codex = {
   marcador:  'Marca su objetivo con un láser fino. Mientras marca, los Strains cercanos son casi infalibles. Prioritario.',
   arpon:     'Fija el objetivo con un rayo guía que pasa de amarillo a rojo y lo atrae. Rompe la línea de visión o salta.',
   sembrador: 'Deja minas explosivas, EMP, gravitatorias o de esporas. Se ven de cerca o con el escaneo.',
-  parasito:  'Se adhiere al casco, ralentiza y corroe. Se suelta con boost, salto o escudo Q, o con la torreta y los vants.',
+  parasito:  'Se adhiere al casco, ralentiza y corroe. Se suelta con boost, salto o escudo activo, o con la torreta y los vants.',
   egida:     'Protege con un escudo de luz a los aliados cercanos: reciben la mitad de daño. Prioritario.',
   medula:    'Cura a los aliados cercanos y huye de ti.',
   acechador: 'Invisible salvo de muy cerca o escaneado. Ataca por la espalda y se retira.',

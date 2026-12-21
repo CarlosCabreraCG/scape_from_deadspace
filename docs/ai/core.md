@@ -21,3 +21,5 @@ Teclas de prueba F8/F9 del hangar: provisionales (quitar en Fase 10).
 - Se guardan en `options.keys` (solo sobrescrituras); `App` las carga con `G.Keys.load`. La pestaña CONTROLES del hangar (`menus.js`) usa `input.capture` para leer la siguiente tecla.
 - Textos de ayuda: `G.Keys.label(G.Keys.code(id))`. Los diálogos de misión aún citan teclas por defecto.
 - Prueba: `tests/keys.test.js`.
+
+- Textos de teclas: no escribir letras fijas ("Q", "F"...) en HUD ni avisos; usar `G.Keys.label(G.Keys.code('accion'))` (el HUD de habilidades ya lo hace).

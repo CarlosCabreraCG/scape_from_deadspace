@@ -101,10 +101,20 @@ G.AI = {
       else if (dist < near) { mx = -dx; my = -dy; }
       else { mx = -dy * e.orbitDir; my = dx * e.orbitDir; }
     }
-    G.AI.steer(e, mx, my, d.speed * e.moveMult, d.accel, dt);
+    // Persecución con ritmo: si el jugador se aleja (dist > far) acelera hasta C.boost veces; si se aleja demasiado, pierde el ritmo.
+    const cm = d.chase && p.alive ? G.AI.chaseMult(d.chase, dist - d.keepDistance[1]) : 1;
+    G.AI.steer(e, mx, my, d.speed * e.moveMult * cm, d.accel * Math.max(1, cm), dt);
 
     if (p.alive) e.angle = U.turnTowards(e.angle, Math.atan2(dy, dx), d.turnRate * U.DEG * dt);
     G.AI.fireWeapon(e, dt, game, dist, p);
+  },
+
+  // Multiplicador de velocidad según cuánto se ha alejado el jugador (`over` px más allá de la distancia máxima de combate):
+  // 1 hasta over = 0; sube a `boost` en `ramp` px; se mantiene hasta `giveUp`; cae a `slack` en `fade` px (ya no puede alcanzarlo).
+  chaseMult(C, over) {
+    if (over <= 0) return 1;
+    if (over <= C.giveUp) return 1 + (C.boost - 1) * Math.min(1, over / C.ramp);
+    return Math.max(C.slack, C.boost - (C.boost - C.slack) * Math.min(1, (over - C.giveUp) / C.fade));
   },
 
   // Lento o estático (Matriz, dianas): deriva hacia el jugador si está despierto (e.awake) y gira hacia él.
@@ -327,22 +337,45 @@ G.AI = {
     if (e.fireCd <= 0 && dist < w.range && e.moveMult > 0.5) {
       if (w.burst) { e.burstLeft = w.burst; e.burstT = 0; }
       else G.AI.shoot(e, game, w);
-      e.fireCd = w.interval * U.rand(0.85, 1.15);
+      e.fireCd = w.interval * U.rand(0.85, 1.15) * e.waitMult;
+      e.waitMult = 1;
     }
+  },
+
+  // Dirección a la que apuntar para interceptar al objetivo con un proyectil de velocidad `speed` (fracción `lead` de la predicción).
+  leadAngle(e, t, speed, lead) {
+    const rx = t.x - e.x, ry = t.y - e.y, vx = (t.vx || 0) * lead, vy = (t.vy || 0) * lead;
+    const A = vx * vx + vy * vy - speed * speed, B = 2 * (rx * vx + ry * vy), C = rx * rx + ry * ry;
+    let T = 0;
+    if (Math.abs(A) < 1e-6) T = B !== 0 ? -C / B : 0;
+    else {
+      const D = B * B - 4 * A * C;
+      if (D >= 0) { const s = Math.sqrt(D), t1 = (-B - s) / (2 * A), t2 = (-B + s) / (2 * A); T = Math.min(t1 > 0 ? t1 : Infinity, t2 > 0 ? t2 : Infinity); }
+    }
+    if (!isFinite(T) || T < 0) T = 0;
+    return Math.atan2(ry + vy * T, rx + vx * T);
   },
 
   shoot(e, game, w) {
     const U = G.util;
     G.Audio.at('enemyShot', e.x, e.y, 0.06);
-    const a = e.angle + U.rand(-w.spread, w.spread) * U.DEG;
+    // Patrón de disparos (Cardo): velocidad, daño, puntería adelantada y espera hasta el siguiente.
+    let speed = w.projSpeed, dmg = w.dmg, spread = w.spread, aim = e.angle;
+    if (w.pattern) {
+      const st = w.pattern[e.shotI % w.pattern.length]; e.shotI++;
+      speed *= st.speedMult || 1; dmg *= st.dmgMult || 1; spread *= st.spreadMult === undefined ? 1 : st.spreadMult;
+      e.waitMult = st.wait || 1;
+      if (st.lead) aim = G.AI.leadAngle(e, G.AI.targetOf(e, game), speed, st.lead);
+    }
+    const a = aim + U.rand(-spread, spread) * U.DEG;
     const x = e.x + Math.cos(e.angle) * (e.radius + 4), y = e.y + Math.sin(e.angle) * (e.radius + 4);
     if (w.twin) {   // dos cañones paralelos (naves espejo)
       for (const side of [-1, 1]) {
         const ox = x - Math.sin(e.angle) * 6 * side, oy = y + Math.cos(e.angle) * 6 * side;
-        game.projectiles.spawn(ox, oy, a, w.projSpeed, w.dmg * e.dmgScale, w.range, w.radius, w.color, G.TEAM_ENEMY);
+        game.projectiles.spawn(ox, oy, a, speed, dmg * e.dmgScale, w.range, w.radius, w.color, G.TEAM_ENEMY);
       }
     } else {
-      game.projectiles.spawn(x, y, a, w.projSpeed, w.dmg * e.dmgScale, w.range, w.radius, w.color, G.TEAM_ENEMY);
+      game.projectiles.spawn(x, y, a, speed, dmg * e.dmgScale, w.range, w.radius, w.color, G.TEAM_ENEMY);
     }
     game.particles.emit(x, y, 0, 0, 0.1, 8, w.color, 'flash', 0);
   },

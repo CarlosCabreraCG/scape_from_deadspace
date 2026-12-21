@@ -7,7 +7,7 @@ G.data.weapons = {
     dmg: 10,          // por proyectil y cañón
     rate: 6,          // disparos/s
     projSpeed: 900,
-    range: 750,
+    range: 1000,
     radius: 3,
     length: 16,       // longitud visual del rayo
     color: '#7fe9ff',
@@ -17,11 +17,11 @@ G.data.weapons = {
   missile: {
     name: 'Misil',
     dmg: 45, aoeDmg: 40, aoeR: 70,
-    interval: 0.6,      // s entre misiles
+    interval: 0.75,     // s entre misiles (Lanza)
     speed: 500, maxSpeed: 700, accel: 400,
     turnRate: 240,      // grados/s
     range: 1200,
-    ammo: 8, reload: 3, // munición máxima; recarga 1 cada 3 s
+    ammo: 8, reload: 3.6, // munición máxima; recarga 1 cada 3,6 s
     radius: 5,
     retargetRadius: 500,
     color: '#ffb45e',
@@ -30,7 +30,7 @@ G.data.weapons = {
   // Torreta automática: apunta sola al enemigo más cercano.
   turret: {
     name: 'Torreta',
-    dmg: 6, rate: 4, projSpeed: 850, range: 450,
+    dmg: 6, rate: 4, projSpeed: 850, range: 650,
     radius: 2.5, length: 10, color: '#ffe38f',
     turnRate: 360, fireCone: 10,  // grados: dispara si está alineada
   },
@@ -38,7 +38,7 @@ G.data.weapons = {
   // Arma de los vants.
   drone: {
     name: 'Vant',
-    dmg: 5, rate: 3, projSpeed: 800, range: 350,
+    dmg: 5, rate: 3, projSpeed: 800, range: 500,
     radius: 2.5, length: 8, color: '#8fffe0',
   },
 };

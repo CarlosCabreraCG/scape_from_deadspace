@@ -163,71 +163,79 @@ launch(app, 'd1'); g = app.game;
 check('Al repetir el nivel no salen los créditos del camino (no son infinitos)', app.progress.isDone('d1') && g.sortie.firstTime === false && g.map.pickups.length <= nFirst - 7, `${g.map.pickups.length} vs ${nFirst}`);
 
 // ------------------------------------------------------------------ Misión 3
-console.log('--- Misión 3: Estación Halley-9 ---');
+console.log('--- Misión 3: Escolta del Obregon ---');
 app = newApp(); for (const id of ['m01', 'm02', 'd1']) app.progress.completeMission(id);
 launch(app, 'm03'); g = app.game; godMode(g);
-const st = g.map.poi('estacion');
-tp(app, st.x - 700, st.y + 300); talk(app);
-const capA = g.ally('capA');
-check('Defensa: aparece la cápsula A y empiezan sus oleadas', capA && g.spawner.setId === 'm03a' && /Cápsula A/.test(g.objective.text));
-check('Punto de control en cada cápsula', g.mission.checkpoint.index === 2);
-const left0 = g.mission.cur.left;
-tp(app, capA.x + 2000, capA.y, 60);
-check('La cuenta solo avanza con el jugador en la zona', g.mission.cur.left === left0 && /vuelve/.test(g.objective.info), g.objective.info);
-tp(app, capA.x + 200, capA.y, 60);
-check('…y avanza dentro', g.mission.cur.left < left0 - 0.9);
-// Los enemigos atacan a la cápsula
-const kam = g.spawnEnemy('strain', capA.x + 80, capA.y); kam.target = capA; kam.face(capA.x, capA.y);
-const chp = capA.hp; step(app, 20);
-check('Un Strain que va a por la cápsula la embiste y le hace daño', capA.hp < chp && !kam.alive);
-const sh = g.spawnEnemy('espina', capA.x + 420, capA.y); sh.target = capA;
-step(app, 60 * 3);
-check('Las Espinas también le disparan', capA.hp < chp - 15, `hp=${capA.hp.toFixed(0)}`);
-check('Las oleadas mandan una parte a por la cápsula', g.enemies.some((e) => e.target === capA));
-capA.takeDamage(1e9, g); step(app, 2);
-check('Si la cápsula cae, la misión fracasa', g.state === 'failed' && /Cápsula A/.test(g.endReason), g.endReason);
-step(app, 70); press(app, 'Enter');
-check('Reintento: cápsula A de nuevo con la vida completa', g.state === 'playing' && g.ally('capA') && g.ally('capA').hp === g.ally('capA').maxHp);
-godMode(g);
-for (const id of ['capA', 'capB', 'capC']) {
-  const a = g.ally(id);
-  tp(app, a.x + 150, a.y, 2);
-  g.mission.cur.left = 0.02; step(app, 3);
-  check(`Cápsula ${id.slice(-1)} acoplada`, a.docked && !a.alive);
+const ob = () => g.ally('obregon');
+step(app, 3);
+check('Mapa del Obregon: sin enemigos silvestres ni oleadas al empezar', g.mapId === 'obregon' && g.map.def.wildEnemies === false && g.enemies.length === 0 && !g.spawner.enabled);
+check('El Obregon ya espera en la zona y suena la intro de Ofelia', ob() && ob().kind === 'freighter' && g.dialogue.active, `ob=${!!ob()} act=${g.dialogue.active} tot=${g.dialogue.total} idx=${g.mission.index}`);
+check('Objetivo: llegar al Obregon', /Obregon/.test(g.objective.text), g.objective.text);
+tp(app, ob().x - 300, ob().y + 200); talk(app);
+const route = () => g.mission.cur;
+check('Empieza la escolta: oleadas del tramo 1 y punto de control', route().def.type === 'escortRoute' && g.spawner.setId === 'm03a' && g.mission.checkpoint.index === g.mission.index);
+check('Giovanni y Liza escoltan al Obregon (cazas que pueden morir)', ['giovanni', 'liza'].every((id) => g.ally(id) && g.ally(id).kind === 'escort' && g.ally(id).guard === 'obregon'));
+{ const gi = g.ally('giovanni'); step(app, 60 * 6);
+  check('Los escoltas se quedan junto al Obregon', G.vec.dist(gi.x, gi.y, ob().x, ob().y) < 400, `d=${G.vec.dist(gi.x, gi.y, ob().x, ob().y).toFixed(0)}`); }
+// Sin el jugador cerca, el Obregon espera
+tp(app, ob().x + 3500, ob().y, 2);
+{ step(app, 120); const x0 = ob().x, y0 = ob().y; step(app, 60);
+  check('Sin el jugador cerca, el Obregon espera', G.vec.dist(x0, y0, ob().x, ob().y) < 30 && ob().waiting); }
+// Atacan al Obregon
+{ const a = ob(); tp(app, a.x - 100, a.y + 80, 2);
+  const kam = g.spawnEnemy('strain', a.x + 80, a.y); kam.target = a; kam.face(a.x, a.y);
+  const hp0 = a.hp; step(app, 20);
+  check('Un Strain que va a por el Obregon lo embiste', a.hp < hp0 && !kam.alive);
+  a.hp = a.maxHp; }
+const follow = (cond, max = 60 * 150) => {
+  for (let i = 0; i < max && g.state === 'playing' && !cond(); i++) { const a = ob(); if (!a) break; g.player.x = a.x - 100; g.player.y = a.y + 80; a.hp = a.maxHp; step(app); }
+  return cond();
+};
+const legs = ['estA', 'estB', 'estC'];
+for (let k = 0; k < legs.length; k++) {
+  const idx = g.mission.index;
+  check(`Tramo ${k + 1}: el Obregon llega a la parada`, follow(() => route().ph === 'wait' || g.mission.index !== idx), `ph=${route() && route().ph}`);
+  check(`Tramo ${k + 1}: al llegar paran las oleadas`, g.spawner.setId === null);
+  // Un hostil cerca impide el diálogo y el abordaje
+  const a = ob(), foe = g.spawnEnemy('strain', a.x + 400, a.y); foe.tag = 'x'; foe.hold = true; foe.hp = 1e9;   // (los cazas de escolta lo derribarían)
+  for (const e of g.enemies) if (e !== foe) e.alive = false;   // (el jugador destruiría la oleada que quedara)
+  const n0 = g.dialogue.total; tp(app, a.x - 100, a.y + 80, 2); step(app, 150);
+  if (k === 1) check('Los ataques dirigidos del tramo 2 se lanzaron (Liza: Strains; Giovanni: Lumen) y nadie muere por guion',
+    route().evs.length === 1 && route().evs[0].st >= 1 && route().evs[0].foes.some((e) => e.type === 'lumen' || (e.def && e.def.name === 'Lumen')), JSON.stringify(route().evs.map((v) => v.st)));
+  check(`Parada ${k + 1}: con un hostil cerca no suena el diálogo y se pide destruirlo`, g.dialogue.total === n0 && route().ph === 'wait' && /Destruye a los hostiles/.test(g.objective.text), g.objective.text);
+  { const pl = g.player, h0 = pl.hullMax * 0.5; pl.hull = h0; step(app, 60);
+    check(`Parada ${k + 1}: reparación rápida del jugador junto a la estación`, pl.hull > h0 + pl.hullMax * 0.04, `hull=${pl.hull}`); }
+  foe.alive = false; tp(app, a.x - 100, a.y + 80, 5);
+  check(`Parada ${k + 1}: sin hostiles suena el diálogo y empieza el abordaje`, g.dialogue.total > n0 && route().ph === 'hold' && /abordaje/i.test(g.objective.text), g.objective.text);
+  if (k === 0) {   // el abordaje solo avanza con el jugador cerca
+    const l0 = route().left; tp(app, a.x + 3000, a.y, 60);
+    check('El abordaje no avanza si el jugador se aleja', route().left === l0);
+  }
+  check(`Parada ${k + 1}: tras el abordaje sigue el siguiente tramo`, follow(() => g.mission.index !== idx), `paso=${g.mission.index}`);
+  check(`Tramo ${k + 2}: punto de control y nuevas oleadas`, g.mission.checkpoint.index === g.mission.index && g.spawner.setId === ['m03b', 'm03c', 'm03d'][k], g.spawner.setId);
 }
-check('Tras acoplarse, sus oleadas se detienen', !g.spawner.enabled || g.spawner.setId !== 'm03c');
-talk(app);
-check('Descargar datos junto al núcleo', /Axion/.test(g.objective.text));
-tp(app, st.x, st.y, 60 * 9);
-check('La estación colapsa', g.map.poi('estacion').kind === 'ruin');
-talk(app);
-const icaro = g.ally('icaro');
-check('Escolta: la lanzadera Ícaro y punto de control', icaro && icaro.kind === 'shuttle' && g.mission.checkpoint.index === 10);
-tp(app, icaro.x + 3000, icaro.y + 1500, 2);
-const ix = icaro.x, iy = icaro.y; step(app, 60);
-check('Sin el jugador cerca, la lanzadera espera', G.vec.dist(ix, iy, icaro.x, icaro.y) < 30 && icaro.waiting);
-for (let i = 0; i < 60 * 3; i++) { const pp = g.player; pp.x = icaro.x - 120; pp.y = icaro.y + 60; step(app); }
-check('Con el jugador cerca, avanza por su ruta', G.vec.dist(ix, iy, icaro.x, icaro.y) > 200, `d=${G.vec.dist(ix, iy, icaro.x, icaro.y).toFixed(0)}`);
-icaro.takeDamage(1e9, g); step(app, 2);
-check('Si cae la lanzadera, misión fallida', g.state === 'failed' && /Ícaro/.test(g.endReason));
+// Fracaso y reintento desde el tramo en curso
+ob().takeDamage(1e9, g); step(app, 2);
+check('Si cae el Obregon, misión fallida', g.state === 'failed' && /Obregon/.test(g.endReason), g.endReason);
 step(app, 70); press(app, 'Enter');
-check('Reintento desde la escolta, con la estación ya en ruinas', g.mission.index === 10 && g.map.poi('estacion').kind === 'ruin' && g.ally('icaro'));
+check('Reintento: el Obregon reaparece en la estación anterior con la vida completa', g.state === 'playing' && ob() && ob().hp === ob().maxHp && G.vec.dist(ob().x, ob().y, g.map.poi('estC').x, g.map.poi('estC').y) < 200);
 godMode(g);
-// Escolta completa (acompañándola todo el camino)
-let guard2 = 0;
-while (g.state === 'playing' && g.mission.index === 10 && guard2++ < 60 * 120) {
-  const ic = g.ally('icaro'); if (!ic) break;
-  g.player.x = ic.x - 100; g.player.y = ic.y + 80; ic.hp = ic.maxHp; step(app);
-}
-check('La lanzadera llega al punto de salto y salta', g.mission.index > 10, `paso=${g.mission.index} t=${(guard2 / 60).toFixed(0)} s`);
+let sawPulse = false, vyMax = 0, launchSeen = false, allyImmune = false, playerSafeEarly = false, playerAnim = false;
+check('Último tramo: curva hacia abajo, preparación y motor de pulsos', follow(() => {
+  const r = g.mission.cur, o = ob();
+  if (r && r.ph === 'launch') { launchSeen = true; if (o && o.immune) allyImmune = true; if (g.player.safe) playerSafeEarly = true; }
+  if (r && r.ph === 'pulse') { sawPulse = true; if (g.player.safe && g.cinematic) playerAnim = true; }
+  if (o && o.alive) vyMax = Math.max(vyMax, o.vy);
+  return !r || r.def.type !== 'escortRoute' || g.state !== 'playing'; }) && sawPulse && vyMax > 60, `pulso=${sawPulse} vyMax=${vyMax.toFixed(0)} paso=${g.mission.index}`);
+check('Salida: aliados inmunes desde el aviso, el jugador aún vulnerable hasta encender su motor, y luego animación inmune',
+  launchSeen && allyImmune && !playerSafeEarly && playerAnim, `launch=${launchSeen} aliInm=${allyImmune} jugTempranoSeguro=${playerSafeEarly} anim=${playerAnim}`);
 talk(app);
 check('Misión 3 cumplida', g.state === 'won');
 step(app, 80); press(app, 'Enter');
 check('Recompensa 1500; Umbral y Centinela a la venta', app.result.reward.credits === 1500 &&
   app.progress.shipState('umbral') === 'buyable' && app.progress.shipState('centinela') === 'buyable');
-check('Lumen y Parásito pueden entrar en el códice (aparecen en sus oleadas)',
-  ['m03a', 'm03b', 'm03c', 'm03d'].some((w) => G.data.waveSets[w].waves.some((x) => x.groups.some((q) => q.type === 'lumen'))) &&
-  ['m03a', 'm03b', 'm03c', 'm03d'].some((w) => G.data.waveSets[w].waves.some((x) => x.groups.some((q) => q.type === 'parasito'))));
+check('Lumen, Parásito y Cardo aparecen en sus oleadas (códice)',
+  ['lumen', 'parasito', 'cardo'].every((t) => ['m03a', 'm03b', 'm03c', 'm03d'].some((w) => G.data.waveSets[w].waves.some((x) => x.groups.some((q) => q.type === t)))));
 click(app, 'CONTINUAR');
 
 // ------------------------------------------------------------------ Varios

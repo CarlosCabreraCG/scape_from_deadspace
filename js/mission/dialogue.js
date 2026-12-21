@@ -17,6 +17,8 @@ G.data.speakers = {
   marco:   { name: 'Marco Rosso',   color: '#ffb36b', face: [' ▄▀▀▀▀▄ ', '▐ ■  ■ ▌', '▐  ──  ▌', ' ▀▄▄▄▄▀ ', ' ▐▓▓▓▓▌ '] },
   liza:    { name: 'Liza Coleman',  color: '#ff9fd0', face: [' ▄▀▀▀▀▄ ', '▐ ◦  ◦ ▌', '▐  ‿‿  ▌', ' ▀▄▄▄▄▀ ', ' ▐░░░░▌ '] },
   farlon:  { name: 'Ing. Farlon',  color: '#ffd9a0', face: [' ▄▀▀▀▀▄ ', '▐ ▀  ▀ ▌', '▐ ═══  ▌', ' ▀▄▄▄▄▀ ', ' ▐▒██▒▌ '] },
+  giovanni: { name: 'Giovanni Rocha', color: '#ffc46b', face: [' ▄▀▀▀▀▄ ', '▐ ●  ● ▌', '▐  ▂▂  ▌', ' ▀▄▄▄▄▀ ', ' ▐▒▒▒▒▌ '] },
+  obregon: { name: 'Obregon (transporte)', color: '#d0b070', face: ['▄▄████▄▄', '█▀▀▀▀▀▀█', '█ ▄  ▄ █', '█▄▄▄▄▄▄█', ' ▀▀  ▀▀ '] },
   sistema: { name: 'Sistema',      color: '#ff8a6a', face: ['┌──────┐', '│ ▓▓▓▓ │', '│ ░░░░ │', '│ ▓▓▓▓ │', '└──────┘'] },
 };
 

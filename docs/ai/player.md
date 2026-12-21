@@ -19,3 +19,6 @@ Pregunta antes de mirar: `js/game.js` (bucle `update`), `js/world/projectiles.js
 
 ## Notas (mini-impulso)
 - `sys.dash` (Vigía): `ship.dashCharges/dashMax/dashT`, `G.Abilities.dash`, datos en `abilities.dash`. Usa la acción de teclas `boost`. `ship.safe` = sin daño (fin de misión).
+
+## Notas (nivel 3)
+- `sys.dash` puede ser `true` (cargas de `abilities.dash.charges`, Vigía 5) o `{ charges }` (Lanza 6). Misil: `weapons.missile.interval` 0,75 y `reload` 3,6.
