@@ -24,10 +24,12 @@
 
   const app = new G.App(input, camera, G.Save.browserStorage(), canvas);
   G.app = app;
+  G.Touch.init(input, canvas, app);
   G.game = app.game;
 
   function update(dt) {
     if (G.dev && input.pressed('F3')) debug.toggle();
+    G.Touch.update(dt, app);
     app.update(dt);
   }
 
@@ -55,6 +57,7 @@
     // Pantalla
     G.HUD.draw(ctx, game, camera);
     app.drawMissionOverlay(ctx);
+    G.Touch.draw(ctx, app, camera);
     debug.drawScreen(ctx, {
       viewW: camera.viewW,
       fps: loop.fps,
