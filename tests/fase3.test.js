@@ -126,23 +126,15 @@ check('Los vants le hacen daño', far.hp < 500, `hp=${far.hp}`);
 press('KeyR'); step(2);
 check('R en OFF: los que atacaban en automático vuelven a orbitar', dr.list.every((d) => d.state === 'orbit'));
 
-// Clic derecho: el de más vida cerca del clic
+// Sin órdenes manuales: el automático (R) elige al enemigo más cercano al punto de apuntado, no a la nave.
 p = fresh('colmena'); aim(0, -500); step(30);
-const e1 = still(game.spawnEnemy('espina', p.x + 300, p.y - 300)); e1.hp = 20;
-const e2 = still(game.spawnEnemy('espina', p.x + 380, p.y - 300)); e2.hp = 28;
-const e3 = still(game.spawnEnemy('espina', p.x + 900, p.y - 300)); e3.hp = 30; // fuera del radio de 180
-input.mouse.worldX = p.x + 310; input.mouse.worldY = p.y - 300; mousePr[2] = true; step(1);
-const attackers = p.drones.list.filter((d) => d.state === 'attack');
-check('Clic derecho manda UN vant', attackers.length === 1);
-check('…contra el de más vida a <180 px del clic (no el más cercano)', attackers[0] && attackers[0].target === e2);
-for (let i = 0; i < 3; i++) { mousePr[2] = true; step(1); }
-check('4 clics = 4 vants enviados', p.drones.list.every((d) => d.state === 'attack'));
-const oldest = p.drones.list.reduce((a, b) => (a.attackSince <= b.attackSince ? a : b));
-input.mouse.worldX = e3.x; input.mouse.worldY = e3.y; mousePr[2] = true; step(1);
-check('Sin vants libres se reasigna el que lleva más tiempo atacando', oldest.target === e3);
-e2.die(game, true); step(2);
-const freed = p.drones.list.filter((d) => d.state === 'orbit').length;
-check('Al morir el objetivo, sus vants vuelven a orbitar', freed >= 1, `libres=${freed}`);
+const e1 = still(game.spawnEnemy('espina', p.x + 300, p.y - 300)); e1.maxHp = e1.hp = 500;
+const e2 = still(game.spawnEnemy('espina', p.x - 100, p.y + 150)); e2.maxHp = e2.hp = 500;   // más cerca de la nave
+input.mouse.worldX = e1.x + 20; input.mouse.worldY = e1.y; press('KeyR'); step(5);
+check('Automático: ataca al más cercano al apuntado (aunque otro esté más cerca de la nave)', p.drones.list.every((d) => d.state === 'attack' && d.target === e1));
+input.mouse.worldX = e2.x; input.mouse.worldY = e2.y; e1.alive = false; step(5);
+check('Al morir el objetivo pasan al siguiente', p.drones.list.every((d) => d.state === 'attack' && d.target === e2));
+check('Ya no existe la orden manual', p.drones.command === undefined);
 
 // Intercepción, destrucción y reposición
 p = fresh('colmena'); step(30);
@@ -173,8 +165,6 @@ step(60);
 const rel1 = p.drones.list.map((d) => [d.x - p.x, d.y - p.y]);
 check('Inhabilitados: los vants quedan inmóviles junto a la nave', rel0.every((r, i) => Math.abs(r[0] - rel1[i][0]) < 0.01 && Math.abs(r[1] - rel1[i][1]) < 0.01));
 check('Inhabilitados: no disparan', de.hp === 500);
-mousePr[2] = true; input.mouse.worldX = de.x; input.mouse.worldY = de.y; step(1);
-check('Inhabilitados: ignoran las órdenes', p.drones.list.every((d) => d.state !== 'attack' || d.target !== de || d.frozen));
 step(60 * 3);
 check('Al acabar, vuelven a actuar', p.drones.list.some((d) => d.state === 'attack'));
 

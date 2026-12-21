@@ -6,7 +6,7 @@ Alcance: nave controlada por el usuario. **No tocar** enemigos/mundo/UI sin preg
 | `ship.js` | `G.PlayerShip`: movimiento con inercia, vida/blindaje/escudo, `takeDamage`, `applyStatus`, `die`, `draw` |
 | `weapons.js` | `G.PlayerWeapons`: `fireCannons`, `updateMissiles`, `updateTurret` |
 | `abilities.js` | `G.Abilities`: boost, teletransporte, escudo activo, reparación (también reutilizable por IA enemiga) |
-| `drones.js` | `G.Drones` (vants): autoataque, `command` (clic derecho), `damage` |
+| `drones.js` | `G.Drones` (vants): autoataque (al enemigo más cercano al punto de apuntado; sin órdenes manuales), `damage` |
 
 Datos relacionados (leer solo si hace falta): `js/data/ships.js`, `weapons.js`, `upgrades.js`.
 Interfaces con otros módulos: usa `game.projectiles.spawn`, `game.missiles.spawn`, `game.particles`, `game.map.collidePlayer`, `game.enemies`. Entrada vía `game.input` (`G.Input`).

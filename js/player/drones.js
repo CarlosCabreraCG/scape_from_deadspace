@@ -1,7 +1,7 @@
 // Vants (drones de apoyo), DISENO.md 2.5.
 // - Orbitan alrededor de la nave e interceptan disparos enemigos.
-// - R: interruptor de ataque automático (al enemigo visible más cercano al jugador).
-// - Clic derecho: manda un vant contra el enemigo con MÁS vida a menos de 180 px del clic.
+// - R (en móvil, un botón): interruptor de ataque automático. Son 100 % automáticos: no hay órdenes manuales.
+//   Atacan al enemigo visible más cercano al PUNTO DE APUNTADO (cursor, o la dirección del joystick derecho en móvil).
 G.Drones = class {
   constructor(ship, cfg) {
     this.ship = ship;
@@ -48,48 +48,15 @@ G.Drones = class {
     d.attackSince = time;
   }
 
-  // Orden manual (clic derecho). Devuelve el enemigo elegido o null.
-  command(game, wx, wy) {
-    const A = G.data.abilities.drones;
-    if (this.ship.disabled || !this.list.length) return null;
-
-    // 1-2) Enemigo con más vida a menos de clickRadius del clic; empate -> el más cercano al clic.
-    let target = null, tDist = Infinity;
-    for (const e of game.enemies) {
-      if (!e.alive || e.def.noHit) continue;
-      const d = G.vec.dist(e.x, e.y, wx, wy);
-      if (d > A.clickRadius) continue;
-      if (!target || e.hp > target.hp + 1e-6 || (Math.abs(e.hp - target.hp) <= 1e-6 && d < tDist)) { target = e; tDist = d; }
-    }
-    if (!target) return null;
-
-    // 3) Vant libre más cercano al objetivo; si no hay, el que lleva más tiempo atacando.
-    let drone = null, best = Infinity;
-    for (const d of this.list) {
-      if (d.state !== 'orbit') continue;
-      const dd = G.vec.dist(d.x, d.y, target.x, target.y);
-      if (dd < best) { best = dd; drone = d; }
-    }
-    if (!drone) {
-      let oldest = Infinity;
-      for (const d of this.list) if (d.state === 'attack' && d.attackSince < oldest) { oldest = d.attackSince; drone = d; }
-    }
-    if (!drone) return null;
-
-    this.attack(drone, target, true, game.time);
-    game.particles.emit(target.x, target.y, 0, 0, 0.35, target.radius + 18, '#8fffe0', 'ring', 0);
-    return target;
-  }
-
-  // Enemigo visible (en pantalla y no camuflado) más cercano a la nave.
+  // Enemigo visible (en pantalla y no camuflado) más cercano al punto de apuntado (input.mouse.worldX/Y).
   nearestVisible(game) {
-    const v = game.camera.visibleRect(0), s = this.ship;
+    const v = game.camera.visibleRect(0), m = game.input.mouse;
     let best = null, bd = Infinity;
     for (const e of game.enemies) {
       if (!e.alive || e.def.noHit) continue;
       if (e.x < v.x0 || e.x > v.x1 || e.y < v.y0 || e.y > v.y1) continue;
       if (e.def.stealth && !(e.scanT > 0)) continue;
-      const d = G.vec.dist(s.x, s.y, e.x, e.y);
+      const d = G.vec.dist(m.worldX, m.worldY, e.x, e.y);
       if (d < bd) { bd = d; best = e; }
     }
     return best;

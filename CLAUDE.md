@@ -21,6 +21,7 @@ Shooter espacial 2D top-down, JS puro + Canvas, sin build. Todo cuelga del espac
 | HUD, minimapa, menús, widgets | `docs/ai/ui.md` | `js/ui/` |
 | Datos/balance (naves, armas, enemigos, mejoras, campaña) | `docs/ai/data.md` | `js/data/` |
 | Núcleo, bucle, pantallas, guardado, progreso, `game.js`, `app.js` | `docs/ai/core.md` | `js/core/`, `js/meta/`, `game.js`, `app.js`, `main.js` |
+| **Control táctil (móvil/Android)**, joysticks, botones | `docs/ai/tactil.md` (**traspaso: léelo entero**) | `js/core/touch.js`, `js/core/input.js` |
 | Pruebas | `docs/ai/tests.md` | `tests/` |
 
 ## Convenciones

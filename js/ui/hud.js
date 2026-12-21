@@ -16,7 +16,7 @@ G.HUD = {
       this.centerText(ctx, cam, `FUERA DE LAS ANTENAS — VUELVE AL SECTOR (${Math.ceil(ch.oobT)} s)`, cam.viewH * 0.28, '#ff5a6a', 16, 0.5 + 0.5 * Math.sin(game.time * 8));
     }
     G.Minimap.draw(ctx, game, cam);
-    if (game.showHint && !game.dialogue.cur) this.hint(ctx, cam, game);
+    if (game.showHint && !game.dialogue.cur && !(G.Touch && G.Touch.active)) this.hint(ctx, cam, game);
     game.dialogue.draw(ctx, cam, game.time);
 
     if (game.bigMap) G.BigMap.draw(ctx, game, cam);
@@ -341,7 +341,7 @@ G.HUD = {
     const K = (a) => G.Keys.label(G.Keys.code(a));
     const lines = [
       `${[K('up'), K('left'), K('down'), K('right')].join('')} mover · Ratón apuntar · Clic izq. disparar · ${K('missile')} misiles · ${K('boost')} boost · ${K('teleport')} salto · ${K('shield')} escudo`,
-      `${K('drones')} vants auto · Clic der. orden a vant · ${K('scan')} escanear · ${K('asil')} Asil · ${K('map')}/Tab mapa · Esc pausa · ${K('hint')} ocultar ayuda`,
+      `${K('drones')} vants auto · ${K('scan')} escanear · ${K('asil')} Asil · ${K('map')}/Tab mapa · Esc pausa · ${K('hint')} ocultar ayuda`,
     ];
     if (G.dev) lines.push(
       `Pruebas: Z/X elegir enemigo [${G.data.enemies[G.data.enemyOrder[G.game.spawnSel]].name}] · G generar en cursor · K borrar · 3 oleadas · 4 radar · 5-8 estados · F4 nave · F3`);

@@ -71,7 +71,7 @@ G.data.missionDefs.d1 = {
     { type: 'call', fn: (g) => { g.player.grantDrones(3); g.toast('Vants acoplados (3)', '#8fffe0'); } },
     { type: 'dialogue', id: 'vants', text: 'Simulador de vants' },
     { type: 'spawn', enemy: 'dianaStrain', count: 8, dist: 700, tag: 'sim1', holo: true, checkpoint: true },
-    { type: 'killAll', tag: 'sim1', text: 'Simulador: derriba a los Strains (prueba R y el clic derecho)' },
+    { type: 'killAll', tag: 'sim1', text: 'Simulador: derriba a los Strains (activa los vants con R)' },
     { type: 'dialogue', id: 'vants2' },
     { type: 'spawn', enemy: 'dianaEspina', count: 3, dist: 650, tag: 'sim2', holo: true, checkpoint: true },
     { type: 'spawn', enemy: 'dianaStrain', count: 6, dist: 750, tag: 'sim2', holo: true },
@@ -109,8 +109,8 @@ G.data.missionDefs.d1 = {
       ['farlon', 'Último punto: el simulador de vants. Se lo marco.'],
     ],
     vants: [
-      ['farlon', 'En el simulador sus vants se vuelven útiles. R activa su ataque automático: irán a por el enemigo visible más cercano.'],
-      ['farlon', 'Con el clic derecho manda uno contra el enemigo más duro junto al cursor. Son hologramas, pero pican un poco.'],
+      ['farlon', 'En el simulador sus vants se vuelven útiles. R activa su ataque automático: irán a por el enemigo visible más cercano al cursor.'],
+      ['farlon', 'Son completamente automáticos: apunte hacia donde quiera que ataquen. Son hologramas, pero pican un poco.'],
     ],
     vants2: [
       ['farlon', 'Segunda ronda: Espinas y Strains juntos. Reparta a sus vants, Capitán.'],

@@ -1,7 +1,28 @@
 # ESCAPE FROM DARKSPACE — Documento de diseño y plan de desarrollo
 
-> Documento base para el desarrollo. Está pensado para entregarse a otro modelo/desarrollador y construir el juego **por fases** (ver sección 9).
-> Todos los números son **tentativos**: están para tener un punto de partida jugable y se ajustan en la fase de balance.
+> Documento base del diseño original, **ya implementado en su mayor parte** (fases 0–10 hechas, ver sección 9 y `PENDIENTE.md`).
+> Todos los números de las tablas son los **iniciales**; los que cambiaron en el código se marcan con **[ACTUAL]**.
+
+## ⚠ ESTADO DEL DOCUMENTO (leer primero)
+
+El juego se diseñó con este documento, pero **el diseño cambió mucho al rehacer los primeros niveles**. Reglas para otra IA/desarrollador:
+
+1. **Fuente de verdad = el código y `docs/ai/*.md`**, no este documento. Si algo de aquí choca con `js/data/*.js` o con `docs/ai/`, manda el código.
+2. **Los niveles 1, 2, 3 y 4 están rehechos y dados por buenos (o casi)**. Son el **modelo** de calidad, ritmo y narrativa para todo lo demás. **No los rehagas ni "los vuelvas a alinear" con este documento.**
+
+   | Nivel (orden de juego) | id en código | Título | Estado |
+   |---|---|---|---|
+   | 1 | `m01` | Señal perdida | ✅ rehecho, casi perfecto |
+   | 2 | `m02` | Cinturón de Kuiper | ✅ rehecho, casi perfecto |
+   | 3 | `d1` (misión de descanso) | BISMO y campo de pruebas | ✅ rehecho, casi perfecto |
+   | 4 | `m03` | Escolta del Obregon | ✅ rehecho, casi perfecto |
+   | 5 en adelante | `m04`…`m17`, `d2`, `d3`, secundarias | (ver sección 6) | 🛠 **borrador funcional, falta mejorarlos** |
+
+   > **Ojo con la numeración:** en el catálogo (`js/data/campaign.js`) `d1` lleva la etiqueta "D1" y `m03` la etiqueta "3", pero en orden de juego `d1` es el **3.er** nivel y `m03` el **4.º**. Los ids y etiquetas **no se han renumerado** (se mantienen por guardados, desbloqueos y tests). Cuando este documento dice "nivel 3/4" se refiere al **orden de juego**; cuando dice `m03` se refiere al id.
+3. **Los niveles 5+ siguen el guion antiguo de la sección 6 y NO son definitivos**: funcionan (se juegan y los tests pasan) pero tienen el ritmo y la narrativa de la primera versión. Hay que rehacerlos **uno a uno siguiendo `docs/ai/niveles.md`** (diálogos disparados por acciones del jugador, sin hablar con enemigos encima, escaneos obligatorios, descansos entre oleadas) y tomando como plantilla los niveles 1–4. Antes de rehacer uno, léelo en `js/data/missions/` y su `tests/`.
+4. **La historia cambió en el Acto I** (protagonista, personajes, el hilo ALDE → Jaktfalk → BISMO → Obregon, y se **eliminó "Halley‑9"** y su arco de partículas Axion como nivel). Los niveles 5+ aún mencionan Halley‑9 y las piezas Axion en sus diálogos/descripción: es una **incoherencia conocida** que se arregla al rehacerlos, no un diseño a respetar. Ver 6 "Acto I" para la historia vigente.
+5. **Control táctil (Android) en curso:** diseño y estado en `docs/ai/tactil.md` (joystick izquierdo = movimiento y mini‑impulso en el borde; derecho = giro, disparo y misiles en el borde; botón de vants; un toque = pasar diálogo).
+6. Los números de enemigos, naves y armas están en `js/data/`. Para balance **edita los datos**, no este documento.
 
 ---
 
@@ -10,6 +31,8 @@
 - **Género:** shooter espacial 2D con vista cenital (top‑down), como los primeros juegos de naves. Referencia: `docs/referencia_perspectiva.png` (nave vista desde arriba, fondo estrellado, enemigos pequeños alrededor).
 - **Plataforma:** navegador (HTML5 Canvas 2D + JavaScript puro, sin frameworks ni build).
 - **Premisa:** la humanidad descubre a los **Incursores del Espacio Oscuro**, una especie biomecánica (no se sabe si son naves o seres vivos) que llega desde el cinturón de Kuiper. El jugador es un piloto novato que termina en el centro de la guerra y, más adelante, se alía con **Asil**, emisario de una especie alienígena amiga.
+- **Protagonista [ACTUAL]:** el **Capitán Maurice Lendin** (hablante `piloto`), destinado en la estación **Freya II** a las órdenes de la **Comandante Ofelia Blommor** (`ofelia`). Reparto del Acto I: Liza Coleman y Marco Rosso (escuadra **Jaktfalk**, `liza`/`marco`), la Dra. Okafor (módulo BISMO), el Ing. Farlon (hangar/simulador) y Giovanni Rocha (escolta). Los hablantes están en `G.data.speakers` (`js/mission/dialogue.js`).
+- **Tono [ACTUAL]:** el enemigo se llama **"hostiles"**; al principio nadie sabe si son naves o seres vivos. Se descubre poco a poco (aleación de ALDE incrustada, firma electromagnética, comportamiento orgánico de las muestras).
 - **Bucle de juego:** Hangar (tienda/mejoras/historia) → Misión → Recompensas → Hangar.
 
 ---
@@ -21,17 +44,22 @@
 | Mover arriba / izquierda / abajo / derecha | **W / A / S / D** | Direcciones absolutas de pantalla: W siempre es arriba, A izquierda, S abajo, D derecha. |
 | Apuntar (orientar nave y armas) | **Ratón** | La nave gira hacia el cursor con una velocidad de giro limitada (depende de la nave). |
 | Disparo principal | **Clic izquierdo** (mantener) | |
-| Misiles | **Espacio** | Si la nave tiene misiles. |
-| Boost de aceleración | **Shift** | Si la nave lo tiene. |
+| Misiles | **Espacio** | Si la nave tiene misiles. También lanza el Torpedo de Túnel en las misiones que lo usan. |
+| Boost de aceleración | **Shift** | Si la nave lo tiene. **[ACTUAL]** La Vigía y la Lanza no tienen boost: su Shift es el **mini‑impulso (dash)** con cargas (ver 2.3). |
 | Teletransporte | **E** | Salto en la dirección a la que **apunta** la nave. |
 | Escudo activable | **Q** | Si la nave lo tiene. |
 | Escaneo | **F** | Con enfriamiento (ver 2.6). |
 | Interruptor de ataque automático de los vants | **R** | ON/OFF. |
-| Mandar un vant a atacar | **Clic derecho** | Ver 2.5. |
+| ~~Mandar un vant a atacar~~ | ~~Clic derecho~~ | **[ACTUAL] Eliminado:** los vants son 100 % automáticos (solo R). Ver 2.5. |
 | Invocar a Asil | **C** | Desde el nivel 10. |
 | Mapa grande | **M** / **Tab** | |
 | Pausa / menú | **Esc** | |
+| Ocultar la ayuda en pantalla | **H** | **[ACTUAL]** |
+| Radio: completar línea / pasar a la siguiente | **Enter** | **[ACTUAL]** |
+| Tras morir o fallar | **Enter** reintenta desde el punto de control · **Esc** vuelve al hangar | **[ACTUAL]** |
 
+> **[ACTUAL]** Las teclas son **reasignables** (Opciones > Controles, `js/core/keys.js`, `G.Keys`); el código pide `G.Keys.code('accion')`, nunca una tecla fija. Esc, Enter, Tab y las teclas de pruebas (`?dev`) son fijas.
+>
 > El menú contextual del navegador debe bloquearse en el canvas (`contextmenu` → `preventDefault`).
 
 ---
@@ -61,13 +89,14 @@
 
 | Sistema | Daño | Cadencia / enfriamiento | Vel. proyectil | Alcance | Notas |
 |---|---|---|---|---|---|
-| Cañón láser (por cañón) | 10 | 6 disparos/s | 900 | 750 | Con varios cañones se dispara en paralelo (separación de 10 px) o en abanico de ±6°. |
-| Misil | 45 + área de 40 (radio 70) | 0,6 s entre misiles | 500 (acelera a 700) | 1200 | Autoguiado hacia el enemigo más cercano al cursor. Munición: 8, recarga 1 cada 3 s. |
-| Cañón automático (torreta) | 6 | 4/s | 850 | 450 | Gira por sí solo hacia el enemigo más cercano. |
+| Cañón láser (por cañón) | 10 | 6 disparos/s | 900 | 1000 **[ACTUAL]** | Con varios cañones se dispara en paralelo (separación de 10 px) o en abanico de ±6°. |
+| Misil | 45 + área de 40 (radio 70) | 0,75 s entre misiles **[ACTUAL]** | 500 (acelera a 700) | 1200 | Autoguiado hacia el enemigo más cercano al cursor. Munición: 8, recarga 1 cada 3,6 s **[ACTUAL]**. |
+| Cañón automático (torreta) | 6 | 4/s | 850 | 650 **[ACTUAL]** | Gira por sí solo hacia el enemigo más cercano. |
 | Boost | — | dura 2,5 s, enfriamiento 10 s | — | — | `velMax` ×1,8 y `acel` ×2,5. Además libera de las ralentizaciones. |
 | Teletransporte | — | enfriamiento 6 s | — | 320 px | Instantáneo, en la dirección a la que apunta la nave. No atraviesa los muros del Atractor (ver 3). Da 0,3 s de invulnerabilidad. |
 | Bot de autoreparación | — | — | — | — | Repara 4 HP/s mientras no se reciba daño durante 2 s; 1,5 HP/s en combate. Tope: 60 % de la vida máxima en combate y 100 % fuera de combate. |
-| Vants | 5 por disparo | 3/s | 800 | 350 | Ver 2.5. |
+| Vants | 5 por disparo | 3/s | 800 | 500 **[ACTUAL]** | Ver 2.5. |
+| **Mini‑impulso (dash)** **[ACTUAL]** | — | cargas (Vigía 5, Lanza 6), 1 carga cada 3,5 s | — | — | Sistema de la Vigía y la Lanza, en la tecla de boost: sacude la nave en la dirección pulsada (velocidad ×1,9 que decae sola, conserva el 30 % de la anterior) para esquivar. Se enseña en el nivel 1 ("Utiliza SHIFT para un microimpulso"). |
 
 ### 2.4 Mejoras compradas (por nave)
 Cada nave tiene 4 líneas de mejora con 3 niveles; cada nivel cuesta más créditos:
@@ -83,7 +112,7 @@ Cada nave tiene 4 líneas de mejora con 3 niveles; cada nivel cuesta más crédi
   - **ON:** cada vant libre ataca al **enemigo visible más cercano** al jugador (visible = dentro de la pantalla y no camuflado). Si no hay ninguno, sigue orbitando.
   - **OFF:** los vants solo orbitan y disparan a lo que se cruce a menos de 120 px.
   - En el HUD se ve un indicador del estado del interruptor.
-- **Clic derecho (orden manual), funciona esté R activado o no:**
+- **[ACTUAL] Ya no hay órdenes manuales (clic derecho eliminado).** Con R en ON atacan al enemigo visible **más cercano al punto de apuntado** (cursor; en móvil, la dirección del joystick derecho), no al más cercano a la nave. Lo que sigue es el diseño original, **obsoleto**:
   1. Se buscan los enemigos que estén a menos de 180 px del punto del clic.
   2. Se elige el de **más vida actual**; si hay empate, el más cercano al clic.
   3. Se envía el vant libre que esté más cerca de ese enemigo. Si no hay vants libres, se reasigna el que lleve más tiempo atacando.
@@ -94,12 +123,14 @@ Cada nave tiene 4 líneas de mejora con 3 niveles; cada nivel cuesta más crédi
 - **Minimapa:** abajo a la izquierda, circular, de 180 px de diámetro. Muestra al jugador, el objetivo, los puntos de interés descubiertos y los enemigos que detecta el radar.
 - **Escaneo (F):** enfriamiento de 8 s. Emite un pulso que se expande hasta 2500 px y marca durante 5 s todo lo que encuentra (enemigos, restos, objetos, minas y enemigos camuflados). Los puntos de interés descubiertos quedan fijos en el minimapa.
 - **Radar pasivo:** detecta enemigos a menos de 1200 px. En el nivel 1 está **desactivado** hasta que el guion lo activa (momento clave de la historia).
+- **[ACTUAL] Alcance del escaneo por mapa:** `map.scanRange` sustituye a los 2500 px por defecto (nivel 1: 1500 px; nivel 2: 1700 px) para que un escaneo no descubra el siguiente punto. Los POI pueden ser `hidden`/`scanOnly` (solo aparecen al escanear) y `glow` (brillan). Los restos que da el escaneo son parte del guion, no decoración (ver `docs/ai/niveles.md`).
 - **Mapa grande (M):** muestra todo lo descubierto en el nivel.
 
 ### 2.7 Economía y progresión
 - **Créditos:** se consiguen al matar enemigos, completar objetivos y cumplir objetivos secundarios. Se gastan en naves y mejoras.
 - **Fragmentos de plano:** objetos que se encuentran escondidos en los mapas (desde el nivel 4). Con **3 fragmentos** se desbloquea la compra de una nave.
-- **Desbloqueos por historia:** la nave de teletransporte se desbloquea al terminar el nivel 3 y Asil al terminar el nivel 9.
+- **Desbloqueos por historia [ACTUAL]:** se declaran en `unlock` de cada nave (`js/data/ships.js`): Lanza al completar `m01`, Céfiro al completar `m02`, Centinela y Umbral al completar `m03` (4.º nivel), Aurora al completar `m12`; Colmena y Bastión con 3 fragmentos de plano. Asil se desbloquea en la misión de descanso `d3` (tecla C).
+- **[ACTUAL] Créditos sueltos:** los niveles no dan créditos infinitos al repetirlos (`sortie.firstTime`, p. ej. el nivel 3 `d1`).
 - **Guardado:** en `localStorage` (niveles completados, créditos, naves, mejoras, fragmentos y opciones).
 
 ### 2.8 Reglas generales
@@ -128,6 +159,17 @@ Estética: siluetas orgánicas y quitinosas con luces de color (cian, magenta o 
 | **Marcador** (láser 2) | mediano | 70 | 140 | — | Marca al jugador con un láser fino. Mientras el haz esté activo, **los Strains a menos de 700 px ganan +35 % de velocidad y +100 % de giro** (persecución casi perfecta). Es un objetivo prioritario; se ve el haz que lo delata. | 14 |
 | **Arpón** (láser 3) | grande | 140 | 80 | 30 + atracción | Fija al jugador con un rayo guía que **cambia de color durante 2,5 s (amarillo → naranja → rojo)** y después dispara un rayo rápido (vel. 1400). Si acierta, aplica **30 de daño y atrae al jugador hacia el Arpón** durante 1 s (450 px/s). Romper la línea de visión o teletransportarse durante la carga cancela el disparo. | 22 |
 | **Sembrador** | mediano | 100 | 130 | — | Deja una mina cada 3 s (máx. 12 activas, cada una dura 30 s). Las minas se detectan a simple vista a menos de 250 px o con el escaneo. Ver la tabla de minas. | 12 |
+
+> **[ACTUAL] Cambios de enemigos respecto a la tabla** (valores en `js/data/enemies.js`; guía `docs/ai/enemies.md`):
+> - **Strain:** 12 HP, velocidad 380. Usa la IA `oscillator` (`def.osc`): alterna **perseguidor** (vector perfecto) y **precipitador** (2–3 embestidas con error de puntería). Puede ir **latente dentro de un asteroide** (`e.rock`, `emerge`) y despertarse por proximidad o alerta. Los gestiona el director `G.StrainDirector` (`js/mission/strains.js`: individuales, hordas y dispersos en el borde de los 11 × 11 cuadros activos).
+> - **Strain de élite** (nivel 1): primer contacto con un hostil; en el guion lleva `hpMult` 4 y velocidad propia, y se mueve lento hasta que el diálogo lo "suelta".
+> - **Espina:** ahora es **débil pero de disparos fuertes**; al 20 % de vida muta en Strain (`onLowHp.hpMult` × su vida) — vale para todos los niveles. Con `def.chase` acelera si el jugador huye y pierde el ritmo si se aleja demasiado.
+> - **Cardo:** dispara con un **patrón** (`weapon.pattern`: ciclo con velocidad/daño/dispersión distintos y puntería con `lead`), y también usa `chase`. Aparece desde el 4.º nivel (`m03`).
+> - **Lumen (reforzado):** 80 HP, velocidad 150, haz girando a 150°/s con retardo de 0,2 s, longitud 1100, 26 DPS, se mantiene a 600–820 px. El haz sigue a su `target` (jugador o aliado).
+> - **Parásito** debuta en el 4.º nivel (`m03`) en lugar de la estación Halley‑9.
+> - **Enemigos de práctica** (nivel 3, `d1`): `dianaMovil` (IA `wanderer`), `dianaStrain`, `dianaEspina`; son hologramas (`holo`, sin créditos ni códice).
+> - Los enemigos pueden tener como objetivo a un **aliado** (`e.target`) y no solo al jugador (escoltas del Obregon); las habilidades especiales de algunos aún apuntan solo al jugador.
+> - Todo lo demás de esta sección (Hidra, Vórtice, Marcador, Arpón, Sembrador, Égida, Médula, Acechador, Bulbo, nodrizas, legionarios) es el **diseño original**, ya implementado pero **no retocado**: se rehará con sus niveles.
 
 **Tipos de mina** (el Sembrador elige al azar, con pesos):
 
@@ -232,6 +274,7 @@ Todas las naves comparten el **cañón láser** como arma principal. La velocida
 
 Notas:
 - La Vigía queda como nave "de entrenamiento"; sus mejoras son baratas.
+- **[ACTUAL]** La tabla de arriba es la inicial. Los datos vigentes están en `js/data/ships.js`. Diferencias clave: la **Vigía** usa **mini‑impulso (dash, 5 cargas)** en lugar de no tener sistemas; la **Lanza** lleva misiles **y dash (6 cargas)**; **Céfiro** se desbloquea con `m02`, **Centinela** y **Umbral** con `m03` (4.º nivel, ya no "tras el nivel 3/Halley‑9"). La historia del **Umbral** ("salto corto con partículas Axion") queda **pendiente de reescribir** al rehacer los niveles 5+.
 - Las naves tienen un **color y una silueta propios**, para que se vea la progresión.
 
 ---
@@ -247,7 +290,8 @@ Notas:
 - Si su vida llega a 0, **se retira** y se aplica el enfriamiento completo. No muere salvo cuando lo pide el guion.
 
 ### Otros aliados guionizados
-- **Instructora (comandante) Ofelia:** solo aparece en la radio. Da el tutorial y los diálogos de misión.
+- **Comandante Ofelia Blommor [ACTUAL]:** solo aparece en la radio (Freya II). Da el tutorial y los diálogos de misión.
+- **Escoltas [ACTUAL]** (`escort`, `js/mission/allies.js`): cazas que orbitan al Obregon, disparan y pueden morir (Giovanni Rocha y Liza Coleman, `G.data.m03Escorts`). Los caídos no regresan en esa partida.
 - **Escuadrones humanos y fragatas** en los niveles 7 y 17: IA simple y vida limitada.
 - **Supervivientes, cargueros y lanzaderas:** objetivos de escolta.
 
@@ -259,42 +303,44 @@ Notas:
 
 Formato de cada misión: *objetivo principal · objetivos secundarios · enemigos nuevos · recompensa.*
 
-### Acto I — Contacto
+### Acto I — Contacto  ✅ (niveles 1–4 rehechos; sustituye al guion original)
 
-**1. Señal perdida** (mapa de 8000×8000)
-- **Guion:**
-  - Tutorial de movimiento por radio.
-  - Misión: encontrar a la patrulla Corvus, desaparecida.
-  - Tutorial del escaneo (F) → aparecen los restos destrozados.
-  - Una señal en el radar se acerca: es un **Strain de élite** (HP ×5), algo extraño.
-  - Combate contra él.
-  - Ofelia ordena activar el radar → el minimapa se llena de **cientos de puntos rojos**.
-- **Objetivo:** huir hasta el punto de salto (a unos 5000 px) **o** aguantar 6 oleadas (~4 min). Las oleadas son de Strains, y Espinas a partir de la oleada 3.
-- **Secundario:** recuperar la caja negra de Corvus.
-- **Recompensa:** 800 créditos; se desbloquea la Lanza.
+> **Este bloque reemplaza por completo el guion antiguo del Acto I** (Corvus / muestras en Kuiper / Halley‑9). Los 4 niveles siguen las reglas de `docs/ai/niveles.md`: cada diálogo nace de una acción del jugador, casi nada de hablar con enemigos encima, escaneos obligatorios, descansos entre oleadas. **Son el modelo para rehacer el resto.**
+> Hilo narrativo: se pierde el módulo de investigación **ALDE** → el jugador halla restos y un hostil nunca visto → miles de contactos y una huida con un motor experimental → la escuadra **Jaktfalk** necesita coordenadas para escapar → las muestras se llevan a **BISMO** (son orgánicas) → se escolta al transporte **Obregon** en la evacuación.
 
-**2. Cinturón de Kuiper** (mapa de 12000×12000, con asteroides)
-- **Objetivo:** explorar y conseguir **5 muestras biológicas** de restos de enemigos (escanear y recoger) antes de que lleguen los refuerzos (cuenta atrás de 6 min; al acabar, la misión termina). Con 3 muestras como mínimo, la misión se aprueba.
-- **Enemigos nuevos:** Cardo y Sembrador.
-- **Secundario:** destruir una Matriz Enjambre dormida.
-- **Recompensa:** 1200 créditos y entradas del códice.
+**1. Señal perdida** — id `m01`, mapa 16×32 cuadros de 500 px (8000×16000), recompensa 800 cr, desbloquea la Lanza
+- **Premisa:** el Cap. Lendin busca el módulo de investigación **ALDE** desde Freya II. Radar apagado por guion.
+- **Flujo:** intro (movimiento/inercia, "te marco la zona") → ir a la última posición conocida → **escanear (F)**: aparecen **restos "esquirla"** que forman un rastro, cada uno más arriba que el anterior → módulo ALDE (implosionado, sin supervivientes; hay que recuperar la caja negra) → **contacto**: una "cápsula" que acelera resulta ser un **Strain de élite** (armas bloqueadas hasta que el diálogo las habilita; el Strain llega a la vista justo al acabar la línea) → se le destruye → **primer escaneo** de sus restos (incrustaciones de ALDE y firma electromagnética) → **segundo escaneo** con el radar activo: cientos de puntos rojos → **huida hacia la fila 0 (Freya II)** con Strains individuales, hordas y dispersos → motor experimental de pulsos (control bloqueado, la nave pasa a `safe`).
+- **Ramas (R3):** si el jugador sale de la zona de la caja negra, el objeto avanza muy lento hacia él; si lo toca se corta el diálogo y suena `contactHit`.
+- **Secundario:** recuperar la caja negra de ALDE (+150 cr, desbloquea su bitácora).
+- Los restos cambian de lugar en cada partida (`layout`, guardado en `sortie.m01Layout`). Punto de control antes del segundo escaneo.
+- **Código:** `js/data/missions/m01.js`, `js/mission/steps_m01.js`, `js/mission/strains.js`.
 
-**D1. Descanso — "Lo que trajimos de Kuiper"** (sin combate o casi sin él)
-- El jugador recorre la estación base Halcón‑3. Hay diálogos con científicos sobre las muestras ("¿son naves o están vivos?") y una prueba de tiro en un campo de práctica con dianas.
-- Introduce los vants en un simulador.
-- **Recompensa:** 300 créditos y la mejora gratuita de Sistemas nivel 1.
+**2. Cinturón de Kuiper** — id `m02`, mapa 12000×12000 con asteroides, recompensa 1200 cr, desbloquea el Céfiro
+- **Premisa:** la escuadra **Jaktfalk** (Liza Coleman, Marco Rosso, Boria) y otras enviadas por ALDE no pueden recibir coordenadas por la **interferencia** de los hostiles. Hay que ir a **3 puntos de búsqueda** (aleatorios, cada uno más arriba que el anterior) y **enviar el paquete de coordenadas quedándose dentro del círculo**.
+- **Flujo:** intro con enemigos (Strains desde la línea 4, primeras Espinas tras "hostiles extraños") → escaneo obligatorio de los restos (se descubre la aleación de las naves) → 1.er punto (Strains escondidos en asteroides, escaneo) → 2.º punto (envío + escombros + oleada) → 3.º punto (envío largo con secuencia `signalA` → oleada → descanso → `signalB` → oleada → descanso → `signalC`: solo entonces Jaktfalk "retorna a Freya II") → escena final con pulsos experimentales detectados.
+- **Cajas negras** de Jaktfalk = pickups ocultos opcionales (se revelan al escanear).
+- **Código:** `js/data/missions/m02.js`, `js/mission/steps_m02.js` (`introFight`, `hiddenStrains`, `wave`, `channelFight`). Punto de control en la oleada y en el 3.er punto.
+- **Ya no existe** la cuenta atrás de 6 min ni las "5 muestras biológicas" del diseño original.
 
-**3. Estación Halley‑9**
-- **Objetivo:** llegar a la estación de investigación, que está infestada. Hay que defender **3 cápsulas de supervivientes** mientras se acoplan a la lanzadera (zona a defender durante 45 s cada una) y buscar los módulos de investigación de **partículas Axion**.
-- **Guion:**
-  - La estación colapsa a mitad de misión.
-  - Solo se salvan los supervivientes y los módulos se pierden, dispersos por el sector.
-  - Un científico explica que encontraron una energía que **amplifica el efecto túnel**.
-  - Se desbloquea la **Umbral** (teletransporte corto).
-- **Enemigos nuevos:** Lumen y Parásito.
-- **Recompensa:** 1500 créditos.
+**3. BISMO y campo de pruebas** — id `d1`, misión de **descanso** (kind `rest`, sin combate real), mapa 10000×8000 (`halcon`), recompensa 300 cr + mejora gratuita de Sistemas nivel 1
+- **Historia:** el casco de Lendin y los de Liza y Marco traen incrustaciones con la firma de los hostiles. Van al módulo **BISMO** (Biological Studies Module): la Dra. **Okafor** extrae las muestras. El Ing. **Farlon** presenta los **vants** y manda al campo de tiro.
+- **Flujo:** intro (firmas en los cascos) → BISMO (Okafor, Liza, Marco) → Farlon (vants acoplados en el hangar) → **campo de tiro** (dianas móviles → drones que imitan Strain y Espina) → Okafor sobre las especificaciones → **simulador de vants** (otra ronda) → cierre de Okafor: las muestras tienen comportamiento **orgánico**; la próxima misión es destruir a una criatura y traer sus restos.
+- Los lugares están **lejos a propósito** para que los diálogos (`wait: false`) suenen durante cada trayecto. Los vants se acoplan solo al llegar al simulador.
+- **Código:** `js/data/missions/d1.js`.
 
-### Acto II — La amenaza crece
+**4. Escolta del Obregon** — id `m03` (etiqueta "3" en el catálogo), mapa `obregon` 12000×12000, recompensa 1500 cr, desbloquea **Centinela y Umbral**
+- **Premisa:** las estaciones del sector se evacúan; el transporte **Obregon** va sin escolta y los hostiles ya lo detectaron. Ofelia envía a Lendin a unirse a él.
+- **Flujo:** intro durante el vuelo → encuentro con el Obregon → **4 tramos** (`escortRoute`, uno por tramo, con punto de control): estaciones **Alfa, Beta y Gamma** y viaje de regreso. En cada parada el Obregon recupera casco, hay **abordaje** (jugador y escoltas se reparan) y suena el diálogo solo sin hostiles cerca → final: el Obregon enciende su motor de pulsos y todos saltan; la misión termina en éxito sin diálogo final.
+- **Escoltas:** Giovanni Rocha y Liza Coleman (los tramos 3 y 4 solo llevan a Liza). Los `events` del tramo lanzan hostiles contra un escolta concreto; **nadie muere por guion**, pero pueden caer.
+- Oleadas `m03a–d` de ataque continuo (7–8 por tramo): Strains, Espinas, Parásitos, Cardos y Lumen.
+- **Código:** `js/data/missions/m03.js`, `js/mission/steps_m03.js` (`escortRoute`).
+
+### Acto II — La amenaza crece  🛠 (borrador: falta rehacerlo)
+
+> **Estado:** implementado y jugable, pero con el guion y el ritmo de la **primera versión**. **Hay que rehacerlo** con `docs/ai/niveles.md`, tomando los niveles 1–4 como modelo. Conserva los **ids** (`m04`–`m08`, `d2`) y las recompensas/desbloqueos, que dependen de guardados y tests.
+> **Incoherencia conocida:** `m04` y `m05` ("Rastro Axion") y la descripción del catálogo aún presuponen la historia vieja (Halley‑9 y las partículas **Axion** como origen del Umbral). Al rehacerlos hay que **enlazar con el Acto I vigente** (ALDE, Jaktfalk, BISMO, Obregon, muestras orgánicas) y decidir de dónde sale el salto del Umbral.
+> **Antes de rehacer cada nivel** (ver `docs/ai/niveles.md`, sección 6): lista de comprobación + su `tests/mNN.test.js`.
 
 **4. Rastro Axion I**
 - **Objetivo:** recuperar **3 de 6 piezas de investigación**. Las piezas emiten una señal débil: el escaneo indica la dirección pero no la posición exacta.
@@ -308,7 +354,7 @@ Formato de cada misión: *objetivo principal · objetivos secundarios · enemigo
 - **Secundario:** fragmentos de plano restantes y rescatar a un piloto perdido (escolta corta).
 - **Recompensa:** 2200 créditos. Con las piezas, la base construye el **Torpedo de Túnel**.
 
-**S. Misiones secundarias** (repetibles, aparecen en el hangar a partir del nivel 3)
+**S. Misiones secundarias** 🛠 (repetibles; **[ACTUAL]** se desbloquean al completar `m03`, el 4.º nivel de juego; `js/data/missions/side.js`; sin rehacer)
 - **Chatarreo:** recoger 15 contenedores en un tiempo límite, con enemigos ligeros.
 - **Escolta de carguero:** proteger un carguero lento hasta su destino.
 - **Cacería:** destruir una Matriz concreta (la que toque según el progreso).
@@ -342,7 +388,9 @@ Formato de cada misión: *objetivo principal · objetivos secundarios · enemigo
 - Combate mínimo.
 - **Recompensa:** 500 créditos.
 
-### Acto III — Aliados
+### Acto III — Aliados  🛠 (borrador: falta rehacerlo)
+
+> Igual que el Acto II: jugable con el guion original (`js/data/missions/m09.js`, `act3.js` con `d3` y `m10`, `m11.js`), pendiente de rehacer. Asil ya existe como aliado guionizado (`kind: 'asil'`) y con invocación (C).
 
 **9. Gemelos**
 - **Objetivo:** destruir **dos Leviatanes**.
@@ -370,7 +418,9 @@ Formato de cada misión: *objetivo principal · objetivos secundarios · enemigo
 - **Mini‑jefe:** **Legionario II (Réplica)** aparece en la fase 2.
 - **Recompensa:** 5000 créditos.
 
-### Acto IV — El Espacio Oscuro
+### Acto IV — El Espacio Oscuro  🛠 (borrador: falta rehacerlo)
+
+> Igual que el Acto II: jugable (`js/data/missions/act4.js` con `m12`–`m17`, incluye el modo Supervivencia `sv`), pendiente de rehacer.
 
 Visual del acto: fondo más negro, nebulosas moradas, **visión limitada a un radio de unos 700 px** alrededor del jugador (con viñeta oscura). El escaneo y la luz de los disparos se vuelven importantes.
 
@@ -432,21 +482,26 @@ Visual del acto: fondo más negro, nebulosas moradas, **visión limitada a un ra
 - **Pools de objetos** para proyectiles y partículas.
 - **Datos en archivos aparte** (data‑driven): naves, armas, enemigos y misiones se definen como objetos en `data/*.js`, sin lógica.
 
+> **[ACTUAL]** La estructura real difiere de la propuesta inicial (no hay carpeta `allies/` ni `legion.js`, etc.). Es esta (guías por módulo en `docs/ai/`):
+
 ```
 scape_from_darkspace/
-  index.html
+  index.html (orden de carga de scripts)   CLAUDE.md   DISENO.md   PENDIENTE.md   README.md   docs.md   docs/ai/*.md
   css/style.css
   js/
-    core/      loop.js, input.js, camera.js, audio.js, save.js, utils.js (vec2, rand, clamp), spatialgrid.js, pool.js
-    world/     starfield.js, asteroid.js, pickup.js, poi.js
-    player/    ship.js, weapons.js, abilities.js, drones.js
-    enemies/   base.js, ai.js (steering), minor.js, carriers.js, legion.js, mines.js
-    bosses/    bossbase.js (partes + fases), leviathan.js, behemoth.js, progenitor.js
-    allies/    asil.js, friendly.js
-    mission/   mission.js (motor de objetivos/disparadores), dialogue.js, waves.js
-    ui/        hud.js, minimap.js, menus.js, hangar.js, codex.js
-    data/      ships.js, weapons.js, enemies.js, upgrades.js, missions/m01.js … m17.js, d1-3.js, side.js
-    main.js
+    main.js  app.js (G.App: pantallas y salidas)  game.js (G.Game: bucle de partida)
+    core/      loop, input, keys (teclas reasignables), camera, audio, save, utils, spatialgrid, pool, debug
+    meta/      progress.js (G.Progress: créditos, naves, mejoras, misiones, opciones)
+    world/     map, chunks, starfield, dark (visión limitada), projectiles, missiles, particles, hazards, scanner
+    player/    ship, weapons, abilities, drones, asil
+    enemies/   base, ai, abilities, mines, shapes
+    bosses/    bossbase, shapes
+    mission/   mission.js (motor de pasos), dialogue, allies, waves, strains (G.StrainDirector),
+               steps_m01.js, steps_m02.js, steps_m03.js (pasos propios de los niveles rehechos)
+    ui/        hud, minimap, menus, widgets
+    data/      ships, weapons, enemies, upgrades, maps, campaign, progression, codex, logs, bosses,
+               missions/ (m01…m09, m11, d1, d2, act3 (d3, m10), act4 (m12–m17, sv), side)
+  tests/       run_all.js, faseN.test.js, mNN.test.js (por nivel rehecho), combate_n3.test.js
 ```
 
 **Ejemplo de definición de datos** (orientativo):
@@ -484,6 +539,8 @@ El **motor de misiones** recorre `steps` en orden. Cada tipo de paso (`dialogue`
 
 ## 9. Plan de desarrollo por fases
 
+> **[ACTUAL] Estado:** las **fases 0–10 están hechas** (detalle en `PENDIENTE.md`). Después se reescribieron los niveles 1–4 (ver sección 6 y `docs/ai/niveles.md`). **Fase actual (11): rehacer los niveles 5 en adelante** (m04–m17, d2, d3 y secundarias), de uno en uno y en orden, con el estándar de los niveles 1–4: guion encadenado por acciones del jugador, `tests/mNN.test.js` por nivel y revisión de la lista de comprobación. Esta lista de fases se conserva como **historia del desarrollo**, no como tareas pendientes.
+
 Cada fase debe terminar **jugable** y con sus criterios de aceptación cumplidos antes de pasar a la siguiente. Conviene probar en el navegador al final de cada fase.
 
 ### Fase 0 — Base técnica
@@ -508,7 +565,7 @@ Cada fase debe terminar **jugable** y con sus criterios de aceptación cumplidos
 
 ### Fase 3 — Sistemas del jugador
 - Misiles, torreta automática, boost, teletransporte, escudo pasivo y activable, y bot de reparación.
-- **Vants completos** (órbita, R, clic derecho con la regla del enemigo de más vida cerca del clic).
+- **Vants completos** (órbita y R; el clic derecho original se eliminó después).
 - Estados: ralentizado, desactivado, EMP, atraído.
 - Todas las naves de la tabla 4 cargadas desde `data/ships.js`, con un selector de nave temporal para pruebas.
 - **Acepta si:** cada nave se comporta según su tabla y los vants cumplen la sección 2.5.
@@ -558,7 +615,10 @@ Cada fase debe terminar **jugable** y con sus criterios de aceptación cumplidos
 ---
 
 ## 10. Pendientes y decisiones abiertas
-- Confirmar si se prefiere **apuntar con el ratón** (lo propuesto) o rotar con teclas adicionales.
-- Decidir si el nivel 1 se gana **llegando al punto de salto o aguantando las oleadas** (lo propuesto: cualquiera de las dos cosas).
-- Nombres finales de enemigos y naves (los de este documento son propuestas).
+- **Rehacer los niveles 5–17, D2, D3 y las secundarias** (Fase 11) con la metodología de `docs/ai/niveles.md`. Es la tarea principal pendiente.
+- **Reescribir la historia de Axion / Halley‑9** (m04, m05, Umbral, `campaign.js`, `codex.js`, diálogos) para que enlace con el Acto I vigente (ALDE → Jaktfalk → BISMO → Obregon). Hoy esos textos son del diseño viejo.
+- **Decidir la renumeración de la campaña:** `d1` es el 3.er nivel y `m03` el 4.º, pero conservan sus ids y etiquetas ("D1", "3"). Renumerar tocaría guardados, desbloqueos de `ships.js` y tests.
+- **Decididos:** apuntar con el ratón (no con teclas); el nivel 1 se gana **huyendo hasta la fila 0** (ya no hay "aguantar oleadas"); nombres de enemigos y naves, los del código.
+- Pantalla de lectura de bitácoras (`data/logs.js`): los objetos desbloquean textos, pero aún no hay interfaz.
+- Texto del tutorial del nivel 1: dice "click derecho para disparar" y el disparo es con el **clic izquierdo** (revisar al pulir diálogos).
 - Si se querrán sprites dibujados por el usuario: definir el tamaño y el formato (PNG con transparencia, orientados hacia la derecha = ángulo 0).

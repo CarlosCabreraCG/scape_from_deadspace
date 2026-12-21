@@ -17,7 +17,7 @@ Abre `index.html` con doble clic: funciona desde `file://`, sin servidor. La par
 | Boost | Shift |
 | Teletransporte | E |
 | Escudo activable | Q |
-| Vants: ataque automático / orden manual | R / clic derecho |
+| Vants: interruptor de ataque automático (atacan al enemigo más cercano al cursor) | R |
 | Escanear | F |
 | Invocar a Asil (desde la misión D3) | C |
 | Mapa grande | M o Tab |
@@ -42,6 +42,30 @@ Cada nave tiene sus propios sistemas, así que no todas responden a todas las te
 | F4 | Cambiar de nave |
 | F3 | Panel de depuración |
 | F8 / F9 (hangar) | Completar la misión seleccionada / +1000 créditos |
+
+### Partida "completada" (todo desbloqueado, para comprobar el juego)
+
+Abre el juego, pulsa **F12 → Consola**, pega esto y pulsa Enter (después recarga la página con F5 por si acaso):
+
+```js
+(() => {
+  const p = G.app.progress, d = p.data;
+  d.completed = G.data.campaign.filter((m) => m.kind === 'main' || m.kind === 'rest').map((m) => m.id); // misiones 1–17 y descansos
+  d.ships = [...G.data.shipOrder];                               // todas las naves compradas
+  d.currentShip = 'aurora';                                      // nave equipada (cámbiala en el hangar)
+  d.credits = 999999;
+  d.fragments = { colmena: 3, bastion: 3 };
+  Object.assign(d.flags, { asil: true, torpedo: true, ending: true });   // Asil (C), Torpedo de Túnel y final
+  for (const s of d.ships) d.upgrades[s] = { weapons: 3, hull: 3, engines: 3, systems: 3 };   // mejoras al máximo
+  for (const l in G.data.logs) d.logs[l] = true;                 // bitácoras
+  p.save();
+})();
+```
+
+- Con eso quedan abiertas todas las misiones (también la Supervivencia y las secundarias) y todas las naves.
+- **Volver a empezar:** `localStorage.removeItem('escapeFromDarkspace.save')` y recarga (o `G.app.progress.newGame()`).
+- **Más ligero:** con `index.html?dev`, en el hangar **F8** completa la misión seleccionada (y desbloquea lo que da) y **F9** suma 1000 créditos.
+- Las fichas coleccionables (`data.tokens`) no se rellenan con este script.
 
 **Sonido:** efectos sintetizados con WebAudio (sin archivos). El volumen se cambia en Opciones del hangar.
 
