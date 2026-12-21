@@ -68,7 +68,6 @@ G.data.abilities = {
     speed: 420, accel: 1400,
     attackRadius: 160,  // distancia a la que rodean a su objetivo
     closeRange: 120,    // en órbita disparan a lo que pase a menos de esto
-    clickRadius: 180,   // radio de búsqueda del clic derecho
   },
 };
 

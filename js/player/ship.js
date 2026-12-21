@@ -152,7 +152,8 @@ G.PlayerShip = class {
       const ax = input.axis();
       const n = G.vec.norm(ax.x, ax.y);
       if (n.x !== 0 || n.y !== 0) {
-        dvx = n.x * maxV - this.vx; dvy = n.y * maxV - this.vy; lim = acc * dt;
+        const mag = Math.min(1, Math.hypot(ax.x, ax.y));   // joystick táctil: inclinación parcial = velocidad parcial (teclado = 1)
+        dvx = n.x * maxV * mag - this.vx; dvy = n.y * maxV * mag - this.vy; lim = acc * dt;
       } else {
         dvx = -this.vx; dvy = -this.vy; lim = acc * G.data.shipCommon.idleBrake * dt;
       }

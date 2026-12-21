@@ -7,8 +7,7 @@ G.Abilities = {
     if (sys.teleport && i.pressed(G.Keys.code('teleport'))) this.teleport(ship, game);
     if (sys.activeShield && i.pressed(G.Keys.code('shield'))) this.activeShield(ship, game);
     if (ship.drones) {
-      if (i.pressed(G.Keys.code('drones'))) ship.drones.toggleAuto(game);
-      if (i.mousePressed(2)) ship.drones.command(game, i.mouse.worldX, i.mouse.worldY);
+      if (i.pressed(G.Keys.code('drones'))) ship.drones.toggleAuto(game);   // los vants son solo automáticos (sin órdenes manuales)
     }
   },
 

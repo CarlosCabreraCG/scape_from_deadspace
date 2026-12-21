@@ -346,7 +346,7 @@ G.Game = class {
     if (input.pressed(G.Keys.code('scan'))) this.scanner.trigger(this);
 
     this.time += dt;
-    input.updateWorldMouse(this.camera);
+    input.updateWorldMouse(this.camera, this.player);
 
     const p = this.player;
     this.updateParasites(dt);

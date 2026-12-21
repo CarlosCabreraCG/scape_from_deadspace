@@ -18,6 +18,10 @@ G.Input = class {
     this.buttonsReleased = [false, false, false];
     this.wheel = 0;
 
+    // Entrada táctil (la rellena G.Touch; en PC se queda siempre en null y no cambia nada).
+    this.touchMove = null;   // { x, y } analógico del joystick izquierdo (longitud 0–1)
+    this.touchAim = null;    // { x, y } dirección unitaria del joystick derecho (se conserva al soltarlo)
+
     // Teclas cuyo comportamiento por defecto bloqueamos (scroll, foco, menú del navegador).
     this.blocked = new Set(['Space', 'Tab', 'F3', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
     this.capture = null;   // si es una función, recibe la siguiente tecla pulsada (reasignar controles) y el juego no la ve
@@ -55,7 +59,7 @@ G.Input = class {
       this.buttons[e.button] = false;
       this.buttonsReleased[e.button] = true;
     });
-    // El clic derecho se usa en el juego (órdenes a los vants): sin menú contextual.
+    // Sin menú contextual del navegador sobre el juego.
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY); }, { passive: false });
 
@@ -71,8 +75,22 @@ G.Input = class {
   mousePressed(b) { return this.buttonsPressed[b]; }
   mouseReleased(b) { return this.buttonsReleased[b]; }
 
+  // ---- API para la capa táctil (G.Touch): simula teclas y el botón izquierdo del ratón ----
+  setKey(code, on) {
+    if (on) { if (!this.keys.has(code)) { this.keysPressed.add(code); this.keys.add(code); } }
+    else if (this.keys.delete(code)) this.keysReleased.add(code);
+  }
+  pulse(code) { this.keysPressed.add(code); }                      // pulsación de un solo paso
+  setButton(b, on) {
+    if (on && !this.buttons[b]) this.buttonsPressed[b] = true;
+    if (!on && this.buttons[b]) this.buttonsReleased[b] = true;
+    this.buttons[b] = on;
+  }
+
   // Dirección WASD sin normalizar: x,y en {-1,0,1}. W = arriba (y negativa), D = derecha.
+  // Con el joystick táctil activo devuelve su vector analógico (longitud ≤ 1).
   axis() {
+    if (this.touchMove) return this.touchMove;
     const K = G.Keys;
     return {
       x: (this.down(K.code('right')) ? 1 : 0) - (this.down(K.code('left')) ? 1 : 0),
@@ -81,7 +99,13 @@ G.Input = class {
   }
 
   // Recalcula la posición del ratón en el mundo con la cámara actual.
-  updateWorldMouse(camera) {
+  // En táctil, el "cursor" es un punto delante de la nave en la dirección del joystick derecho (`player` = la nave).
+  updateWorldMouse(camera, player) {
+    if (this.touchAim && player) {
+      this.mouse.worldX = player.x + this.touchAim.x * 520;
+      this.mouse.worldY = player.y + this.touchAim.y * 520;
+      return;
+    }
     const p = camera.screenToWorld(this.mouse.x, this.mouse.y);
     this.mouse.worldX = p.x;
     this.mouse.worldY = p.y;

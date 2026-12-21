@@ -13,4 +13,7 @@ html, body {
   height: 100vh;
   cursor: crosshair;
   outline: none;
+  touch-action: none;                /* el juego gestiona los toques (joysticks): sin scroll ni zoom */
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
 }

@@ -47,14 +47,16 @@ G.PlayerWeapons = {
     ship.cd.missile = W.interval;
   },
 
-  // Torreta automática: gira hacia el enemigo más cercano a su alcance y dispara si está alineada.
+  // Torreta automática: gira hacia el enemigo a su alcance más cercano al punto de apuntado y dispara si está alineada.
   updateTurret(ship, dt, game) {
     const W = G.data.weapons.turret, U = G.util;
     ship.turretCd = Math.max(0, ship.turretCd - dt);
-    let target = null, best = W.range;
+    const m = game.input.mouse;
+    let target = null, best = Infinity;
     for (const e of game.enemies) {
       if (!e.alive || e.def.noHit) continue;
-      const d = G.vec.dist(ship.x, ship.y, e.x, e.y) - e.radius;
+      if (G.vec.dist(ship.x, ship.y, e.x, e.y) - e.radius >= W.range) continue;
+      const d = G.vec.dist(m.worldX, m.worldY, e.x, e.y);
       if (d < best) { best = d; target = e; }
     }
     const desired = target ? Math.atan2(target.y - ship.y, target.x - ship.x) : ship.angle;

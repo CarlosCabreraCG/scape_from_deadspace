@@ -345,7 +345,7 @@ G.Screens = {};
       W.push(deco((ctx) => {
         UI.text(ctx, 'Clic en una acción y pulsa la tecla nueva. Si ya la usaba otra acción, se intercambian (en azul: tecla cambiada).',
           A.x, by + 56, { size: 12, color: '#9fb3d9' });
-        UI.text(ctx, 'Fijas: Esc (pausa/atrás) · Enter (confirmar) · Tab (mapa) · Ratón: clic izq. disparar, clic der. orden a vants.',
+        UI.text(ctx, 'Fijas: Esc (pausa/atrás) · Enter (confirmar) · Tab (mapa) · Ratón: clic izq. disparar.',
           A.x, by + 76, { size: 12, color: '#566078' });
       }));
     },
