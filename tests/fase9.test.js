@@ -34,7 +34,7 @@ const talk = (app) => { const g = app.game; for (let i = 0; i < 4000 && g.dialog
 const tp = (app, x, y, n = 2) => { const p = app.game.player; p.x = p.prevX = x; p.y = p.prevY = y; p.vx = p.vy = 0; step(app, n); };
 const godMode = (g) => { g.player.hullMax = g.player.hull = 1e9; g.player.shield = 1e9; };
 const launch = (app, id) => { app.sel.mission = id; app.setTab('missions'); return click(app, 'LANZAR'); };
-const newApp = () => { const app = new G.App(input, cam, G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); return app; };
+const newApp = () => { const app = new G.App(input, cam, G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); app.progress.vd.hideWarn = true; return app; };
 const chain = (app, upto) => { for (const m of G.data.campaign) { if (m.kind === 'side' || m.kind === 'survival') continue; if (m.id === upto) break; app.progress.completeMission(m.id); } };
 const finish = (app) => { const g = app.game; for (let i = 0; i < 400 && g.state !== 'won'; i++) { talk(app); step(app, 3); } };
 const leaveWon = (app) => { step(app, 80); press(app, 'Enter'); };

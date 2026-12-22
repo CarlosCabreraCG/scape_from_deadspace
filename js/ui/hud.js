@@ -101,7 +101,7 @@ G.HUD = {
   asilPanel(ctx, game, cam) {
     const A = game.asil;
     if (!A || !(A.unlocked || A.mode === 'always' || A.mode === 'locked')) return;
-    const w = 170, h = 40, x = cam.viewW - w - 16, y = cam.viewH - h - 16 - (game.player.drones ? 62 : 0);
+    const w = 170, h = 40, x = G.Touch.active ? cam.viewW / 2 - w / 2 : cam.viewW - w - 16, y = cam.viewH - h - 16 - (game.player.drones ? 62 : 0);
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = 'rgba(159,255,176,0.4)'; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
@@ -145,7 +145,7 @@ G.HUD = {
   dronePanel(ctx, game, cam) {
     const dr = game.player.drones;
     if (!dr) return;
-    const w = Math.max(170, 110 + dr.max * 15), h = 54, x = cam.viewW - w - 16, y = cam.viewH - h - 16;
+    const w = Math.max(170, 110 + dr.max * 15), h = 54, x = G.Touch.active ? cam.viewW / 2 - w / 2 : cam.viewW - w - 16, y = cam.viewH - h - 16;
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.fillRect(x, y, w, h);

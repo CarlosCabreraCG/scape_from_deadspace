@@ -62,12 +62,52 @@ G.Screens = {};
         W.push({ x: 24 + i * 156, y: 72, w: 148, h: 36, label: name, selected: app.tab === id, onClick: () => app.setTab(id) });
       });
       this[app.tab](app, this.area(cam), W);
+      if (app.vantWarn || app.vantPopup) {   // ventana emergente: lo de debajo no recibe clics
+        for (const w of W) if (w.onClick) w.enabled = false;
+        this.modal(app, cam, W);
+      }
       return W;
+    },
+
+    // Ventanas emergentes de vants: aviso antes de lanzar y selector de vants de una nave.
+    modal(app, cam, W) {
+      const pr = app.progress, V = G.data.vants, cx = cam.viewW / 2, cy = cam.viewH / 2;
+      W.push({ x: 0, y: 0, w: cam.viewW, h: cam.viewH, onClick: () => {}, draw: (ctx) => { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, cam.viewW, cam.viewH); } });
+      if (app.vantWarn) {
+        const w = 560, h = 190, x = cx - w / 2, y = cy - h / 2, id = app.vantWarn.id;
+        W.push({ x, y, w, h, onClick: () => {}, draw: (ctx) => {
+          UI.panel(ctx, x, y, w, h, '#ffae4a');
+          UI.text(ctx, 'ADVERTENCIA', cx, y + 24, { size: 18, bold: true, color: '#ffae4a', align: 'center' });
+          UI.paragraph(ctx, 'Nave no equipada con vants. Equípalos en "Naves".', x + 30, y + 54, w - 60, { size: 15 });
+        } });
+        const bw = 240, by = y + h - 62;
+        W.push({ x: x + 30, y: by, w: bw, h: 42, label: 'DE ACUERDO', color: '#ffd36b', onClick: () => app.goEquipVants() });
+        W.push({ x: x + w - 30 - bw, y: by, w: bw, h: 42, label: 'NO MOSTRAR OTRA VEZ',
+          onClick: () => { pr.vd.hideWarn = true; pr.save(); app.vantWarn = null; app.startSortie(id); } });
+        return;
+      }
+      const shipId = app.vantPopup.ship, rowH = 52, owned = V.order.filter((t) => pr.ownsVant(t));
+      const w = 460, h = 110 + (owned.length + 1) * rowH + (owned.length ? 0 : 50), x = cx - w / 2, y = Math.max(10, cy - h / 2);
+      W.push({ x, y, w, h, onClick: () => {}, draw: (ctx) => {
+        UI.panel(ctx, x, y, w, h);
+        UI.text(ctx, `VANTS DE ${G.data.ships[shipId].name.toUpperCase()}`, x + 20, y + 22, { size: 16, bold: true, color: '#e8f0ff' });
+        if (!owned.length) UI.paragraph(ctx, 'Aún no tienes vants. Cómpralos en MEJORAS > Mejoras de vants.', x + 20, y + 52 + rowH + 6, w - 40, { size: 13, color: '#ffae4a' });
+      } });
+      const cur = pr.vantOf(shipId);
+      const items = [[null, 'Ninguno', 'sin vants equipados', '#9fb3d9']].concat(owned.map((t) => [t, V.types[t].name, `${V.types[t].count + pr.vantLevels(t).count} vants`, V.types[t].color]));
+      items.forEach(([t, name, sub, col], i) => {
+        W.push({ x: x + 20, y: y + 46 + i * rowH, w: w - 40, h: rowH - 6, selected: cur === t, onClick: () => { pr.equipVant(shipId, t); app.vantPopup = null; },
+          draw: (ctx, ww, hover) => {
+            G.Screens.hangar.row(ctx, ww, hover, name, sub, col);
+            ctx.fillStyle = col; ctx.fillRect(ww.x + 2, ww.y + 4, 3, ww.h - 8);
+          } });
+      });
+      W.push({ x: x + w / 2 - 80, y: y + h - 50, w: 160, h: 36, label: 'CERRAR', onClick: () => { app.vantPopup = null; } });
     },
 
     update(app) {
       const i = app.input, pr = app.progress;
-      if (i.pressed('Escape')) { app.setScreen('menu'); return; }
+      if (i.pressed('Escape')) { if (app.vantWarn || app.vantPopup) { app.vantWarn = null; app.vantPopup = null; } else app.setScreen('menu'); return; }
       if (i.wheel && app.scroll[app.tab] !== undefined) app.scroll[app.tab] += i.wheel * 2;
       // Teclas de prueba (provisionales): economía sin motor de misiones.
       if (G.dev && i.pressed('F9')) { pr.data.credits += 1000; pr.save(); app.notify('Prueba: +1000 créditos', '#ffd36b'); }
@@ -145,7 +185,7 @@ G.Screens = {};
           { size: 12, color: '#9fb3d9', baseline: 'middle' });
       }));
       W.push({ x: D.x + 20, y: D.y + D.h - 60, w: 230, h: 42, label: 'LANZAR', enabled: app.canLaunch(id),
-        onClick: () => app.startSortie(id) });
+        onClick: () => app.tryLaunch(id) });
     },
 
     rewardText(pr, m) {
@@ -206,11 +246,28 @@ G.Screens = {};
         if (pr.owns(id) && Object.values(pr.upgradesOf(id)).some((n) => n > 0)) {
           UI.text(ctx, '(con tus mejoras)', x + 240, D.y + (D.h < 520 ? 140 : 160), { size: 11, color: '#566078' });
         }
+        if (st === 'owned' && pr.vantsUnlocked()) {
+          const eq = pr.vantOf(id), sx = D.x + D.w - 230, sy = D.y + 190;
+          const col = eq ? G.data.vants.types[eq].color : '#566078';
+          if (!eq) UI.text(ctx, 'Advertencia: nave sin vants equipados', sx, sy - 18, { size: 11, color: '#ffae4a' });
+          UI.text(ctx, 'vants', sx + 105, sy + 76, { size: 12, color: '#9fb3d9', align: 'center' });
+        }
         let note = '';
         if (st === 'locked') note = 'Bloqueada · ' + pr.shipLock(id);
         else if (st === 'buyable' && pr.credits < def.price) note = `Te faltan ${def.price - pr.credits} créditos`;
         if (note) UI.text(ctx, note, x + 260, D.y + D.h - 39, { size: 13, color: '#ffae4a', baseline: 'middle' });
       }));
+      if (st === 'owned' && pr.vantsUnlocked()) {   // casilla de vants de esta nave (configuración propia de cada nave)
+        const eq = pr.vantOf(id), T = eq ? G.data.vants.types[eq] : null, sx = D.x + D.w - 230, sy = D.y + 190;
+        W.push({ x: sx, y: sy, w: 210, h: 60, onClick: () => { app.vantPopup = { ship: id }; },
+          draw: (ctx, w, hover) => {
+            const hl = app.vantHighlight > 0 && Math.sin(app.time * 8) > -0.2;
+            ctx.fillStyle = hover ? 'rgba(110,230,255,0.13)' : 'rgba(8,16,32,0.8)'; ctx.fillRect(w.x, w.y, w.w, w.h);
+            ctx.strokeStyle = hl ? '#ffd36b' : T ? T.color : 'rgba(255,255,255,0.25)'; ctx.lineWidth = hl ? 3 : 1;
+            ctx.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1);
+            UI.text(ctx, T ? T.name : '+ vacío', w.x + w.w / 2, w.y + w.h / 2, { size: 13, bold: !!T, color: T ? T.color : '#9fb3d9', align: 'center', baseline: 'middle' });
+          } });
+      }
       const bx = D.x + 20, by = D.y + D.h - 60;
       if (st === 'owned') {
         const cur = id === pr.data.currentShip;
@@ -237,8 +294,14 @@ G.Screens = {};
     },
 
     // --- Pestaña MEJORAS ---
-    upgrades(app, A, W) {
+    upgrades(app, A0, W) {
       const pr = app.progress, owned = pr.data.ships;
+      const mode = app.sel.upMode === 'vants' ? 'vants' : 'ships';
+      [['ships', 'MEJORAS DE NAVES'], ['vants', 'MEJORAS DE VANTS']].forEach(([m, label], i) => {
+        W.push({ x: A0.x + i * 236, y: A0.y, w: 228, h: 32, size: 12, label, selected: mode === m, onClick: () => { app.sel.upMode = m; } });
+      });
+      const A = { x: A0.x, y: A0.y + 42, w: A0.w, h: A0.h - 42 };
+      if (mode === 'vants') { this.vantUpgrades(app, A, W); return; }
       if (!owned.includes(app.sel.upgradeShip)) app.sel.upgradeShip = pr.data.currentShip;
       const id = app.sel.upgradeShip;
       owned.forEach((s, i) => {
@@ -266,6 +329,38 @@ G.Screens = {};
         W.push({ x: A.x + A.w - 270, y: y + bh / 2 - 21, w: 250, h: 42, color: '#ffd36b',
           label: cost === null ? 'NIVEL MÁXIMO' : `MEJORAR · ${cost} cr`, enabled: pr.canUpgrade(id, line),
           onClick: () => { if (pr.buyUpgrade(id, line)) app.notify(`${L[line].name} nivel ${lvl + 1}`, '#5dff8a'); } });
+      });
+    },
+
+    // Subpestaña MEJORAS DE VANTS: compra de cada tipo y sus dos líneas de mejora.
+    vantUpgrades(app, A, W) {
+      const pr = app.progress, V = G.data.vants;
+      if (!pr.vantsUnlocked()) {
+        const m = G.data.missionById(V.unlockMission);
+        W.push(deco((ctx) => UI.paragraph(ctx, `Los vants se habilitan al completar la misión ${m.label}: ${m.title}.`, A.x, A.y + 20, A.w, { size: 15, color: '#ffae4a' })));
+        return;
+      }
+      const bh = Math.min(120, Math.floor(A.h / 3) - 10);
+      V.order.forEach((t, i) => {
+        const T = V.types[t], y = A.y + i * (bh + 10), L = pr.vantLevels(t), owned = pr.ownsVant(t);
+        W.push(deco((ctx) => {
+          UI.panel(ctx, A.x, y, A.w, bh, owned ? T.color : undefined);
+          UI.text(ctx, T.name.toUpperCase(), A.x + 16, y + 12, { size: 16, bold: true, color: T.color });
+          UI.paragraph(ctx, T.desc, A.x + 16, y + 36, A.w - 330, { size: 12, color: '#b0bcd8' });
+          UI.text(ctx, owned ? `Ahora: ${T.count + L.count} vants · potencia +${Math.round(V.power * L.power * 100)} %` : 'No comprados', A.x + 16, y + bh - 20, { size: 12, color: '#6fe6ff' });
+        }));
+        const bx = A.x + A.w - 270;
+        if (!owned) {
+          W.push({ x: bx, y: y + bh / 2 - 21, w: 250, h: 42, color: '#ffd36b', label: `COMPRAR · ${T.price} cr`, enabled: pr.canBuyVant(t),
+            onClick: () => { if (pr.buyVant(t)) app.notify(`${T.name} comprados. Equípalos en NAVES.`, '#5dff8a', 4); } });
+          return;
+        }
+        ['count', 'power'].forEach((line, j) => {
+          const cost = pr.vantUpgradeCost(t, line), by = y + 8 + j * (bh / 2 - 4);
+          W.push({ x: bx, y: by, w: 250, h: bh / 2 - 12, color: '#ffd36b', size: 12,
+            label: `${V.lines[line].name} ${L[line]}/${V.maxLevel} · ` + (cost === null ? 'MÁXIMO' : `${cost} cr`), enabled: pr.canUpgradeVant(t, line),
+            onClick: () => { if (pr.buyVantUpgrade(t, line)) app.notify(`${T.name}: ${V.lines[line].name} nivel ${L[line] + 1}`, '#5dff8a'); } });
+        });
       });
     },
 

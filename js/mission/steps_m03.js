@@ -65,7 +65,7 @@
         const a = s.ally, L = leg.launch, C = leg.curve, T = G.MissionSteps.escortRoute;
         s.ph = 'launch'; s.seq = [];
         for (const al of g.allies) if (al === a || al.kind === 'escort') al.immune = true;
-        const add = (lines, fn) => { const u = g.dialogue.play(lines); s.seq.push({ at: u - 1, fn }); };   // fn al empezar la última línea
+        const add = (lines, fn) => { const u = g.dialogue.play(lines); s.seq.push({ at: u - 1, fn: fn || (() => {}) }); };   // fn al empezar la última línea
         add([['obregon', L.ready, 1.2]], () => T.ignite(g, a, C.preSpeed || 260, true));
         for (const c of s.def.escorts || []) {
           if (!g.ally(c.id)) continue;

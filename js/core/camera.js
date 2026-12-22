@@ -20,7 +20,9 @@ G.Camera = class {
     this.viewW = w;
     this.viewH = h;
     // Se ven ~1600 px de mundo a lo ancho; limitado para ventanas muy estrechas o muy anchas.
-    this.zoom = G.util.clamp(w / this.baseWorldWidth, 0.5, 2);
+    // En pantallas pequeñas (móvil en horizontal) se ve más mundo: todo se dibuja menos grande.
+    const small = Math.min(w, h) < 520;
+    this.zoom = small ? G.util.clamp(w / (this.baseWorldWidth * 1.35), 0.3, 2) : G.util.clamp(w / this.baseWorldWidth, 0.5, 2);
   }
 
   // Coloca la cámara de golpe (sin suavizado ni interpolación).

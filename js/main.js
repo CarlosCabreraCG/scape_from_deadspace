@@ -55,7 +55,14 @@
     G.Dark.draw(ctx, game, camera);   // visión limitada del Espacio Oscuro (solo si game.dark)
 
     // Pantalla
-    G.HUD.draw(ctx, game, camera);
+    const hk = Math.max(0.55, Math.min(1, camera.viewH / 600));   // HUD más pequeño en móvil
+    if (hk < 1) {
+      const hc = Object.create(camera);
+      hc.viewW = camera.viewW / hk; hc.viewH = camera.viewH / hk;
+      ctx.save(); ctx.scale(hk, hk);
+      G.HUD.draw(ctx, game, hc);
+      ctx.restore();
+    } else G.HUD.draw(ctx, game, camera);
     app.drawMissionOverlay(ctx);
     G.Touch.draw(ctx, app, camera);
     debug.drawScreen(ctx, {

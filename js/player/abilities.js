@@ -38,6 +38,7 @@ G.Abilities = {
     ship.vx = ship.vx * A.keep + n.x * v;
     ship.vy = ship.vy * A.keep + n.y * v;
     ship.dashCharges--;
+    if (ship.sys.dash && ship.sys.dash.boost) ship.boostT = Math.max(ship.boostT, ship.sys.dash.boost);   // Céfiro: golpe de velocidad
     G.Audio.play('boost', 0.05);
     ship.status.slowT = 0;
     game.detachParasites();

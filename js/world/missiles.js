@@ -7,13 +7,15 @@ G.Missiles = class {
 
   get count() { return this.list.length; }
 
-  spawn(x, y, angle, target, W, team, dmgMult = 1) {
+  spawn(x, y, angle, target, W, team, dmgMult = 1, extra = null) {
     G.Audio.at('missile', x, y, 0.08);
-    this.list.push({
+    const m = {
       x, y, prevX: x, prevY: y, angle, speed: W.speed, target, W, team,
       dmg: W.dmg * dmgMult, aoeDmg: W.aoeDmg * dmgMult,
       life: W.range / ((W.speed + W.maxSpeed) / 2), alive: true,
-    });
+    };
+    if (extra) Object.assign(m, extra);   // wave: { base, phase, t } para los misiles en onda
+    this.list.push(m);
   }
 
   update(dt, game) {
@@ -25,7 +27,7 @@ G.Missiles = class {
       m.life -= dt;
 
       // Re-adquirir objetivo si el suyo murió
-      if (m.team === G.TEAM_PLAYER && (!m.target || !m.target.alive)) {
+      if (m.team === G.TEAM_PLAYER && W.homing !== false && (!m.target || !m.target.alive)) {
         m.target = null;
         let best = W.retargetRadius;
         for (const e of game.enemies) {
@@ -35,7 +37,10 @@ G.Missiles = class {
         }
       }
       const t = m.team === G.TEAM_PLAYER ? m.target : (game.player.alive ? game.player : null);
-      if (t) m.angle = U.turnTowards(m.angle, Math.atan2(t.y - m.y, t.x - m.x), W.turnRate * U.DEG * dt);
+      if (W.homing === false) {   // sin guiado: onda alrededor del rumbo inicial
+        m.t += dt;
+        m.angle = m.base + W.waveAmp * Math.sin(W.waveFreq * m.t + m.phase);
+      } else if (t) m.angle = U.turnTowards(m.angle, Math.atan2(t.y - m.y, t.x - m.x), W.turnRate * U.DEG * dt);
       m.speed = Math.min(W.maxSpeed, m.speed + W.accel * dt);
       m.x += Math.cos(m.angle) * m.speed * dt;
       m.y += Math.sin(m.angle) * m.speed * dt;

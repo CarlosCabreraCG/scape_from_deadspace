@@ -17,6 +17,9 @@ G.App = class {
     G.Keys.load(this.progress.options.keys);           // controles guardados
     this.sel = { mission: 'sim', ship: this.progress.data.currentShip, upgradeShip: null, codex: G.data.enemyOrder[0] };
     this.scroll = { missions: 0, ships: 0, codex: 0 };
+    this.vantWarn = null;      // aviso "nave sin vants" antes de lanzar { id }
+    this.vantPopup = null;     // selector de vants { ship }
+    this.vantHighlight = 0;    // s que queda resaltada la casilla de vants en NAVES
     this.confirm = null;       // confirmación de dos pasos { id, t }
     this.rebind = null;        // acción cuya tecla se está reasignando (pestaña CONTROLES)
     this.notice = null;        // aviso breve en los menús { text, color, t }
@@ -67,6 +70,21 @@ G.App = class {
     return !!G.data.missionDefs[id] && this.progress.missionState(id) !== 'locked';
   }
 
+  // Lanza desde el hangar: si la nave no lleva vants (y ya están habilitados) antes avisa.
+  tryLaunch(id) {
+    const pr = this.progress;
+    if (this.canLaunch(id) && pr.vantsUnlocked() && !pr.vantOf(pr.data.currentShip) && !pr.vd.hideWarn) { this.vantWarn = { id }; return false; }
+    return this.startSortie(id);
+  }
+
+  // "De acuerdo" del aviso: lleva a NAVES con la nave actual y resalta la casilla de vants.
+  goEquipVants() {
+    this.vantWarn = null;
+    this.sel.ship = this.progress.data.currentShip;
+    this.setTab('ships');
+    this.vantHighlight = 8;
+  }
+
   startSortie(id) {
     if (!this.canLaunch(id)) return false;
     const pr = this.progress, g = this.game, opt = pr.options;
@@ -75,6 +93,7 @@ G.App = class {
     // Mejor nave de la flota del jugador (la copian los legionarios espejo): la más avanzada según el orden de la tienda.
     g.mirrorShip = pr.data.ships.reduce((best, id) => (G.data.shipOrder.indexOf(id) > G.data.shipOrder.indexOf(best) ? id : best), 'vigia');
     g.upgrades = pr.upgradesOf(g.shipId);
+    g.vant = pr.vantConfig(g.shipId);
     g.ownedTokens = (pr.data.tokens || []).slice();   // fichas ya conseguidas (no vuelven a aparecer)
     g.level = id === 'sim' || m.level === 'progress' ? pr.simLevel() : m.level;   // las secundarias escalan con el progreso
     g.progressLevel = pr.simLevel();
@@ -147,6 +166,7 @@ G.App = class {
   // ---------- Bucle ----------
   update(dt) {
     this.time += dt;
+    if (this.vantHighlight > 0) this.vantHighlight -= dt;
     if (this.notice && (this.notice.t -= dt) <= 0) this.notice = null;
     if (this.confirm && (this.confirm.t -= dt) <= 0) this.confirm = null;
     if (this.screen === 'mission') { this.updateMission(dt); return; }
@@ -154,7 +174,18 @@ G.App = class {
     this.camera.snapTo(this.time * 30, this.time * 9); // el fondo estrellado se desplaza despacio
     const scr = G.Screens[this.screen];
     if (scr.update) scr.update(this, dt);
-    if (G.Screens[this.screen] === scr) G.UI.click(scr.layout(this, this.camera), this.input);
+    if (G.Screens[this.screen] === scr) { const v = this.menuView(); G.UI.click(scr.layout(this, v.cam), v.input); }
+  }
+
+  // Vista virtual para menús: en pantallas pequeñas (móvil) se diseña para ~960x640 y se escala todo (dibujo y ratón).
+  menuView() {
+    const c = this.camera, k = Math.min(1, c.viewH / 640, c.viewW / 960), i = this.input;
+    if (k >= 1) return { k: 1, cam: c, input: i };
+    const cam = Object.create(c);
+    cam.viewW = c.viewW / k; cam.viewH = c.viewH / k;
+    const input = Object.create(i);
+    input.mouse = Object.assign({}, i.mouse, { x: i.mouse.x / k, y: i.mouse.y / k });
+    return { k, cam, input };
   }
 
   updateMission(dt) {
@@ -168,19 +199,27 @@ G.App = class {
       // Enter: Game.update reintenta desde el último punto de control; antes se guarda lo conseguido en este intento.
       if (input.pressed('Enter')) this.carry = G.App.mergeSortie(this.carry, this.collect());
     }
-    if (g.state === 'paused' && G.UI.click(G.Screens.pause.layout(this, this.camera), input)) return;
+    if (g.state === 'paused') { const v = this.menuView(); if (G.UI.click(G.Screens.pause.layout(this, v.cam), v.input)) return; }
     g.update(dt);
   }
 
   // Encima del mundo y del HUD durante la partida.
   drawMissionOverlay(ctx) {
-    if (this.game.state === 'paused') G.UI.draw(ctx, G.Screens.pause.layout(this, this.camera), this.input);
+    if (this.game.state === 'paused') this.drawScaled(ctx, G.Screens.pause);
+  }
+
+  drawScaled(ctx, scr) {
+    const v = this.menuView();
+    ctx.save();
+    ctx.scale(v.k, v.k);
+    G.UI.draw(ctx, scr.layout(this, v.cam), v.input);
+    ctx.restore();
   }
 
   // Pantallas de menú (el fondo estrellado ya está dibujado).
   drawMenu(ctx) {
     const cam = this.camera;
-    G.UI.draw(ctx, G.Screens[this.screen].layout(this, cam), this.input);
+    this.drawScaled(ctx, G.Screens[this.screen]);
     const n = this.notice;
     if (!n) return;
     ctx.save();

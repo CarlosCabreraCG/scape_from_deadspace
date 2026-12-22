@@ -26,6 +26,7 @@ G.data.newSave = function () {
     currentShip: 'vigia',
     upgrades: {},                        // { shipId: { weapons, hull, engines, systems } }
     fragments: { colmena: 0, bastion: 0 },
+    vants: { owned: {}, equip: {}, hideWarn: false },   // vants comprados { tipo: { count, power } }, el equipado por nave y el aviso
     logs: {},                            // bitácoras desbloqueadas { id: true } (G.data.logs)
     tokens: [],                          // ids de fichas coleccionables conseguidas (anillo exterior de cada mapa)
     codex: {},                           // { enemyId: bajas } (una entrada aparece con la primera baja)

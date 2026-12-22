@@ -11,6 +11,7 @@ G.Game = class {
     this.missionDef = G.data.simulator; // guion de la salida (G.data.missionDefs[id] o el simulador)
     this.retryFrom = null;     // punto de control desde el que reanudar en el próximo reset()
     this.sortie = { secondaryDone: {} }; // lo que se conserva entre reintentos de la misma salida (lo crea G.App)
+    this.vant = null;          // vants equipados { type, countLvl, powerLvl } (los pone G.App)
     this.upgrades = null;      // niveles de mejora de la nave (los pone G.App al lanzar una salida)
     this.enemyDmgMult = 1;     // dificultad: multiplica el daño de los enemigos
     this.asilUnlocked = false; // invocación de Asil desbloqueada (flags.asil; la pone G.App)
@@ -28,7 +29,7 @@ G.Game = class {
     if (!this.sortie) this.sortie = { secondaryDone: {} };
     if (this.map.def.layout) this.map.def.layout(this.map, this.sortie);   // un mapa puede recolocar sus POI (nivel 1: restos aleatorios)
     const st = this.map.def.start;
-    this.player = new G.PlayerShip(this.shipId, st.x, st.y, this.upgrades);
+    this.player = new G.PlayerShip(this.shipId, st.x, st.y, this.upgrades, this.vant);
     this.enemies = [];
     this.projectiles = new G.Projectiles();
     this.missiles = new G.Missiles();
@@ -494,7 +495,7 @@ G.Game = class {
       const old = this.player;
       this.detachParasites();
       this.upgrades = null; // nave de prueba: sin mejoras
-      this.player = new G.PlayerShip(this.shipId, old.x, old.y);
+      this.player = new G.PlayerShip(this.shipId, old.x, old.y, this.upgrades, this.vant);
       this.player.vx = old.vx; this.player.vy = old.vy; this.player.angle = old.angle;
       const sys = Object.keys(this.player.sys).map((k) => G.data.systemNames[k]).join(', ');
       this.toast(`Nave: ${this.player.name}${sys ? ' — ' + sys : ''}`, this.player.color);

@@ -87,7 +87,7 @@ G.data.enemies = {
     ai: 'kiteShooter', keepDistance: [600, 820],
     ability: 'beam',
     // Apuntado imperfecto pero ágil: gira a 70°/s hacia donde estaba el jugador hace 0,3 s; rayo largo y más intenso.
-    beam: { on: 3.5, off: 3, warm: 0.45, dps: 26, turnRate: 70, delay: 0.3, length: 1100, width: 7, color: '#ff3fd0' },
+    beam: { on: 3.5, off: 3, warm: 0.45, dps: 26, turnRate: 55, delay: 0.3, length: 1100, width: 7, color: '#ff3fd0' },
   },
 
   marcador: {

@@ -90,6 +90,54 @@ G.Progress = class {
     return true;
   }
 
+  // ---------- Vants ----------
+  get vd() {
+    const v = this.data.vants = this.data.vants || {};
+    v.owned = v.owned || {}; v.equip = v.equip || {};
+    return v;
+  }
+  vantsUnlocked() { return this.isDone(G.data.vants.unlockMission); }
+  vantLevels(type) { return Object.assign({ count: 0, power: 0 }, this.vd.owned[type]); }
+  ownsVant(type) { return !!this.vd.owned[type]; }
+  canBuyVant(type) { return this.vantsUnlocked() && !this.ownsVant(type) && this.credits >= G.data.vants.types[type].price; }
+  buyVant(type) {
+    if (!this.canBuyVant(type)) return false;
+    this.data.credits -= G.data.vants.types[type].price;
+    this.vd.owned[type] = { count: 0, power: 0 };
+    this.save();
+    return true;
+  }
+  vantUpgradeCost(type, line) {
+    const lvl = this.vantLevels(type)[line], V = G.data.vants;
+    return lvl >= V.maxLevel ? null : Math.round(V.types[type].price * V.costMult[lvl]);
+  }
+  canUpgradeVant(type, line) {
+    const c = this.vantUpgradeCost(type, line);
+    return this.ownsVant(type) && c !== null && this.credits >= c;
+  }
+  buyVantUpgrade(type, line) {
+    if (!this.canUpgradeVant(type, line)) return false;
+    this.data.credits -= this.vantUpgradeCost(type, line);
+    this.vd.owned[type][line] = this.vantLevels(type)[line] + 1;
+    this.save();
+    return true;
+  }
+  // Vant equipado en una nave (o null). Si ya no se posee, cuenta como sin equipar.
+  vantOf(shipId) { const t = this.vd.equip[shipId]; return t && this.ownsVant(t) ? t : null; }
+  equipVant(shipId, type) {
+    if (type && !this.ownsVant(type)) return false;
+    if (type) this.vd.equip[shipId] = type; else delete this.vd.equip[shipId];
+    this.save();
+    return true;
+  }
+  // Configuración que recibe la nave al empezar una salida: { type, count, power } o null.
+  vantConfig(shipId) {
+    const t = this.vantOf(shipId);
+    if (!t) return null;
+    const L = this.vantLevels(t);
+    return { type: t, countLvl: L.count, powerLvl: L.power };
+  }
+
   // ---------- Misiones ----------
   isDone(id) { return this.data.completed.includes(id); }
 

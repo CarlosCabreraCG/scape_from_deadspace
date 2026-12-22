@@ -27,6 +27,16 @@ G.data.weapons = {
     color: '#ffb45e',
   },
 
+  // Misil en onda del Céfiro: pequeño, sin guiado; cada ráfaga lanza `count` y describen una onda al avanzar.
+  waveMissile: {
+    name: 'Misil en onda', count: 4, interval: 0.9, spread: 0.12,
+    dmg: 22, aoeDmg: 14, aoeR: 40,
+    speed: 520, maxSpeed: 560, accel: 100, turnRate: 0, range: 1300,
+    radius: 3.5, retargetRadius: 0, homing: false,
+    waveAmp: 0.55, waveFreq: 9,   // desviación máxima (rad) y frecuencia de la onda
+    color: '#ffd27a',
+  },
+
   // Torreta automática: apunta sola al enemigo más cercano.
   turret: {
     name: 'Torreta',

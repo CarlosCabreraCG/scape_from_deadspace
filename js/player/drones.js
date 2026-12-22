@@ -7,6 +7,9 @@ G.Drones = class {
     this.ship = ship;
     this.max = cfg.max;
     this.deployTime = cfg.deployTime;
+    this.type = cfg.type || null;                       // escudo | combate | resistencia (null = vants genéricos de la nave)
+    this.T = this.type ? G.data.vants.types[this.type] : null;
+    this.pw = ship.vant ? ship.vant.pw : 1;
     this.timer = 0;
     this.auto = false;
     this.phase = 0;
@@ -79,6 +82,7 @@ G.Drones = class {
 
     this.phase += A.orbitSpeed * U.DEG * dt;
     const disabled = ship.disabled;
+    this.passives(dt, game);
     const autoTarget = !disabled && this.auto ? this.nearestVisible(game) : null;
     const n = this.list.length;
 
@@ -98,9 +102,20 @@ G.Drones = class {
       d.frozen = null;
 
       if (d.state === 'attack' && (!d.target || !d.target.alive)) this.release(d);
-      if (d.state === 'orbit' && autoTarget) this.attack(d, autoTarget, false, game.time);
+      if (this.type === 'resistencia') this.healLogic(d, game);
+      else if (d.state === 'orbit' && autoTarget) this.attack(d, autoTarget, false, game.time);
 
-      if (d.state === 'attack') {
+      if (d.state === 'heal') {          // se une a la nave para curarla
+        this.steer(d, ship.x, ship.y, A.speed * 1.4, A.accel * 1.5, dt);
+        d.angle = Math.atan2(ship.y - d.y, ship.x - d.x);
+        if (G.vec.dist(d.x, d.y, ship.x, ship.y) < 16) this.sacrificeHeal(d, game);
+      } else if (d.state === 'attack' && this.type === 'escudo') {   // kamikaze con explosión en área
+        const t = d.target;
+        const dx = t.x - d.x, dy = t.y - d.y, dl = Math.sqrt(dx * dx + dy * dy) || 1;
+        this.steer(d, t.x + (dx / dl) * 300, t.y + (dy / dl) * 300, A.speed * 1.5, A.accel * 1.5, dt);   // apunta más allá: no frena al llegar
+        d.angle = Math.atan2(dy, dx);
+        if (dl < t.radius + 16) this.kamikaze(d, game);
+      } else if (d.state === 'attack') {
         const t = d.target;
         d.circleA += 1.4 * dt;
         this.steer(d, t.x + Math.cos(d.circleA) * A.attackRadius, t.y + Math.sin(d.circleA) * A.attackRadius, A.speed, A.accel, dt);
@@ -116,7 +131,7 @@ G.Drones = class {
         d.vx = vx; d.vy = vy;
         d.angle = a + Math.PI / 2;
         // Defensa cercana: dispara a lo que pase a menos de closeRange.
-        const e = this.nearestEnemy(game, d.x, d.y, A.closeRange);
+        const e = !this.type || this.type === 'combate' ? this.nearestEnemy(game, d.x, d.y, A.closeRange) : null;
         if (e) { d.angle = Math.atan2(e.y - d.y, e.x - d.x); this.fire(d, e, game); }
       }
 
@@ -124,6 +139,46 @@ G.Drones = class {
       d.y += d.vy * dt;
     }
     this.list = this.list.filter((d) => d.alive);
+  }
+
+  // Bonos pasivos según los vants vivos del tipo equipado.
+  passives(dt, game) {
+    const ship = this.ship, T = this.T, n = this.list.length, k = n * this.pw;
+    if (!T) return;
+    if (ship._dm0 === undefined) ship._dm0 = ship.dmgMult;
+    ship.dmgMult = ship._dm0 * (1 + (T.dmg || 0) * k);
+    ship.vantSpeed = 1 + (T.speed || 0) * k;
+    if (T.regen && ship.alive && ship.hull < ship.hullMax) ship.hull = Math.min(ship.hullMax, ship.hull + T.regen * k * dt);
+  }
+
+  // Resistencia: con R activo y el casco bajo, un vant (uno a la vez) vuela a la nave para curarla.
+  healLogic(d, game) {
+    const ship = this.ship, T = this.T;
+    if (!this.auto || !ship.alive || d.state === 'heal' || ship.hull >= ship.hullMax * T.healBelow) return;
+    if (this.list.some((o) => o.alive && o.state === 'heal')) return;
+    d.state = 'heal';
+  }
+  sacrificeHeal(d, game) {
+    const ship = this.ship, T = this.T;
+    ship.hull = Math.min(ship.hullMax, ship.hull + ship.hullMax * T.heal * this.pw);
+    d.alive = false;
+    game.particles.emit(ship.x, ship.y, 0, 0, 0.4, 40, '#5dff8a', 'ring', 0);
+    game.particles.burst(ship.x, ship.y, 12, 30, 140, 0.5, 2.5, '#5dff8a', 'spark');
+    game.toast('Vant sacrificado: casco reparado', '#5dff8a');
+  }
+
+  // Escudo: el vant estalla contra el enemigo con daño en área.
+  kamikaze(d, game) {
+    const T = this.T, R = T.boomRadius, dmg = T.boomDmg * this.pw * this.ship.dmgMult;
+    d.alive = false;
+    game.grid.query(d.x, d.y, R + 40, this._near);
+    for (const e of this._near) {
+      if (!e.alive || e.attached) continue;
+      if (G.vec.dist(d.x, d.y, e.x, e.y) < R + e.radius) e.takeDamage(dmg, game);
+    }
+    game.particles.explosion(d.x, d.y, 1.1, '#6fe6ff');
+    game.particles.emit(d.x, d.y, 0, 0, 0.35, R, '#6fe6ff', 'ring', 0);
+    game.camera.shake(0.12);
   }
 
   steer(d, gx, gy, maxV, acc, dt) {
@@ -178,7 +233,7 @@ G.Drones = class {
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(d.target.x - x, d.target.y - y); ctx.stroke();
       }
       ctx.rotate(d.angle);
-      ctx.fillStyle = d.flash > 0 ? '#ffffff' : disabled ? '#5b7a74' : '#8fffe0';
+      ctx.fillStyle = d.flash > 0 ? '#ffffff' : disabled ? '#5b7a74' : (this.T ? this.T.color : '#8fffe0');
       ctx.strokeStyle = '#e8fff9';
       ctx.lineWidth = 1;
       ctx.beginPath();

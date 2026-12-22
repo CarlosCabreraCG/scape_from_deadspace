@@ -43,7 +43,7 @@ const talk = (app, stopAtScene = false) => {
 const tp = (app, x, y, n = 2) => { const p = app.game.player; p.x = p.prevX = x; p.y = p.prevY = y; p.vx = p.vy = 0; step(app, n); };
 const godMode = (g) => { g.player.hullMax = g.player.hull = 1e9; };
 const launch = (app, id) => { app.sel.mission = id; app.setTab('missions'); return click(app, 'LANZAR'); };
-const newApp = () => { const app = new G.App(input, cam, G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); return app; };
+const newApp = () => { const app = new G.App(input, cam, G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); app.progress.vd.hideWarn = true; return app; };
 
 // ------------------------------------------------------------------ Radio
 console.log('--- Radio (diálogos) ---');

@@ -10,7 +10,7 @@ G.data.upgrades = {
     weapons: { name: 'Armamento', desc: '+15 % de daño en todas las armas por nivel.', dmg: 0.15 },
     hull:    { name: 'Casco',     desc: '+15 % de casco y +3 % de resistencia por nivel.', hp: 0.15, resist: 0.03 },
     engines: { name: 'Motores',   desc: '+7 % de velocidad máxima y +10 % de aceleración por nivel.', speed: 0.07, accel: 0.10 },
-    systems: { name: 'Sistemas',  desc: '−10 % de enfriamiento en las habilidades y, por nivel, +1 vant o +2 misiles si la nave los tiene.',
+    systems: { name: 'Sistemas',  desc: '−10 % de enfriamiento en las habilidades y, por nivel, +1 vant o +2 misiles si la nave los tiene (Céfiro +3; Lanza dispara 2 y luego 3 misiles a la vez).',
                cooldown: 0.10, drones: 1, missiles: 2 },
   },
 };

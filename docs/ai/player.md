@@ -22,3 +22,12 @@ Pregunta antes de mirar: `js/game.js` (bucle `update`), `js/world/projectiles.js
 
 ## Notas (nivel 3)
 - `sys.dash` puede ser `true` (cargas de `abilities.dash.charges`, Vigía 5) o `{ charges }` (Lanza 6). Misil: `weapons.missile.interval` 0,75 y `reload` 3,6.
+
+## Notas (Céfiro, Centinela, mini-impulsos)
+- `sys.missiles` puede ser objeto: `{ wave, ammo, perUp, volleyUp }`. `wave` (Céfiro) = ráfaga de `weapons.waveMissile` (sin guiado, onda `waveAmp/waveFreq`; `missiles.spawn(..., extra)` con `{base, phase, t}`). `volleyUp` (Lanza) = `ship.missileVolley` = min(3, 1 + Sistemas) misiles guiados por disparo, una carga cada uno.
+- `def.cannon = { dmg, range }` multiplica los cañones (Céfiro). `sys.dash.boost` = segundos de boost de velocidad al usar el mini-impulso. Todas las naves tienen `dash`.
+
+## Notas (vants equipables)
+- `js/data/vants.js` (`G.data.vants`: tipos `escudo`, `combate`, `resistencia`, costes, niveles Cantidad/Potencia). Se habilitan al completar `d1` (BISMO).
+- Guardado: `data.vants = { owned: { tipo: {count, power} }, equip: { naveId: tipo }, hideWarn }`; API en `G.Progress` (`vantsUnlocked`, `buyVant`, `buyVantUpgrade`, `equipVant`, `vantOf`, `vantConfig`). `startSortie` pasa `game.vant`; `PlayerShip(…, vant)` crea `G.Drones` con `type`. Efectos en `drones.js` (`passives`, `healLogic`, `kamikaze`). Sin vant equipado, Colmena/Aurora conservan sus vants genéricos.
+- UI: MEJORAS tiene dos subpestañas (naves / vants); NAVES tiene la casilla "vants" por nave + selector emergente; `app.tryLaunch` muestra el aviso antes de lanzar (`app.vantWarn`, `goEquipVants`). Tests: `tests/vants.test.js` (los `newApp` de otras pruebas ponen `vd.hideWarn = true`).

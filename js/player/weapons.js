@@ -12,7 +12,8 @@ G.PlayerWeapons = {
       const x = ship.x + ca * nose - sa * c.off;
       const y = ship.y + sa * nose + ca * c.off;
       const ang = ship.angle + c.ang * G.util.DEG;
-      const b = game.projectiles.spawn(x, y, ang, w.projSpeed, w.dmg * ship.dmgMult, w.range, w.radius, w.color, G.TEAM_PLAYER, w.length);
+      const cm = ship.def.cannon || {};
+      const b = game.projectiles.spawn(x, y, ang, w.projSpeed, w.dmg * (cm.dmg || 1) * ship.dmgMult, w.range * (cm.range || 1), w.radius, w.color, G.TEAM_PLAYER, w.length);
       b.ignoreAttached = true; // el cañón principal no puede apuntar a la propia nave
       game.particles.emit(x, y, ca * 60 + ship.vx, sa * 60 + ship.vy, 0.06, 7, '#bff6ff', 'flash', 0);
     }
@@ -30,6 +31,7 @@ G.PlayerWeapons = {
     }
     if (!game.input.down(G.Keys.code('missile')) || ship.missilesLocked || ship.cd.missile > 0 || ship.missileAmmo <= 0 || ship.emp) return;
 
+    if (ship.missileWave) { this.fireWaveMissiles(ship, game); return; }
     // Objetivo: el enemigo más cercano al cursor (dentro del alcance desde la nave).
     const mx = game.input.mouse.worldX, my = game.input.mouse.worldY;
     let target = null, best = Infinity;
@@ -38,11 +40,29 @@ G.PlayerWeapons = {
       const d = G.vec.dist(mx, my, e.x, e.y);
       if (d < best) { best = d; target = e; }
     }
-    // Lanza alternando lado izquierdo / derecho.
-    ship.missileSide = -(ship.missileSide || 1);
-    const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle), off = 9 * ship.missileSide;
-    const x = ship.x + ca * 4 - sa * off, y = ship.y + sa * 4 + ca * off;
-    game.missiles.spawn(x, y, ship.angle + 0.25 * ship.missileSide, target, W, G.TEAM_PLAYER, ship.dmgMult);
+    // Lanza alternando lado izquierdo / derecho; con la mejora de Sistemas lanza 2 o 3 a la vez (cada uno gasta una carga).
+    const n = Math.min(ship.missileVolley, ship.missileAmmo);
+    const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle);
+    for (let k = 0; k < n; k++) {
+      ship.missileSide = -(ship.missileSide || 1);
+      const off = 9 * ship.missileSide;
+      const x = ship.x + ca * 4 - sa * off, y = ship.y + sa * 4 + ca * off;
+      game.missiles.spawn(x, y, ship.angle + (0.25 + 0.12 * k) * ship.missileSide, target, W, G.TEAM_PLAYER, ship.dmgMult);
+    }
+    ship.missileAmmo -= n;
+    ship.cd.missile = W.interval;
+  },
+
+  // Céfiro: ráfaga de misiles pequeños sin guiado que serpentean en onda (una carga por ráfaga).
+  fireWaveMissiles(ship, game) {
+    const W = G.data.weapons.waveMissile, n = W.count;
+    const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle);
+    for (let k = 0; k < n; k++) {
+      const side = k % 2 ? 1 : -1, off = 8 * side;
+      const x = ship.x + ca * 6 - sa * off, y = ship.y + sa * 6 + ca * off;
+      const a = ship.angle + (k - (n - 1) / 2) * W.spread;
+      game.missiles.spawn(x, y, a, null, W, G.TEAM_PLAYER, ship.dmgMult, { base: a, phase: k * 0.9, t: 0 });
+    }
     ship.missileAmmo--;
     ship.cd.missile = W.interval;
   },

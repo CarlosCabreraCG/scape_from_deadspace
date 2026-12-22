@@ -32,7 +32,7 @@ const talk = (app) => { const g = app.game; for (let i = 0; i < 4000 && g.dialog
 const tp = (app, x, y, n = 2) => { const p = app.game.player; p.x = p.prevX = x; p.y = p.prevY = y; p.vx = p.vy = 0; step(app, n); };
 const godMode = (g) => { g.player.hullMax = g.player.hull = 1e9; g.player.shield = 1e9; };
 const launch = (app, id) => { app.sel.mission = id; app.setTab('missions'); return click(app, 'LANZAR'); };
-const newApp = () => { const app = new G.App(input, cam, G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); return app; };
+const newApp = () => { const app = new G.App(input, cam, G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); app.progress.vd.hideWarn = true; return app; };
 const done = (app, ...ids) => { for (const id of ids) app.progress.completeMission(id); };
 const alive = (g, type) => g.enemies.filter((e) => e.alive && e.defId === type);
 

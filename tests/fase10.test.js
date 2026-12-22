@@ -30,7 +30,7 @@ const click = (app, label) => {
 };
 const godMode = (g) => { g.player.hullMax = g.player.hull = 1e9; g.player.shield = 1e9; };
 const launch = (app, id) => { app.sel.mission = id; app.setTab('missions'); return click(app, 'LANZAR'); };
-const newApp = (storage) => { const app = new G.App(input, cam, storage || G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); return app; };
+const newApp = (storage) => { const app = new G.App(input, cam, storage || G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); app.progress.vd.hideWarn = true; return app; };
 
 // ------------------------------------------------------------------ Herramientas de prueba
 console.log('--- Herramientas de prueba (solo con ?dev) ---');

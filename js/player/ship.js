@@ -2,7 +2,8 @@
 // sistemas (2.3) y estados alterados (ralentizado, inhabilitado, EMP, atraído).
 G.PlayerShip = class {
   // upgrades: niveles comprados { weapons, hull, engines, systems } (DISENO.md 2.4). Opcional.
-  constructor(shipId, x = 0, y = 0, upgrades = null) {
+  // vant: { type, countLvl, powerLvl } del vant equipado en esta nave (o null).
+  constructor(shipId, x = 0, y = 0, upgrades = null, vant = null) {
     const def = G.data.ships[shipId], C = G.data.shipCommon, L = G.data.upgrades.lines;
     const up = Object.assign({ weapons: 0, hull: 0, engines: 0, systems: 0 }, upgrades);
     this.upgrades = up;
@@ -36,6 +37,15 @@ G.PlayerShip = class {
     this.shieldRegen = def.shieldRegen;
     this.shieldDelay = 0;
 
+    // Vant equipado: bonos pasivos fijos de casco y escudo (los de daño y velocidad dependen de cuántos siguen vivos: ver G.Drones).
+    this.vant = null;
+    if (vant && G.data.vants.types[vant.type]) {
+      const T = G.data.vants.types[vant.type], pw = 1 + G.data.vants.power * (vant.powerLvl || 0), n = T.count + (vant.countLvl || 0);
+      this.vant = { type: vant.type, T, pw, n };
+      if (T.hullPct) { this.hullMax = Math.round(this.hullMax * (1 + T.hullPct * n * pw)); this.hull = this.hullMax; }
+      if (T.shieldPct) { this.shieldMax = Math.round(this.shieldMax + Math.max(this.shieldMax, 30) * T.shieldPct * n * pw); this.shield = this.shieldMax; }
+    }
+
     // Sistemas
     this.cd = { boost: 0, teleport: 0, shield: 0, missile: 0 };
     this.boostT = 0;
@@ -46,13 +56,17 @@ G.PlayerShip = class {
     this.shieldQT = 0;           // escudo activable en curso
     this.immuneT = 0;            // inmunidad total (teletransporte)
     this.safe = false;           // fin de misión: inmune sin efecto visual
-    this.missileAmmoMax = this.sys.missiles ? G.data.weapons.missile.ammo + L.systems.missiles * up.systems : 0;
+    const ms = typeof this.sys.missiles === 'object' ? this.sys.missiles : {};
+    this.missileAmmoMax = this.sys.missiles ? (ms.ammo || G.data.weapons.missile.ammo) + (ms.perUp || L.systems.missiles) * up.systems : 0;
+    this.missileWave = !!ms.wave;                                            // Céfiro: ráfaga de misiles en onda
+    this.missileVolley = ms.volleyUp ? Math.min(3, 1 + up.systems) : 1;      // Lanza: 1, 2 y 3 misiles guiados por disparo
     this.missileAmmo = this.missileAmmoMax;
     this.missileReloadT = 0;
     this.turretAngle = this.angle;
     this.turretCd = 0;
     this.repairing = false;
-    this.drones = this.sys.drones
+    this.drones = this.vant ? new G.Drones(this, { max: this.vant.n, deployTime: this.vant.T.respawn, type: this.vant.type })
+      : this.sys.drones
       ? new G.Drones(this, { max: this.sys.drones.max + L.systems.drones * up.systems, deployTime: this.sys.drones.deployTime })
       : null;
 
@@ -125,7 +139,7 @@ G.PlayerShip = class {
     if (this.shieldFlash > 0) this.shieldFlash -= dt;
     this.sinceHit += dt;
     if (this.dome) { this.dome.t -= dt; if (this.dome.t <= 0) this.dome = null; }
-    this.speedMult = (s.slowT > 0 ? s.slowMult : 1) * this.parasiteMult * this.cargoMult;
+    this.speedMult = (s.slowT > 0 ? s.slowMult : 1) * this.parasiteMult * this.cargoMult * (this.vantSpeed || 1);
   }
 
   update(dt, game) {

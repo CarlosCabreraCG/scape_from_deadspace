@@ -43,6 +43,12 @@ G.Touch = {
   },
   over() { const g = this.app.game; return g.state === 'dead' || g.state === 'won' || g.state === 'failed'; },
 
+  // Centro fijo de cada joystick (izquierdo = movimiento).
+  home(left) {
+    const s = this.s, R = 60 * s, m = 28 * s + R;
+    return { x: left ? m : this.W - m - 40 * s, y: this.H - 24 * s - R };
+  },
+
   pos(e) { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; },
 
   down(e) {
@@ -57,11 +63,10 @@ G.Touch = {
     const b = this.btnAt(p.x, p.y);
     if (b) { P.role = 'btn'; P.btn = b; this.pressBtn(b); return; }
     if (this.over()) return;                // fin de partida: cualquier toque = Enter (al soltar)
-    if (p.y > this.H * (1 - this.cfg.zoneFrac)) {
-      const left = p.x < this.W / 2;
-      if (left && !this.L) { P.role = 'move'; this.L = { id: e.pointerId, cx: p.x, cy: p.y, dx: 0, dy: 0, edge: false }; }
-      else if (!left && !this.R) { P.role = 'aim'; this.R = { id: e.pointerId, cx: p.x, cy: p.y, dx: 0, dy: 0, edge: false }; }
-    }
+    // Joysticks fijos (como Shadow Fight): se agarran tocando cerca de su base.
+    const hl = this.home(true), hr = this.home(false), R = 60 * this.s * 1.7;
+    if (!this.L && Math.hypot(p.x - hl.x, p.y - hl.y) <= R) { P.role = 'move'; this.L = { id: e.pointerId, cx: hl.x, cy: hl.y, dx: 0, dy: 0, edge: false }; }
+    else if (!this.R && Math.hypot(p.x - hr.x, p.y - hr.y) <= R) { P.role = 'aim'; this.R = { id: e.pointerId, cx: hr.x, cy: hr.y, dx: 0, dy: 0, edge: false }; }
   },
 
   move(e) {
@@ -112,8 +117,8 @@ G.Touch = {
     }
     add('pause', 'II', W - 28 * s, 28 * s, 20, () => this.input.pulse('Escape'));
     add('map', 'MAPA', W - 74 * s, 28 * s, 20, () => this.input.pulse(K.code('map')));
-    const aimX = W * 0.78, aimY = H * (1 - this.cfg.zoneFrac / 2);
-    if (ship && ship.drones) add('drones', 'VANT', aimX, aimY - (60 + 70 + 30) * s, 30, () => this.input.pulse(K.code('drones')), { on: ship.drones.auto });
+    const hr = this.home(false);
+    if (ship && ship.drones) add('drones', 'VANT', hr.x, hr.y - (60 + 70 + 30) * s, 30, () => this.input.pulse(K.code('drones')), { on: ship.drones.auto });
     // columna de botones junto al borde derecho, bajo los pequeños
     let y = 90 * s; const x = W - 36 * s, step = 70 * s;
     const col = (id, label, code, cd) => { add(id, label, x, y, 30, () => this.input.pulse(code), { cd }); y += step; };
@@ -153,7 +158,7 @@ G.Touch = {
     if (this.L) {
       const P = this.ptrs.get(this.L.id);
       let dx = P.x - this.L.cx, dy = P.y - this.L.cy, d = Math.hypot(dx, dy);
-      if (d > R) { const k = R / d; this.L.cx = P.x - dx * k; this.L.cy = P.y - dy * k; dx *= k; dy *= k; d = R; }   // la base sigue al dedo
+      if (d > R) { const k = R / d; dx *= k; dy *= k; d = R; }
       this.L.dx = dx; this.L.dy = dy;
       const f = d / R;
       inp.touchMove = f < 0.08 ? { x: 0, y: 0 } : { x: dx / R, y: dy / R };
@@ -178,7 +183,7 @@ G.Touch = {
     if (this.R) {
       const P = this.ptrs.get(this.R.id);
       let dx = P.x - this.R.cx, dy = P.y - this.R.cy, d = Math.hypot(dx, dy);
-      if (d > R) { const k = R / d; this.R.cx = P.x - dx * k; this.R.cy = P.y - dy * k; dx *= k; dy *= k; d = R; }
+      if (d > R) { const k = R / d; dx *= k; dy *= k; d = R; }
       this.R.dx = dx; this.R.dy = dy;
       if (d > 6 * this.s) inp.touchAim = { x: dx / d, y: dy / d };
       if (!this.fireOn) { this.fireOn = true; inp.setButton(0, true); }
@@ -200,12 +205,10 @@ G.Touch = {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const ring = (x, y, r, a, lw, col) => { ctx.globalAlpha = a; ctx.strokeStyle = col || '#9fe8ff'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.stroke(); };
     if (!this.over()) {
-      const zy = H * (1 - this.cfg.zoneFrac / 2);
-      if (!this.L) ring(W * 0.22, zy, R, 0.15, 2);
-      if (!this.R) ring(W * 0.78, zy, R, 0.15, 2);
-      for (const J of [this.L, this.R]) {
-        if (!J) continue;
-        ring(J.cx, J.cy, R, J.edge ? 0.9 : 0.35, J.edge ? 5 : 2, J.edge ? '#ffd166' : '#9fe8ff');
+      for (const left of [true, false]) {
+        const h = this.home(left), J = (left ? this.L : this.R) || { cx: h.x, cy: h.y, dx: 0, dy: 0, edge: false };
+        ctx.globalAlpha = 0.12; ctx.fillStyle = '#9fe8ff'; ctx.beginPath(); ctx.arc(J.cx, J.cy, R, 0, 6.2832); ctx.fill();
+        ring(J.cx, J.cy, R, J.edge ? 0.9 : 0.4, J.edge ? 5 : 2, J.edge ? '#ffd166' : '#9fe8ff');
         ctx.globalAlpha = 0.5; ctx.fillStyle = '#9fe8ff';
         ctx.beginPath(); ctx.arc(J.cx + J.dx, J.cy + J.dy, 22 * s, 0, 6.2832); ctx.fill();
       }
