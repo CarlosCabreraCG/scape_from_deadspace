@@ -75,6 +75,8 @@ G.data.pickupStyle = {
   repair:  { color: '#5dff8a', label: '+' },
   credits: { color: '#ffd36b', label: '$' },
   item:    { color: '#6fe6ff', label: '◆' },
+  research: { color: '#c99bff', label: 'I' },
+  plan:    { color: '#ff9ad5', label: 'P' },
 };
 
 G.data.itemNames = {

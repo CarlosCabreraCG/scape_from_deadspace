@@ -158,6 +158,35 @@ G.WorldMap = class {
     }
   }
 
+  // Depósitos de investigación ocultos en la zona de misión (posiciones deterministas; los revela el escaneo).
+  placeResearch() {
+    const def = this.def, D = G.data.research, n = def.research === undefined ? D.perMap : def.research;
+    const rng = G.util.rng((def.seed || 1) + 4243);
+    for (let i = 0; i < n; i++) {
+      for (let t = 0; t < 100; t++) {
+        const x = 200 + rng() * (this.w - 400), y = 200 + rng() * (this.h - 400);
+        if (!this.isFree(x, y, 60)) continue;
+        this.addPickup('research', x, y, D.value, null, true);
+        break;
+      }
+    }
+  }
+
+  // Planos sueltos (visibles, al azar en cada salida). pool: [{ key, weight }] o null (sin planos).
+  placePlans(pool) {
+    if (!pool || !pool.length) return;
+    const P = G.data.plans;
+    for (let i = 0; i < P.perMap; i++) {
+      if (Math.random() >= P.mapChance) continue;
+      for (let t = 0; t < 100; t++) {
+        const x = 200 + Math.random() * (this.w - 400), y = 200 + Math.random() * (this.h - 400);
+        if (!this.isFree(x, y, 60)) continue;
+        this.addPickup('plan', x, y, 1, G.data.pickPlan(pool, Math.random()));
+        break;
+      }
+    }
+  }
+
   // --- Actualización ---
   update(dt, game) {
     for (const a of this.asteroids) a.rot += a.spin * dt;
@@ -223,6 +252,12 @@ G.WorldMap = class {
       const d2 = dx * dx + dy * dy;
       if (d2 >= min * min) continue;
       const d = Math.sqrt(d2) || 1, nx = dx / d, ny = dy / d;
+      if (p.ramT > 0) {   // modo bala: el asteroide se rompe (el hielo suelta sus cubos)
+        game.particles.explosion(a.x, a.y, a.radius / 30, '#c8b8a0');
+        game.camera.shake(0.2);
+        if (a.ice) this.damageAsteroid(a, Infinity, game); else this.removeAsteroid(a);
+        continue;
+      }
       p.x = a.x + nx * min; p.y = a.y + ny * min;
       const vn = p.vx * nx + p.vy * ny;
       if (vn < 0) {
@@ -259,14 +294,17 @@ G.WorldMap = class {
   }
 
   // Asteroide de hielo dañado por un disparo del jugador: al romperse suelta de 1 a 3 cubos.
+  removeAsteroid(a) {
+    this.asteroids = this.asteroids.filter((q) => q !== a);
+    this.grid = new G.SpatialGrid(256);
+    for (const q of this.asteroids) this.grid.insert(q);
+  }
+
   damageAsteroid(a, dmg, game) {
     if (!a.ice) return;
     a.hp -= dmg;
     if (a.hp > 0) return;
-    const keep = this.asteroids.filter((q) => q !== a);
-    this.asteroids = keep;
-    this.grid = new G.SpatialGrid(256);
-    for (const q of keep) this.grid.insert(q);
+    this.removeAsteroid(a);
     const n = 1 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
       const ang = Math.random() * Math.PI * 2, d = G.util.rand(0, a.r * 0.6);

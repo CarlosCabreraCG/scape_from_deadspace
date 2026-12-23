@@ -8,9 +8,6 @@ G.data.allyKinds = {
   shuttle: { radius: 34, hp: 450, color: '#6fb7ff' },
   pod:     { radius: 16, hp: 220, color: '#ffd36b' },
   freighter: { radius: 38, hp: 700, color: '#d0b070' },
-  // Torpedo de Túnel (misión 6, Fase 8): vuela recto y despacio; las torretas del jefe pueden derribarlo.
-  // Si llega al núcleo cuando está abierto, lo destruye; contra una placa o un núcleo cerrado se pierde.
-  torpedo: { radius: 9, hp: 35, color: '#ffd36b', torpedo: { speed: 300, life: 4, dmg: 150 } },
   // Asil guionizada (misión 9): lucha junto al jugador. La invocación completa con la tecla C llega en la Fase 9.
   asil:    { radius: 18, hp: 1500, color: '#f0f4ff', follow: { dist: 240, speed: 380 },
     guns: { range: 850, dmg: 9, interval: 0.2, speed: 900, color: '#d8e8ff' },
@@ -46,7 +43,6 @@ G.MissionAlly = class {
     this.warnT = 0;
     this.gunCd = 0;
     this.lanceCd = 0;
-    this.life = K.torpedo ? K.torpedo.life : 0;   // torpedo: segundos de vuelo
     this.guard = o.guard || null;   // id del aliado al que escolta (si no, orbita al jugador)
     this.orbit = o.orbit !== undefined ? o.orbit : K.follow ? Math.random() * Math.PI * 2 : 0;   // seguidor (Asil, escuadrón): ángulo de su órbita
   }
@@ -90,7 +86,6 @@ G.MissionAlly = class {
     if (this.flash > 0) this.flash -= dt;
     if (this.warnT > 0) this.warnT -= dt;
     const K = G.data.allyKinds[this.kind] || {};
-    if (K.torpedo) { this.updateTorpedo(dt, game, K.torpedo); return; }
     if (K.follow) {
       // Orbita alrededor del jugador y dispara a los enemigos cercanos.
       const g0 = this.guard && game.ally(this.guard), p = g0 && g0.alive ? g0 : game.player;   // ancla: el aliado escoltado o el jugador
@@ -139,36 +134,6 @@ G.MissionAlly = class {
     game.particles.emit(this.x + Math.cos(a) * 24, this.y + Math.sin(a) * 24, 0, 0, 0.15, 24, L.color, 'flash', 0);
   }
 
-  // Vuelo del torpedo: recto, con estela; choca con asteroides, núcleos y cualquier parte del jefe.
-  updateTorpedo(dt, game, T) {
-    this.life -= dt;
-    this.vx = Math.cos(this.angle) * T.speed; this.vy = Math.sin(this.angle) * T.speed;
-    const x0 = this.x, y0 = this.y;
-    this.x += this.vx * dt; this.y += this.vy * dt;
-    game.particles.emit(this.x - Math.cos(this.angle) * 10, this.y - Math.sin(this.angle) * 10, 0, 0, 0.3, 5, '#ffb040', 'dot', 0);
-    if (game.map && game.map.segmentHitsAsteroid(x0, y0, this.x, this.y, this.radius)) { this.detonate(game); return; }
-    for (const e of game.enemies) {
-      if (!e.alive || e.def.noHit || e.attached) continue;
-      if (G.vec.dist(this.x, this.y, e.x, e.y) >= e.radius + this.radius) continue;
-      if (e.def.role === 'core') {
-        if (e.open) { game.toast('¡Impacto en el núcleo!', '#ffe38f'); e.die(game, true); }
-        else game.toast('Núcleo cerrado: torpedo perdido', '#ff8a6a');
-      } else {
-        e.takeDamage(T.dmg, game);
-      }
-      this.detonate(game);
-      return;
-    }
-    if (this.life <= 0) this.detonate(game);
-  }
-
-  detonate(game) {
-    if (!this.alive) return;
-    this.alive = false;
-    game.particles.explosion(this.x, this.y, 2.2, '#ffb040');
-    game.camera.shake(0.4);
-  }
-
   // Torretas aliadas (kind con `guns`): disparan al enemigo vivo más cercano a su alcance.
   fireGuns(dt, game) {
     const K = G.data.allyKinds[this.kind], Gn = K && K.guns;
@@ -205,10 +170,7 @@ G.MissionAlly = class {
     ctx.fillStyle = '#2a3446';
     ctx.strokeStyle = col;
     ctx.lineWidth = 2;
-    if (this.kind === 'torpedo') {
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.moveTo(r * 1.6, 0); ctx.lineTo(-r, -r * 0.7); ctx.lineTo(-r * 0.5, 0); ctx.lineTo(-r, r * 0.7); ctx.closePath(); ctx.fill();
-    } else if (this.kind === 'asil' || this.kind === 'wing' || this.kind === 'escort') {
+    if (this.kind === 'asil' || this.kind === 'wing' || this.kind === 'escort') {
       ctx.fillStyle = '#2a3446';
       ctx.beginPath(); ctx.moveTo(r * 1.5, 0); ctx.lineTo(-r * 0.4, -r * 0.55); ctx.lineTo(-r * 1.1, -r * 1.2); ctx.lineTo(-r * 0.7, 0);
       ctx.lineTo(-r * 1.1, r * 1.2); ctx.lineTo(-r * 0.4, r * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();

@@ -223,17 +223,17 @@ G.data.missionDefs.m17 = {
     { type: 'dialogue', id: 'despertar', wait: false },
     { type: 'ensureBoss', enemy: 'corazonOscuro', tag: 'reina', poi: 'corazon', name: 'Corazón Oscuro', fleet: 4, startHp: 0.55, dark: true, checkpoint: true },
     { type: 'waitBoss', tag: 'reina', phase: 3, text: 'Fase 2 — Despertar: escanea (F); la luz de tus disparos te guía' },
-    // Fase 3 — Colapso: la Reina absorbe a sus criaturas; cordones y el último Torpedo de Túnel.
+    // Fase 3 — Colapso: la Reina absorbe a sus criaturas; cordones y el asalto final al núcleo.
     { type: 'dialogue', id: 'colapso', wait: false },
-    { type: 'ensureBoss', enemy: 'corazonOscuro', tag: 'reina', poi: 'corazon', name: 'Corazón Oscuro', fleet: 4, startHp: 0.22, dark: false, torpedo: 1, checkpoint: true },
-    { type: 'boss', tag: 'reina', name: 'el Corazón Oscuro', torpedoSupply: true, text: 'Fase 3 — Colapso: destruye los cordones y dispara el Torpedo de Túnel (Espacio) al núcleo' },
+    { type: 'ensureBoss', enemy: 'corazonOscuro', tag: 'reina', poi: 'corazon', name: 'Corazón Oscuro', fleet: 4, startHp: 0.22, dark: false, checkpoint: true },
+    { type: 'boss', tag: 'reina', name: 'el Corazón Oscuro', text: 'Fase 3 — Colapso: destruye los cordones y acaba con su corazón' },
     { type: 'dialogue', id: 'final', scene: true },
   ],
   dialogues: {
     intro: [
       ['ofelia', 'Toda la flota humana está contigo, piloto. Y Asil. Esta es la última batalla.'],
-      ['asil', 'La Reina absorbe a sus propias criaturas para curarse. Habrá que romper sus cordones y dejarla indefensa. El último Torpedo de Túnel hará el resto.'],
-      ['okafor', 'Hemos reservado uno. No fallaremos.'],
+      ['asil', 'La Reina absorbe a sus propias criaturas para curarse. Habrá que romper sus cordones y dejarla indefensa. Después, todo el fuego al corazón.'],
+      ['okafor', 'Armas cargadas. No fallaremos.'],
     ],
     despertar: [
       ['sistema', 'Alerta: la Reina absorbe la luz del sector. Visibilidad reducida.'],
@@ -241,7 +241,7 @@ G.data.missionDefs.m17 = {
     ],
     colapso: [
       ['asil', '¡Está debilitada! Sujetaré su núcleo con un rayo tractor. Destruye los cordones que la alimentan.'],
-      ['ofelia', 'Cuando el núcleo quede expuesto, dispara el Torpedo de Túnel. Tendrás uno cada veinte segundos si fallas.'],
+      ['ofelia', 'Cuando el núcleo quede expuesto, dale con todo hasta que no quede nada.'],
     ],
     final: [
       ['sistema', 'Núcleo del Corazón Oscuro destruido. La puerta del Espacio Oscuro se cierra.'],

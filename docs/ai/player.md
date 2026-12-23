@@ -14,8 +14,16 @@ Pregunta antes de mirar: `js/game.js` (bucle `update`), `js/world/projectiles.js
 
 ## Notas (Fase 9)
 - `js/player/asil.js`: `G.AsilControl` (tecla C, enfriamiento, domo `ship.dome`, señuelo). La nave de Asil es un aliado `kind: 'asil'` (ver `docs/ai/mission.md`).
-- `ship.cargoMult` (hielo), `ship.missilesLocked` / `weaponsLocked` (misiones 6 y 17).
+- `ship.cargoMult` (hielo), `ship.weaponsLocked` (anillos de pilotaje).
 
+
+## Notas (segunda línea: Tesla, Incinerador, Meteoro)
+- `sys.tesla / nova / ram`: `G.Abilities.special` (tecla `shield`, `ship.cd.special`), datos en `abilities.{tesla,nova,ram}`.
+- `ramT` + `ramHull/ramShield`: barras extra que `takeDamage` gasta primero. Con `ramT > 0` `Game` usa `Abilities.ramContacts` y `map.collidePlayer` rompe asteroides.
+- `sys.link` (Tesla): sin cañones; `PlayerWeapons.fireLink` / `chain`. `enemy.link` reparte daño en `Enemy.takeDamage(…, shared)`. Datos en `weapons.link`.
+- `sys.vortex`: `Abilities.updateVortex` (`ship.vortex`), datos en `abilities.vortex`. `def.deflect` → `ship.deflectChance` (en `projectiles.js`).
+- Torretas: `ship.turrets[]` (`sys.turret.perArsenal`). Silueta propia: `def.outline`.
+- El Legionario espejo copia especiales y torretas (`js/enemies/mirror.js`); su «mejor nave» es la de mayor `price`.
 
 ## Notas (mini-impulso)
 - `sys.dash` (Vigía): `ship.dashCharges/dashMax/dashT`, `G.Abilities.dash`, datos en `abilities.dash`. Usa la acción de teclas `boost`. `ship.safe` = sin daño (fin de misión).

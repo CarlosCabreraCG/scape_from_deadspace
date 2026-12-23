@@ -158,7 +158,7 @@
           if (pl.hull < pl.hullMax) pl.hull = Math.min(pl.hullMax, pl.hull + pl.hullMax * (d.stopRepair !== undefined ? d.stopRepair : 0.08) * dt);
         }
         if (s.ph === 'launch') {
-          while (s.seq.length && g.dialogue.finished >= s.seq[0].at) s.seq.shift().fn();
+          while (s.seq.length && g.dialogue.finished >= s.seq[0].at) { const { fn } = s.seq.shift(); if (fn) fn(); }
           T.trail(g);
         }
         if (s.ph === 'pulse') {

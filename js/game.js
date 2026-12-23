@@ -12,11 +12,14 @@ G.Game = class {
     this.retryFrom = null;     // punto de control desde el que reanudar en el próximo reset()
     this.sortie = { secondaryDone: {} }; // lo que se conserva entre reintentos de la misma salida (lo crea G.App)
     this.upgrades = null;      // niveles de mejora de la nave (los pone G.App al lanzar una salida)
+    this.droneLoadout = null;  // { type, count } de vants equipados
+    this.planPool = null;      // planos que pueden aparecer en esta salida [{ key, weight }]
     this.enemyDmgMult = 1;     // dificultad: multiplica el daño de los enemigos
     this.asilUnlocked = false; // invocación de Asil desbloqueada (flags.asil; la pone G.App)
     this.ownedTokens = [];       // fichas ya guardadas (G.App las pone)
     this.progressLevel = 1;    // nivel de progreso del jugador (G.App lo pone): escala las secundarias
     this.mirrorShip = 'vigia'; // mejor nave que tiene el jugador: la copian los legionarios espejo (G.App la pone)
+    this.mirrorUpgrades = null; // mejoras compradas de esa nave
     this.showHint = true;
     this.spawnSel = 0;         // tipo elegido en el selector de pruebas (Z/X + G)
     this._near = [];
@@ -28,7 +31,7 @@ G.Game = class {
     if (!this.sortie) this.sortie = { secondaryDone: {} };
     if (this.map.def.layout) this.map.def.layout(this.map, this.sortie);   // un mapa puede recolocar sus POI (nivel 1: restos aleatorios)
     const st = this.map.def.start;
-    this.player = new G.PlayerShip(this.shipId, st.x, st.y, this.upgrades);
+    this.player = new G.PlayerShip(this.shipId, st.x, st.y, this.upgrades, this.droneLoadout);
     this.enemies = [];
     this.projectiles = new G.Projectiles();
     this.missiles = new G.Missiles();
@@ -50,7 +53,6 @@ G.Game = class {
     this.asil.unlocked = this.asilUnlocked || md.asil === 'always';
     this.dark = !!(this.map.def.dark || md.dark);   // visión limitada (G.Dark)
     this.darkRadius = 700;
-    this.torpedoAmmo = 0;      // torpedos de túnel disponibles (Espacio)
     this.delivered = {};       // objetos entregados en un colector (misión 10)
     this.iceBroken = 0;
     this.radarEnabled = this.map.def.radar !== false;
@@ -60,6 +62,8 @@ G.Game = class {
     this.inventory = {};
     this.bigMap = false;
     this.credits = 0;          // créditos conseguidos en esta salida (G.App los pasa al guardado al terminar)
+    this.research = 0;         // puntos de investigación de esta salida
+    this.plans = {};           // planos sueltos recogidos en esta salida { clave: unidades }
     this.kills = 0;
     this.killsByType = {};     // { enemyId: bajas } para el códice
     this.time = 0;
@@ -73,6 +77,8 @@ G.Game = class {
     this.markStrainRadius = 0; this.markSpeedBonus = 0; this.markTurnBonus = 0;
     this.camera.snapTo(st.x, st.y);
     this.map.placeTokens(this.mapId, this.ownedTokens);
+    this.map.placeResearch();
+    this.map.placePlans(this.planPool);
     this.tokenIds = [];        // fichas conseguidas en este intento
     this.cinematic = null;     // animación sin control (propulsión del motor experimental)
     this.strains = new G.StrainDirector(this);   // apariciones de Strains (nivel 1)
@@ -109,36 +115,10 @@ G.Game = class {
     return e;
   }
 
-  // Legionarios (DISENO 3.4): los "espejo" copian la mejor nave del jugador (casco, escudo, velocidad y un sistema)
-  // y llevan vants propios.
+  // Legionarios (DISENO 3.4): los "espejo" copian la mejor nave del jugador (ver G.Mirror).
   setupLegion(e) {
-    const L = e.def.legion;
-    e.legionCfg = Object.assign({}, L);
-    if (L.mirror) {
-      // `best`: el Heraldo copia la mejor nave del juego (no la del jugador) con un multiplicador (130 %).
-      const ship = L.best ? G.data.ships.aurora : G.data.ships[this.mirrorShip] || G.data.ships.vigia, sys = ship.systems || {};
-      const k = L.best || 1;
-      e.maxHp = Math.max(60, ship.hull) * k * e.scale; e.hp = e.maxHp;
-      e.shieldMax = e.shieldHp = (ship.shield || 0) * k * e.scale;
-      e.baseMove = ship.maxSpeed * (L.best ? 1.1 : 1) / e.def.speed;
-      e.legionCfg.teleport = !!sys.teleport || !!L.teleport;
-      e.legionCfg.boost = !e.legionCfg.teleport;   // teletransporte si la nave lo tiene; si no, boost
-    }
-    for (let i = 0; i < (L.drones || 0); i++) {
-      const d = this.spawnEnemy('dronLegion', e.x, e.y);
-      d.owner = e; d.orbitOff = i * Math.PI;
-      if (e.tag) d.tag = e.tag + 'Hijo';
-    }
-  }
-
-  // Torpedo de Túnel (misión 6 y final): un aliado que vuela despacio hacia donde apunta la nave.
-  launchTorpedo() {
-    const p = this.player;
-    this.torpedoAmmo--;
-    this.torpedoN = (this.torpedoN || 0) + 1;
-    this.addAlly({ id: 'torpedo' + this.torpedoN, kind: 'torpedo', label: 'Torpedo de Túnel', angle: p.angle,
-      x: p.x + Math.cos(p.angle) * 26, y: p.y + Math.sin(p.angle) * 26 });
-    this.camera.shake(0.25);
+    e.legionCfg = Object.assign({}, e.def.legion);
+    if (e.def.legion.mirror) G.Mirror.setup(e, this);
   }
 
   // ¿Puede recoger este objeto? (el hielo se limita a 10 cubos a la vez)
@@ -289,6 +269,14 @@ G.Game = class {
         this.credits += pk.value;
         this.toast(`+${pk.value} créditos`, '#ffd36b');
         break;
+      case 'research':
+        this.research += pk.value;
+        this.toast(`Baliza de investigación: +${pk.value} PI`, '#c99bff');
+        break;
+      case 'plan':
+        this.plans[pk.item] = (this.plans[pk.item] || 0) + 1;
+        this.toast(`¡Plano encontrado! ${G.data.planName(pk.item)}`, '#ff9ad5');
+        break;
       case 'item':
         this.inventory[pk.item] = (this.inventory[pk.item] || 0) + (pk.value || 1);
         if (pk.tokenId) {
@@ -342,7 +330,9 @@ G.Game = class {
       return;
     }
 
+    // #dev
     if (G.dev) this.debugKeys();
+    // #/dev
     if (input.pressed(G.Keys.code('scan'))) this.scanner.trigger(this);
 
     this.time += dt;
@@ -389,7 +379,6 @@ G.Game = class {
     for (const a of this.allies) a.update(dt, this);
     this.asil.update(dt, this);
     p.cargoMult = 1 - 0.03 * Math.min(10, this.inventory.hielo || 0);   // cada cubo de hielo ralentiza un 3 % (máx. 10)
-    if (this.torpedoAmmo > 0 && input.pressed(G.Keys.code('missile')) && p.alive) this.launchTorpedo();
     this.allyContacts();
     this.updateRadarBlips(dt);
     if (this.mission) this.mission.update(dt);
@@ -458,6 +447,7 @@ G.Game = class {
     }
   }
 
+  // #dev
   // Teclas de prueba (provisionales).
   debugKeys() {
     const input = this.input;
@@ -500,6 +490,7 @@ G.Game = class {
       this.toast(`Nave: ${this.player.name}${sys ? ' — ' + sys : ''}`, this.player.color);
     }
   }
+  // #/dev
 
   // Evita que los enemigos se amontonen unos encima de otros.
   separateEnemies() {
@@ -527,6 +518,7 @@ G.Game = class {
   playerContacts() {
     const p = this.player, near = this._near;
     if (!p.alive) return;
+    if (p.ramT > 0) return G.Abilities.ramContacts(p, this);   // modo bala: arrolla en vez de chocar
     this.grid.query(p.x, p.y, p.radius + 40, near);
     for (const e of near) {
       if (!e.alive || !p.alive || e.attached || e.def.noContact) continue;

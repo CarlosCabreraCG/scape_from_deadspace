@@ -6,6 +6,8 @@ G.Drones = class {
   constructor(ship, cfg) {
     this.ship = ship;
     this.max = cfg.max;
+    this.type = cfg.type || 'avispa';
+    this.kind = G.data.droneTypes[this.type];   // casco, daño, cadencia y color
     this.deployTime = cfg.deployTime;
     this.timer = 0;
     this.auto = false;
@@ -22,7 +24,7 @@ G.Drones = class {
     const A = G.data.abilities.drones;
     return {
       x, y, prevX: x, prevY: y, vx: 0, vy: 0,
-      hp: A.hp, maxHp: A.hp, radius: A.radius,
+      hp: this.kind.hp, maxHp: this.kind.hp, radius: A.radius,
       state: 'orbit', target: null, manual: false, attackSince: 0,
       fireCd: Math.random() * 0.3, angle: 0, circleA: Math.random() * Math.PI * 2,
       flash: 0, alive: true, frozen: null,
@@ -150,8 +152,8 @@ G.Drones = class {
     if (d.fireCd > 0) return;
     const W = G.data.weapons.drone;
     const a = Math.atan2(t.y - d.y, t.x - d.x);
-    game.projectiles.spawn(d.x, d.y, a, W.projSpeed, W.dmg * this.ship.dmgMult, W.range, W.radius, W.color, G.TEAM_PLAYER, W.length);
-    d.fireCd = 1 / W.rate;
+    game.projectiles.spawn(d.x, d.y, a, W.projSpeed, this.kind.dmg * this.ship.dmgMult, W.range, W.radius, this.kind.color, G.TEAM_PLAYER, W.length);
+    d.fireCd = 1 / this.kind.rate;
   }
 
   damage(d, amount, game) {
@@ -178,7 +180,7 @@ G.Drones = class {
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(d.target.x - x, d.target.y - y); ctx.stroke();
       }
       ctx.rotate(d.angle);
-      ctx.fillStyle = d.flash > 0 ? '#ffffff' : disabled ? '#5b7a74' : '#8fffe0';
+      ctx.fillStyle = d.flash > 0 ? '#ffffff' : disabled ? '#5b7a74' : this.kind.color;
       ctx.strokeStyle = '#e8fff9';
       ctx.lineWidth = 1;
       ctx.beginPath();

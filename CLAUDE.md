@@ -17,7 +17,8 @@ Shooter espacial 2D top-down, JS puro + Canvas, sin build. Todo cuelga del espac
 | Mapa, proyectiles, misiles, partículas, peligros, escáner | `docs/ai/world.md` | `js/world/` |
 | Misiones, pasos, diálogos, aliados, oleadas | `docs/ai/mission.md` | `js/mission/`, `js/data/missions/` |
 | **Diseñar/rehacer un nivel** (ritmo, diálogos, secuencia; modelo = niveles 1 y 2) | `docs/ai/niveles.md` (+ `mission.md`) | `js/data/missions/`, `js/mission/` |
-| Jefes (Leviatán, Behemot), partes destruibles, torpedo | `docs/ai/bosses.md` | `js/bosses/`, `js/data/bosses.js` |
+| Jefes (Leviatán, Behemot), partes destruibles | `docs/ai/bosses.md` | `js/bosses/`, `js/data/bosses.js` |
+| Planos, investigación, vants (tienda y apariciones) | `docs/ai/planos.md` | `js/data/plans.js`, `js/meta/progress.js` |
 | HUD, minimapa, menús, widgets | `docs/ai/ui.md` | `js/ui/` |
 | Datos/balance (naves, armas, enemigos, mejoras, campaña) | `docs/ai/data.md` | `js/data/` |
 | Núcleo, bucle, pantallas, guardado, progreso, `game.js`, `app.js` | `docs/ai/core.md` | `js/core/`, `js/meta/`, `game.js`, `app.js`, `main.js` |
@@ -29,3 +30,4 @@ Shooter espacial 2D top-down, JS puro + Canvas, sin build. Todo cuelga del espac
 - Datos van en `js/data/` (no hardcodear números en la lógica).
 - Un archivo nuevo de misión/dato **se añade a `index.html`** y a la lista de scripts que usan los tests (leen `index.html`).
 - Actualiza solo la guía del módulo tocado si cambias su API.
+- Código solo de desarrollo (teclas de prueba, depuración): entre `// #dev` y `// #/dev`. `node tools/build.js` genera `release/` sin él; no edites `release/` a mano. **No ejecutes el compilador** tras cada cambio: solo cuando el desarrollador lo pida.

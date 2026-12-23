@@ -29,9 +29,9 @@ G.data.campaign = [
     rewards: { credits: 1800 } },
   { id: 'm05', label: '5',  act: 2, kind: 'main', level: 5,  title: 'Rastro Axion II',
     desc: 'Recupera las piezas restantes en un campo de minas. Cuidado con el Vástago.',
-    rewards: { credits: 2200, flags: { torpedo: true } } },
+    rewards: { credits: 2200 } },
   { id: 'm06', label: '6',  act: 2, kind: 'main', level: 6,  title: 'Contra el reloj',
-    desc: 'Llega hasta el Leviatán a tiempo y dispara el Torpedo de Túnel a su núcleo.',
+    desc: 'Llega hasta el Leviatán y destrúyelo antes de que termine de cargar su disparo.',
     rewards: { credits: 2500 } },
   { id: 'm07', label: '7',  act: 2, kind: 'main', level: 7,  title: 'Defensa de Halcón-3',
     desc: 'Protege la base durante 8 oleadas, con Matrices Artilleras incluidas.',
@@ -98,6 +98,9 @@ G.data.campaign.push(
   { id: 's5', label: 'S5', act: 0, kind: 'side', level: 'progress', repeatable: true, requires: ['m03'], title: 'Supervivencia',
     desc: 'Oleadas sin fin durante cinco minutos. 150 créditos por cada minuto aguantado.',
     rewards: { credits: 300, perLevel: 40 } },
+  { id: 's6', label: 'S6', act: 0, kind: 'side', level: 'progress', repeatable: true, requires: ['m03'], title: 'Duelo con legionarios',
+    desc: 'Oleadas sin fin de legionarios que copian naves, mejoras, habilidades y vants.',
+    rewards: { research: 0 }, rewardNote: 'créditos por cada legionario destruido' },
 );
 
 G.data.actNames = { 0: 'Misiones secundarias', 1: 'Acto I — Contacto', 2: 'Acto II — La amenaza crece', 3: 'Acto III — Aliados', 4: 'Acto IV — El Espacio Oscuro' };

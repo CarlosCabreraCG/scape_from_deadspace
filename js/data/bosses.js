@@ -6,6 +6,12 @@ G.data = G.data || {};
 
 Object.assign(G.data.enemies, {
   // ---------- Partes ----------
+  // Caparazón: rocas que rodean cada núcleo (def.boss.shell); hay que romper alguna para abrirse un flanco.
+  // El radio real lo fija G.Boss según el del núcleo.
+  caparazon: {
+    name: 'Caparazón', shape: 'caparazon', color: '#8d7fa6', role: 'shell',
+    radius: 60, hp: 250, speed: 0, accel: 0, turnRate: 0, contactDmg: 0, noContact: true, credits: 10, ai: 'inert',
+  },
   placaLeviatan: {
     name: 'Placa del Leviatán', shape: 'placa', color: '#9a4ad8', role: 'plate',
     radius: 40, hp: 300, speed: 0, accel: 0, turnRate: 0, contactDmg: 0, noContact: true, credits: 20, ai: 'inert',
@@ -42,14 +48,14 @@ Object.assign(G.data.enemies, {
     contactDmg: 0, noContact: true, noHit: true, credits: 600, threat: true,
     ai: 'boss', ability: 'bossFx',
     boss: {
-      kind: 'leviatan', coreRule: 'window', window: { closed: 8, open: 4 }, phases: [0.6, 0.25], enrage: 1.5, keep: 700,
+      kind: 'leviatan', shell: { count: 6 }, coreRule: 'window', window: { closed: 8, open: 4 }, phases: [0.6, 0.25], enrage: 1.5, keep: 700,
       parts: [
         { type: 'nucleoLeviatan', role: 'core', index: 0, dx: 190, dy: 0 },
-        { type: 'placaLeviatan', role: 'plate', dx: 110, dy: -130 }, { type: 'placaLeviatan', role: 'plate', dx: 110, dy: 130 },
-        { type: 'placaLeviatan', role: 'plate', dx: 10, dy: -210 },  { type: 'placaLeviatan', role: 'plate', dx: 10, dy: 210 },
-        { type: 'placaLeviatan', role: 'plate', dx: -110, dy: -170 }, { type: 'placaLeviatan', role: 'plate', dx: -110, dy: 170 },
-        { type: 'torretaEspina', role: 'turret', dx: 150, dy: -70 }, { type: 'torretaEspina', role: 'turret', dx: 150, dy: 70 },
-        { type: 'torretaEspina', role: 'turret', dx: -40, dy: -100 }, { type: 'torretaEspina', role: 'turret', dx: -40, dy: 100 },
+        { type: 'placaLeviatan', role: 'plate', dx: 60, dy: -195 },   { type: 'placaLeviatan', role: 'plate', dx: 60, dy: 195 },
+        { type: 'placaLeviatan', role: 'plate', dx: -40, dy: -215 },  { type: 'placaLeviatan', role: 'plate', dx: -40, dy: 215 },
+        { type: 'placaLeviatan', role: 'plate', dx: -130, dy: -160 }, { type: 'placaLeviatan', role: 'plate', dx: -130, dy: 160 },
+        { type: 'torretaEspina', role: 'turret', dx: 20, dy: -100 }, { type: 'torretaEspina', role: 'turret', dx: 20, dy: 100 },
+        { type: 'torretaEspina', role: 'turret', dx: -60, dy: -100 }, { type: 'torretaEspina', role: 'turret', dx: -60, dy: 100 },
       ],
       beam: { every: 9, warn: 1.5, sweep: 2.2, arc: 120, dps: 40, length: 1000, width: 9, color: '#ff4a9a' },
       spores: { every: 7, count: 9, fan: 70, speed: 230, dmg: 6, color: '#d4ff4a', slowMult: 0.6, slowDuration: 3 },
@@ -67,15 +73,15 @@ Object.assign(G.data.enemies, {
     contactDmg: 0, noContact: true, noHit: true, credits: 1000, threat: true,
     ai: 'boss', ability: 'bossFx',
     boss: {
-      kind: 'behemot', coreRule: 'plates', regen: 20, phases: [0.6, 0.25], enrage: 1.5, keep: 600,
+      kind: 'behemot', shell: { count: 6 }, coreRule: 'plates', regen: 20, phases: [0.6, 0.25], enrage: 1.5, keep: 600,
       parts: [
-        { type: 'nucleoBehemot', role: 'core', index: 0, dx: 170, dy: 0 },
-        { type: 'nucleoBehemot', role: 'core', index: 1, dx: -30, dy: -150 },
-        { type: 'nucleoBehemot', role: 'core', index: 2, dx: -30, dy: 150 },
-        { type: 'placaBehemot', role: 'plate', guard: 0, dx: 210, dy: -90 }, { type: 'placaBehemot', role: 'plate', guard: 0, dx: 210, dy: 90 },
-        { type: 'placaBehemot', role: 'plate', guard: 1, dx: 30, dy: -230 }, { type: 'placaBehemot', role: 'plate', guard: 1, dx: -110, dy: -200 },
-        { type: 'placaBehemot', role: 'plate', guard: 2, dx: 30, dy: 230 },  { type: 'placaBehemot', role: 'plate', guard: 2, dx: -110, dy: 200 },
-        { type: 'arponIntegrado', role: 'turret', dx: 120, dy: -140 }, { type: 'arponIntegrado', role: 'turret', dx: 120, dy: 140 },
+        { type: 'nucleoBehemot', role: 'core', index: 0, dx: 200, dy: 0 },
+        { type: 'nucleoBehemot', role: 'core', index: 1, dx: -80, dy: -180 },
+        { type: 'nucleoBehemot', role: 'core', index: 2, dx: -80, dy: 180 },
+        { type: 'placaBehemot', role: 'plate', guard: 0, dx: 265, dy: -200 }, { type: 'placaBehemot', role: 'plate', guard: 0, dx: 265, dy: 200 },
+        { type: 'placaBehemot', role: 'plate', guard: 1, dx: 70, dy: -290 },  { type: 'placaBehemot', role: 'plate', guard: 1, dx: -290, dy: -170 },
+        { type: 'placaBehemot', role: 'plate', guard: 2, dx: 70, dy: 290 },   { type: 'placaBehemot', role: 'plate', guard: 2, dx: -290, dy: 170 },
+        { type: 'arponIntegrado', role: 'turret', dx: 150, dy: -255 }, { type: 'arponIntegrado', role: 'turret', dx: 150, dy: 255 },
       ],
       mines: { every: 20, count: 8 },
       scream: { every: 16, charge: 1.2, duration: 4, range: 1300 },
@@ -96,15 +102,13 @@ G.data.codex.behemot = 'Evolución del Leviatán: tres núcleos y una armadura q
 // =====================================================================================================
 Object.assign(G.data.enemies, {
   // ---------- Legionario III — Heraldo (niveles 14-16) ----------
-  // 130 % de la mejor nave del juego (la Aurora): casco y escudo ×1,3. Teletransporte, escudo Q, misiles y 3 vants.
-  // Con menos del 40 % de vida hace aparecer 2 Réplicas.
+  // Igual que la Réplica (mejor nave del jugador, con todo) y además regenera casco en combate (fracción por segundo).
   legionario3: {
     name: 'Heraldo', title: 'Legionario III — Heraldo', shape: 'legionario', color: '#ff5a9a',
     radius: 16, hp: 234, speed: 320, accel: 640, turnRate: 450,
     contactDmg: 10, credits: 600, threat: true, mini: true,
     ai: 'legion', keepDistance: [340, 500],
-    legion: { dodge: true, shield: true, teleport: true, mirror: true, best: 1.3, missiles: true, summon: 0.4, drones: 3 },
-    weapon: { dmg: 9, interval: 0.4, projSpeed: 700, range: 820, spread: 2, radius: 4, color: '#ff8ac0', twin: true },
+    legion: { mirror: true, dmgFactor: 0.3, fire: [1.2, 0.9], missileRange: 900, regen: 0.01 },
   },
 
   // Vórtice-ancla (misión 16): Vórtice gigante e inmóvil que mantiene atrapada a Asil.
@@ -163,7 +167,7 @@ Object.assign(G.data.enemies, {
     contactDmg: 0, noContact: true, noHit: true, credits: 1500, threat: true,
     ai: 'boss', ability: 'bossFx',
     boss: {
-      kind: 'progenitora', coreRule: 'plates', regen: 1e9, phases: [0.6, 0.25], enrage: 1.3, keep: 900,
+      kind: 'progenitora', coreRule: 'plates', regen: 1e9, phases: [0.6, 0.25], enrage: 1.3, keep: 900, shell: { count: 6 },
       parts: [
         { type: 'corazonAlfa', role: 'core', index: 0, dx: 0, dy: 0 },
         { type: 'uteroAlfa', role: 'plate', guard: 0, dx: 230, dy: -230 }, { type: 'uteroAlfa', role: 'plate', guard: 0, dx: 230, dy: 230 },
@@ -182,7 +186,7 @@ Object.assign(G.data.enemies, {
     contactDmg: 0, noContact: true, noHit: true, credits: 1500, threat: true,
     ai: 'boss', ability: 'bossFx',
     boss: {
-      kind: 'progenitora', coreRule: 'plates', regen: 15, phases: [0.6, 0.25], enrage: 1.4, keep: 850,
+      kind: 'progenitora', coreRule: 'plates', regen: 15, phases: [0.6, 0.25], enrage: 1.4, keep: 850, shell: { count: 6 },
       hatch: { at: 360 },
       parts: [
         { type: 'corazonBeta', role: 'core', index: 0, dx: 0, dy: 0 },
@@ -200,14 +204,14 @@ Object.assign(G.data.enemies, {
 
   // ---------- Corazón Oscuro — la Progenitora Reina (nivel 17, jefe final) ----------
   // Fase 1 Coraza: úteros + faros-ancla + torretas Lumen. Fase 2 Despertar: oscuridad y Acechadores. Fase 3 Colapso:
-  // absorbe a sus criaturas para curarse, aparecen cordones y el núcleo solo cae con el último Torpedo de Túnel.
+  // absorbe a sus criaturas para curarse, aparecen cordones que protegen el núcleo hasta destruirlos.
   corazonOscuro: {
     name: 'Corazón Oscuro', shape: 'progenitora', color: '#b04aff',
     radius: 700, hp: 1, speed: 10, accel: 12, turnRate: 5,
     contactDmg: 0, noContact: true, noHit: true, credits: 4000, threat: true,
     ai: 'boss', ability: 'bossFx',
     boss: {
-      kind: 'progenitora', coreRule: 'plates', regen: 1e9, phases: [0.6, 0.25], enrage: 1.4, keep: 950, finalTorpedo: true,
+      kind: 'progenitora', coreRule: 'plates', regen: 1e9, phases: [0.6, 0.25], enrage: 1.4, keep: 950, shell: { count: 6 },
       parts: [
         { type: 'corazonReina', role: 'core', index: 0, dx: 0, dy: 0 },
         { type: 'uteroAlfa', role: 'plate', guard: 0, dx: 260, dy: -240 }, { type: 'uteroAlfa', role: 'plate', guard: 0, dx: 260, dy: 240 },
@@ -217,7 +221,7 @@ Object.assign(G.data.enemies, {
         { type: 'faroAncla', role: 'plate', guard: 0, dx: -220, dy: 380, regen: 15, untilPhase: 2 },
         ...[0, 1, 2, 3].map((i) => ({ type: 'torretaLumen', role: 'turret', dx: Math.round(Math.cos(i * Math.PI / 2 + 0.4) * 520), dy: Math.round(Math.sin(i * Math.PI / 2 + 0.4) * 520) })),
         // Cordones de la fase 3
-        ...[0, 1, 2, 3].map((i) => ({ type: 'cordon', role: 'plate', guard: 0, phase: 3, regen: 1e9, dx: Math.round(Math.cos(i * Math.PI / 2 + 0.8) * 180), dy: Math.round(Math.sin(i * Math.PI / 2 + 0.8) * 180) })),
+        ...[0, 1, 2, 3].map((i) => ({ type: 'cordon', role: 'plate', guard: 0, phase: 3, regen: 1e9, dx: Math.round(Math.cos(i * Math.PI / 2 + 0.8) * 300), dy: Math.round(Math.sin(i * Math.PI / 2 + 0.8) * 300) })),
       ],
       spores: { every: 9, count: 9, fan: 90, speed: 230, dmg: 7, color: '#d4ff4a', slowMult: 0.6, slowDuration: 3 },
       strains: { every: 12, count: 8, max: 24 },
@@ -230,8 +234,8 @@ Object.assign(G.data.enemies, {
 
 G.data.codexOrder = G.data.codexOrder.concat(['legionario3', 'progenitoraAlfa', 'progenitoraBeta', 'corazonOscuro']);
 Object.assign(G.data.codex, {
-  legionario3: 'Heraldo. La copia más perfecta de una nave humana: la mejor nave del juego, un tercio más fuerte. Si lo hieres de muerte, llama a dos Réplicas.',
+  legionario3: 'Heraldo. La copia más perfecta de tu mejor nave, con sus mejoras, armas y vants. Su casco se regenera en pleno combate.',
   progenitoraAlfa: 'La primera gran nodriza. Sus cuatro úteros paren Matrices; cuando caen, el corazón queda al descubierto. Un anillo de torretas Lumen la defiende.',
   progenitoraBeta: 'Un Leviatán incubándose. Su escudo global solo cae si destruyes sus tres Faros-ancla a la vez. Tarda seis minutos en eclosionar.',
-  corazonOscuro: 'La Reina. Combina las defensas de las Progenitoras, apaga la luz del escenario y se cura con sus propias criaturas. Solo un Torpedo de Túnel puede detenerla.',
+  corazonOscuro: 'La Reina. Combina las defensas de las Progenitoras, apaga la luz del escenario y se cura con sus propias criaturas. Para detenerla hay que destrozar su corazón a disparos.',
 });

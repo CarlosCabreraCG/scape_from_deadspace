@@ -28,7 +28,7 @@ Abre `index.html` con doble clic: funciona desde `file://`, sin servidor. La par
 
 Cada nave tiene sus propios sistemas, así que no todas responden a todas las teclas.
 
-**Herramientas de prueba:** están desactivadas. Se activan abriendo el juego con `?dev` en la dirección (`index.html?dev`) o con `localStorage.setItem('darkspace.dev', '1')`:
+**Herramientas de prueba:** en la versión de desarrollo están desactivadas y se activan abriendo el juego con `?dev` en la dirección (`index.html?dev`) o con `localStorage.setItem('darkspace.dev', '1')`. La versión final (`release/`, ver [Versión final](#versión-final)) no las incluye:
 
 | Tecla | Acción |
 |---|---|
@@ -54,7 +54,7 @@ Abre el juego, pulsa **F12 → Consola**, pega esto y pulsa Enter (después reca
   d.ships = [...G.data.shipOrder];                               // todas las naves compradas
   d.currentShip = 'aurora';                                      // nave equipada (cámbiala en el hangar)
   d.credits = 999999;
-  d.fragments = { colmena: 3, bastion: 3 };
+  d.plans = { 'ship:colmena': 3, 'ship:bastion': 3 };
   Object.assign(d.flags, { asil: true, torpedo: true, ending: true });   // Asil (C), Torpedo de Túnel y final
   for (const s of d.ships) d.upgrades[s] = { weapons: 3, hull: 3, engines: 3, systems: 3 };   // mejoras al máximo
   for (const l in G.data.logs) d.logs[l] = true;                 // bitácoras
@@ -84,6 +84,22 @@ Abre el juego, pulsa **F12 → Consola**, pega esto y pulsa Enter (después reca
 | 8 | Jefes con partes destruibles: Leviatán y Behemot; misiones 6 (Torpedo de Túnel), 9 y 11 | ✅ |
 | 9 | Asil (C), Espacio Oscuro, Heraldo, Progenitoras y Corazón Oscuro; misiones D3, 10, 12–17, créditos y Supervivencia | ✅ |
 | 10 | Sonido, herramientas de prueba tras `?dev`, dificultad, balance y rendimiento | ✅ |
+
+## Versión final
+
+```
+node tools/build.js
+```
+
+Genera la carpeta `release/` con todo lo necesario para jugar y **sin modo desarrollador**: `index.html`, `css/` y un único `js/darkspace.js`. Se abre con doble clic o se sube tal cual a un hosting estático, como GitHub Pages. La carpeta se borra y se regenera en cada compilación, así que no hay que editarla a mano.
+
+El script:
+- junta los scripts en el orden de `index.html`, sin `js/core/debug.js`;
+- elimina todo el código entre `// #dev` y `// #/dev`: teclas de prueba, panel F3, F8/F9 del hangar, línea "Pruebas" de la ayuda y botón "LANZAR (DESARROLLADOR)";
+- activa las líneas `// #release <código>`: `G.dev = false` fijo, así que `?dev` no hace nada;
+- comprueba el resultado: sintaxis correcta y ningún rastro del modo desarrollador. Además arranca el juego en Node con un canvas falso y juega 5 s del simulador. Si algo falla, no da la compilación por buena.
+
+**Código nuevo solo para desarrollo:** enciérralo entre `// #dev` y `// #/dev`, cada marcador en su propia línea. Lo que quede fuera tiene que funcionar sin ese bloque.
 
 ## Pruebas
 
@@ -118,6 +134,8 @@ js/
   app.js     pantallas: menú → hangar → misión → resultados
   main.js    punto de entrada
 tests/       pruebas de lógica en Node
+tools/       build.js: compila la versión final en release/
+release/     versión final generada (no editar)
 ```
 
 **Convenciones:**

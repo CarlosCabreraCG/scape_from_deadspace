@@ -26,9 +26,9 @@ const step = (app, n = 1) => { for (let i = 0; i < n; i++) { app.update(1 / 60);
 const press = (app, c) => { pressedOnce.add(c); step(app); };
 const click = (app, label) => {
   const scr = app.screen === 'mission' ? G.Screens.pause : G.Screens[app.screen];
-  const w = scr.layout(app, cam).find((x) => x.label === label);
+  const w = scr.layout(app, app.ui()).find((x) => x.label === label);
   if (!w) return false;
-  input.mouse.x = w.x + w.w / 2; input.mouse.y = w.y + w.h / 2; mousePr[0] = true; step(app);
+  const s = G.UI.scale; input.mouse.x = (w.x + w.w / 2) * s; input.mouse.y = (w.y + w.h / 2) * s; mousePr[0] = true; step(app);
   return true;
 };
 // Pasa la radio pulsando Enter (como haría el jugador con prisa).

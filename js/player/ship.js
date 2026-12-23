@@ -2,9 +2,9 @@
 // sistemas (2.3) y estados alterados (ralentizado, inhabilitado, EMP, atraído).
 G.PlayerShip = class {
   // upgrades: niveles comprados { weapons, hull, engines, systems } (DISENO.md 2.4). Opcional.
-  constructor(shipId, x = 0, y = 0, upgrades = null) {
+  constructor(shipId, x = 0, y = 0, upgrades = null, loadout = null) {
     const def = G.data.ships[shipId], C = G.data.shipCommon, L = G.data.upgrades.lines;
-    const up = Object.assign({ weapons: 0, hull: 0, engines: 0, systems: 0 }, upgrades);
+    const up = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, systems: 0 }, upgrades);
     this.upgrades = up;
     this.id = shipId;
     this.def = def;
@@ -31,13 +31,19 @@ G.PlayerShip = class {
 
     this.hullMax = Math.round(def.hull * (1 + L.hull.hp * up.hull));
     this.hull = this.hullMax;
-    this.shieldMax = def.shield;
-    this.shield = def.shield;
-    this.shieldRegen = def.shieldRegen;
+    this.shieldMax = Math.round(def.shield * (1 + L.shield.hp * up.shield));
+    this.shield = this.shieldMax;
+    this.shieldRegen = def.shieldRegen * (1 + L.shield.regen * up.shield);
     this.shieldDelay = 0;
 
     // Sistemas
-    this.cd = { boost: 0, teleport: 0, shield: 0, missile: 0 };
+    this.cd = { boost: 0, teleport: 0, shield: 0, missile: 0, special: 0 };
+    this.ramT = 0;               // modo bala (Meteoro) en curso, con sus barras extra
+    this.ramHull = this.ramHullMax = this.ramShield = this.ramShieldMax = 0;
+    this.teslaT = 0;             // escudo proyectado (Tesla) en curso
+    this.vortex = null;          // pozo de gravedad lanzado (Vórtice)
+    this.links = null;           // último enlace disparado (solo para dibujarlo)
+    this.deflectChance = (def.deflect || 0) + (def.deflectPerShield || 0) * up.shield;
     this.boostT = 0;
     this.dashMax = this.sys.dash ? (this.sys.dash.charges || G.data.abilities.dash.charges) : 0;   // mini-impulso (Vigía 5, Lanza 6)
     this.dashCharges = this.dashMax;
@@ -46,14 +52,15 @@ G.PlayerShip = class {
     this.shieldQT = 0;           // escudo activable en curso
     this.immuneT = 0;            // inmunidad total (teletransporte)
     this.safe = false;           // fin de misión: inmune sin efecto visual
-    this.missileAmmoMax = this.sys.missiles ? G.data.weapons.missile.ammo + L.systems.missiles * up.systems : 0;
+    this.missileAmmoMax = this.sys.missiles ? (def.missileAmmo || G.data.weapons.missile.ammo) + L.arsenal.missiles * up.arsenal : 0;
     this.missileAmmo = this.missileAmmoMax;
     this.missileReloadT = 0;
-    this.turretAngle = this.angle;
-    this.turretCd = 0;
+    // Torretas automáticas: 1, más las que dé Arsenal (Incinerador, hasta 4).
+    const tur = this.sys.turret, nTur = tur ? 1 + (tur.perArsenal || 0) * up.arsenal : 0;
+    this.turrets = Array.from({ length: nTur }, () => ({ angle: this.angle, cd: 0 }));
     this.repairing = false;
     this.drones = this.sys.drones
-      ? new G.Drones(this, { max: this.sys.drones.max + L.systems.drones * up.systems, deployTime: this.sys.drones.deployTime })
+      ? new G.Drones(this, { type: loadout ? loadout.type : 'avispa', max: loadout ? loadout.count : 1, deployTime: this.sys.drones.deployTime })
       : null;
 
     // Estados alterados
@@ -76,7 +83,7 @@ G.PlayerShip = class {
   // Vants prestados (simulador de la misión D1) para una nave que no los tiene.
   grantDrones(n) {
     if (this.drones) return;
-    this.drones = new G.Drones(this, { max: n, deployTime: 6 });
+    this.drones = new G.Drones(this, { type: 'avispa', max: n, deployTime: 6 });
   }
 
   get disabled() { return this.status.disabledT > 0; }   // escudo, torreta y vants fuera de servicio
@@ -119,6 +126,11 @@ G.PlayerShip = class {
       if (this.dashT >= G.data.abilities.dash.recharge) { this.dashT = 0; this.dashCharges++; }
     } else this.dashT = 0;
     if (this.shieldQT > 0) this.shieldQT = Math.max(0, this.shieldQT - dt);
+    if (this.teslaT > 0) this.teslaT = Math.max(0, this.teslaT - dt);
+    if (this.ramT > 0) {
+      this.ramT = Math.max(0, this.ramT - dt);
+      if (this.ramT === 0) this.ramHull = this.ramShield = 0;   // al salir, las barras extra se vacían
+    }
     if (this.immuneT > 0) this.immuneT -= dt;
     if (this.invuln > 0) this.invuln -= dt;
     if (this.hitFlash > 0) this.hitFlash -= dt;
@@ -149,6 +161,7 @@ G.PlayerShip = class {
       const A = G.data.abilities.boost;
       let maxV = this.maxSpeed * this.speedMult, acc = this.accel * this.speedMult;
       if (this.boosting) { maxV *= A.speedMult; acc *= A.accelMult; }
+      if (this.ramT > 0) { const R = G.data.abilities.ram; maxV *= R.speedMult; acc *= R.accelMult; }
       const ax = input.axis();
       const n = G.vec.norm(ax.x, ax.y);
       if (n.x !== 0 || n.y !== 0) {
@@ -170,7 +183,7 @@ G.PlayerShip = class {
     this.angle = U.turnTowards(this.angle, target, this.turnRate * dt);
 
     // --- Armas ---
-    const interval = 1 / G.data.weapons.laserCannon.rate;
+    const interval = this.sys.link ? G.data.weapons.link.interval * this.cdMult : 1 / G.data.weapons.laserCannon.rate;
     this.fireCd -= dt;
     if (input.mouseDown(0) && !this.weaponsLocked) {
       while (this.fireCd <= 0) {
@@ -188,6 +201,7 @@ G.PlayerShip = class {
     else if (!this.disabled && this.shield < this.shieldMax) this.shield = Math.min(this.shieldMax, this.shield + this.shieldRegen * dt);
 
     G.Abilities.updateRepair(this, dt, game);
+    G.Abilities.updateSpecial(this, dt, game);
     if (this.drones) this.drones.update(dt, game);
   }
 
@@ -229,6 +243,14 @@ G.PlayerShip = class {
     this.shieldDelay = G.data.shipCommon.shieldDelay;
     this.sinceHit = 0;
 
+    if (this.ramT > 0) {   // modo bala: primero se gastan las barras extra
+      const s = Math.min(this.ramShield, amount);
+      this.ramShield -= s; amount -= s;
+      const h = Math.min(this.ramHull, amount * (1 - this.resist));
+      this.ramHull -= h; amount -= h / (1 - this.resist);
+      if (amount <= 1e-6) { this.shieldFlash = 0.2; game.camera.shake(dot ? 0.01 : 0.12); return true; }
+    }
+
     const absorbed = this.disabled ? 0 : Math.min(this.shield, amount);
     this.shield -= absorbed;
     const rest = amount - absorbed;
@@ -265,12 +287,37 @@ G.PlayerShip = class {
   draw(ctx, alpha) {
     if (!this.alive) return;
     if (this.drones) this.drones.draw(ctx, alpha);
+    G.PlayerWeapons.drawEffects(ctx, this);
     const x = this.prevX + (this.x - this.prevX) * alpha;
     const y = this.prevY + (this.y - this.prevY) * alpha;
 
     ctx.save();
     ctx.translate(x, y);
 
+    // Modo bala: envoltura incandescente, afilada en el sentido de la marcha.
+    if (this.ramT > 0) {
+      const a = Math.atan2(this.vy, this.vx), flick = Math.random() * 3;
+      ctx.save(); ctx.rotate(Math.hypot(this.vx, this.vy) > 20 ? a : this.angle);
+      ctx.fillStyle = 'rgba(255,150,60,0.35)'; ctx.strokeStyle = 'rgba(255,220,150,0.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(34 + flick, 0); ctx.quadraticCurveTo(8, -30, -34 - flick * 3, 0); ctx.quadraticCurveTo(8, 30, 34 + flick, 0);
+      ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+    // Escudo proyectado (Tesla): círculo grande con arcos eléctricos.
+    if (this.teslaT > 0) {
+      const R = G.data.abilities.tesla.radius;
+      ctx.fillStyle = 'rgba(100,230,255,0.08)'; ctx.strokeStyle = 'rgba(160,245,255,0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * 20, Math.sin(a) * 20);
+        for (let k = 1; k <= 4; k++) {
+          const r = 20 + (R - 20) * k / 4, j = k < 4 ? G.util.rand(-0.2, 0.2) : 0;
+          ctx.lineTo(Math.cos(a + j) * r, Math.sin(a + j) * r);
+        }
+        ctx.stroke();
+      }
+    }
     if (this.dome) {
       ctx.strokeStyle = `rgba(159,255,176,${0.35 + 0.4 * Math.min(1, this.dome.t)})`; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.stroke();
@@ -330,16 +377,20 @@ G.PlayerShip = class {
     ctx.strokeStyle = '#eaf6ff';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(17, 0);
-    ctx.lineTo(4, -5);
-    ctx.lineTo(-4, -15);
-    ctx.lineTo(-11, -13);
-    ctx.lineTo(-7, -5);
-    ctx.lineTo(-12, 0);
-    ctx.lineTo(-7, 5);
-    ctx.lineTo(-11, 13);
-    ctx.lineTo(-4, 15);
-    ctx.lineTo(4, 5);
+    if (this.def.outline) {
+      this.def.outline.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    } else {
+      ctx.moveTo(17, 0);
+      ctx.lineTo(4, -5);
+      ctx.lineTo(-4, -15);
+      ctx.lineTo(-11, -13);
+      ctx.lineTo(-7, -5);
+      ctx.lineTo(-12, 0);
+      ctx.lineTo(-7, 5);
+      ctx.lineTo(-11, 13);
+      ctx.lineTo(-4, 15);
+      ctx.lineTo(4, 5);
+    }
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -357,13 +408,17 @@ G.PlayerShip = class {
     ctx.fillStyle = 'rgba(160,220,255,0.7)';
     ctx.beginPath(); ctx.ellipse(4, -0.8, 2, 1, 0, 0, Math.PI * 2); ctx.fill();
 
-    // Torreta (gira por su cuenta)
-    if (this.sys.turret) {
-      ctx.rotate(this.turretAngle - this.angle);
+    // Torretas (cada una gira por su cuenta)
+    this.turrets.forEach((t, i) => {
+      const o = G.PlayerWeapons.turretOffset(i, this.turrets.length);
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      ctx.rotate(t.angle - this.angle);
       ctx.fillStyle = this.disabled ? '#5a5f6a' : '#ffe38f';
       ctx.fillRect(0, -1.5, 11, 3);
       ctx.beginPath(); ctx.arc(-3, 0, 4, 0, Math.PI * 2); ctx.fill();
-    }
+      ctx.restore();
+    });
 
     ctx.restore();
   }

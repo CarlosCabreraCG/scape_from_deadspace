@@ -3,9 +3,14 @@
 G.HUD = {
   draw(ctx, game, cam) {
     this._dronePanelVisible = !!game.player.drones;
+    this.touch = !!(G.Touch && G.Touch.active);
+    const small = Math.min(cam.viewW, cam.viewH * 16 / 9);   // ancho útil (en pantallas bajas manda la altura)
+    this.barW = small < 900 ? 130 : 200;
+    this.statsWidth = this.barW + 130;
+    G.Minimap.R = Math.round(G.util.clamp(Math.min(cam.viewW, cam.viewH) * 0.125, this.touch ? 46 : 56, 90));
     this.hurtVignette(ctx, game, cam);
     this.edgeIndicators(ctx, game, cam);
-    this.stats(ctx, game);
+    this.stats(ctx, game, cam);
     let top = this.objective(ctx, game, cam);
     top = this.bossBar(ctx, game, cam, top);
     this.toasts(ctx, game, cam, top);
@@ -24,7 +29,7 @@ G.HUD = {
     const cp = game.mission && game.mission.checkpoint ? ' desde el punto de control' : '';
     if (game.state === 'dead' && game.deadT > 1) {
       this.overlay(ctx, cam, 'NAVE DESTRUIDA',
-        `Bajas: ${game.kills} · Créditos: +${game.credits}   —   Enter reintentar${cp} · Esc volver al hangar`);
+        `Bajas: ${game.kills} · Créditos: +${game.credits} · Investigación: +${game.research}   —   Enter reintentar${cp} · Esc volver al hangar`);
     }
     if (game.state === 'failed' && game.deadT > 1) {
       this.overlay(ctx, cam, 'MISIÓN FALLIDA', `${game.endReason}   —   Enter reintentar${cp} · Esc volver al hangar`, '#ff8a6a');
@@ -45,8 +50,8 @@ G.HUD = {
   },
 
   // --- Arriba a la izquierda: nave, casco, escudo, créditos y habilidades ---
-  stats(ctx, game) {
-    const p = game.player, x = 16, y = 16;
+  stats(ctx, game, cam) {
+    const p = game.player, x = 16, y = 16, bw = this.barW || 200;
     ctx.save();
     ctx.font = '12px Consolas, monospace';
     ctx.textBaseline = 'middle';
@@ -54,16 +59,23 @@ G.HUD = {
     ctx.fillStyle = p.color;
     ctx.fillText(p.name.toUpperCase(), x, y + 4);
 
-    this.bar(ctx, x, y + 18, 200, 10, p.hull / p.hullMax, p.hull / p.hullMax > 0.3 ? '#5dff8a' : '#ff4a4a', 'CASCO',
+    this.bar(ctx, x, y + 18, bw, 10, p.hull / p.hullMax, p.hull / p.hullMax > 0.3 ? '#5dff8a' : '#ff4a4a', 'CASCO',
       `${Math.ceil(p.hull)}/${p.hullMax}`);
     let yy = y + 36;
     if (p.shieldMax > 0) {
-      this.bar(ctx, x, yy, 200, 8, p.shield / p.shieldMax, '#6fdcff', 'ESCUDO', `${Math.floor(p.shield)}/${p.shieldMax}`);
+      this.bar(ctx, x, yy, bw, 8, p.shield / p.shieldMax, '#6fdcff', 'ESCUDO', `${Math.floor(p.shield)}/${p.shieldMax}`);
       yy += 18;
+    }
+    if (p.ramT > 0) {   // barras extra del modo bala
+      this.bar(ctx, x, yy, bw, 6, p.ramHull / p.ramHullMax, '#ffb45e', 'CASCO+', `${Math.ceil(p.ramHull)} · ${p.ramT.toFixed(1)} s`);
+      this.bar(ctx, x, yy + 12, bw, 6, p.ramShield / p.ramShieldMax, '#ffe38f', 'ESC.+', `${Math.ceil(p.ramShield)}`);
+      yy += 30;
     }
 
     ctx.fillStyle = '#ffd36b';
     ctx.fillText(`CRÉDITOS +${game.credits}`, x, yy + 4);
+    ctx.fillStyle = '#c99bff';
+    ctx.fillText(`${bw < 200 ? 'INV.' : 'INVESTIGACIÓN'} +${game.research}`, x + 130, yy + 4);
     ctx.fillStyle = '#b0bcd8';
     const sp = game.spawner;
     let waves = 'OFF';
@@ -91,10 +103,11 @@ G.HUD = {
     if (game.marked) tags.push(['MARCADO', '#ff4040']);
     if (p.repairing) tags.push(['REPARANDO', '#5dff8a']);
     tags.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, x, yy + 86 + i * 15); });
+    this.statsBottom = yy + 86 + tags.length * 15 + 10;
     ctx.restore();
 
-    this.dronePanel(ctx, game, game.camera);
-    this.asilPanel(ctx, game, game.camera);
+    this.dronePanel(ctx, game, cam);
+    this.asilPanel(ctx, game, cam);
   },
 
   // Estado de Asil (abajo a la derecha, sobre los vants): lista, en el mapa (tiempo) o en enfriamiento.
@@ -109,7 +122,7 @@ G.HUD = {
     ctx.fillStyle = '#9fffb0';
     const frac = A.mode === 'always' ? 1 : A.present ? A.t / G.data.asil.duration : A.cd > 0 ? 1 - A.cd / G.data.asil.cooldown : 1;
     const txt = A.mode === 'locked' ? 'ASIL · no disponible' : A.mode === 'always' ? 'ASIL · presente'
-      : A.present ? `ASIL · ${Math.ceil(A.t)} s` : A.cd > 0 ? `ASIL · ${Math.ceil(A.cd)} s` : 'ASIL [' + G.Keys.label(G.Keys.code('asil')) + '] lista';
+      : A.present ? `ASIL · ${Math.ceil(A.t)} s` : A.cd > 0 ? `ASIL · ${Math.ceil(A.cd)} s` : this.touch ? 'ASIL lista' : 'ASIL [' + G.Keys.label(G.Keys.code('asil')) + '] lista';
     ctx.fillText(txt, x + 10, y + 13);
     ctx.fillStyle = 'rgba(159,255,176,0.2)'; ctx.fillRect(x + 10, y + 26, w - 20, 5);
     ctx.fillStyle = A.mode === 'locked' ? '#5a6478' : '#9fffb0'; ctx.fillRect(x + 10, y + 26, (w - 20) * Math.max(0, Math.min(1, frac)), 5);
@@ -122,7 +135,7 @@ G.HUD = {
     const cdItem = (key, label, cd, total, extra = {}) =>
       Object.assign({ key, label, frac: cd > 0 ? 1 - cd / total : 1, secs: cd > 0 ? Math.ceil(cd) : null }, extra);
     const sc = game.scanner;
-    const KL = (a) => G.Keys.label(G.Keys.code(a)).toUpperCase();
+    const KL = (a) => (this.touch ? '' : G.Keys.label(G.Keys.code(a)).toUpperCase());   // en táctil, sin teclas
     const list = [cdItem(KL('scan'), 'ESCANEO', sc.cd, sc.cooldown)];
     if (sys.missiles) {
       const frac = p.missileAmmo > 0 ? 1 : p.missileReloadT / W.missile.reload;
@@ -137,6 +150,11 @@ G.HUD = {
     if (sys.activeShield) {
       list.push(cdItem(KL('shield'), 'ESCUDO', p.cd.shield, A.activeShield.cooldown * p.cdMult,
         { active: p.shieldQT > 0, blocked: p.emp || p.disabled }));
+    }
+    if (sys.ram || sys.nova || sys.tesla || sys.vortex) {
+      const key = sys.ram ? 'ram' : sys.nova ? 'nova' : sys.tesla ? 'tesla' : 'vortex';
+      list.push(cdItem(KL('shield'), { ram: 'BALA', nova: 'NOVA', tesla: 'TESLA', vortex: 'VÓRTICE' }[key], p.cd.special, A[key].cooldown * p.cdMult,
+        { active: p.ramT > 0 || p.teslaT > 0 || !!p.vortex, blocked: p.emp || (sys.tesla && p.disabled) }));
     }
     return list;
   },
@@ -161,7 +179,7 @@ G.HUD = {
       ctx.fillRect(x + 100 + i * 15, y + 9, 10, 10);
     }
     ctx.fillStyle = dr.auto ? '#5dff8a' : '#9fb3d9';
-    ctx.fillText(`AUTO (R): ${dr.auto ? 'ON' : 'OFF'}`, x + 10, y + 34);
+    ctx.fillText(`AUTO${this.touch ? '' : ` (${G.Keys.label(G.Keys.code('drones'))})`}: ${dr.auto ? 'ON' : 'OFF'}`, x + 10, y + 34);
     if (dr.count < dr.max) {
       ctx.fillStyle = 'rgba(143,255,224,0.6)';
       ctx.fillRect(x + 10, y + h - 7, (w - 20) * (dr.timer / dr.deployTime), 3);
@@ -195,10 +213,13 @@ G.HUD = {
     ctx.strokeStyle = it.blocked ? '#ff5a5a' : ready ? '#6fe6ff' : 'rgba(255,255,255,0.3)';
     ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
     ctx.fillStyle = '#e8f0ff';
-    ctx.font = `bold ${it.key.length > 2 && !it.secs ? 9 : 13}px Consolas, monospace`;
+    const txt = it.secs ? String(it.secs) : it.key;
+    let fs = it.key.length > 2 && !it.secs ? 9 : 13;
+    ctx.font = `bold ${fs}px Consolas, monospace`;
+    while (fs > 6 && ctx.measureText(txt).width > s - 4) ctx.font = `bold ${--fs}px Consolas, monospace`;   // que quepa en el icono
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(it.secs ? String(it.secs) : it.key, x + s / 2, y + s / 2 + 1);
+    ctx.fillText(txt, x + s / 2, y + s / 2 + 1);
     if (it.blocked) {
       ctx.strokeStyle = 'rgba(255,90,90,0.8)';
       ctx.beginPath(); ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + s - 4, y + s - 4); ctx.stroke();
@@ -222,22 +243,21 @@ G.HUD = {
     if (o.x != null) text += `   ${Math.round(game.distTo(o) / 10) * 10} m`;
     const urgent = o.timer != null && o.timer < 30;
     ctx.save();
-    ctx.font = 'bold 14px Consolas, monospace';
-    const w = ctx.measureText(text).width + 30;
-    const x = cam.viewW / 2, y = this.objectiveY(cam, w);
+    const L = this.objectiveLayout(ctx, cam, text);
+    const x = cam.viewW / 2, w = L.w, hh = L.lines.length * L.lh + 10, y = L.y;
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.fillRect(x - w / 2, y - 13, w, 26);
+    ctx.fillRect(x - w / 2, y - 13, w, hh);
     ctx.strokeStyle = urgent ? `rgba(255,90,90,${0.5 + 0.5 * Math.sin(game.time * 8)})` : 'rgba(255,226,74,0.5)';
-    ctx.strokeRect(x - w / 2 + 0.5, y - 12.5, w - 1, 25);
+    ctx.strokeRect(x - w / 2 + 0.5, y - 12.5, w - 1, hh - 1);
     ctx.fillStyle = urgent ? '#ff8a6a' : '#ffe24a';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, x, y + 1);
+    L.lines.forEach((l, i) => ctx.fillText(l, x, y + 1 + i * L.lh));
 
     // Secundarios
-    let yy = y + 26;
+    let yy = y + hh;
     const secs = game.mission ? game.mission.secondary : [];
-    ctx.font = '12px Consolas, monospace';
+    ctx.font = `${L.size < 14 ? 11 : 12}px Consolas, monospace`;
     for (const s of secs) {
       ctx.fillStyle = s.done ? '#5dff8a' : s.failed ? '#7a6a6a' : '#b0bcd8';
       ctx.fillText(`${s.done ? '✓' : s.failed ? '✗' : '◇'} Secundario: ${s.def.text}`, x, yy);
@@ -271,10 +291,24 @@ G.HUD = {
     return y + 34;
   },
 
-  // Arriba del todo si cabe entre el bloque de stats (izq.) y el depurador (der.); si no, debajo de las stats.
+  // Arriba del todo, centrado, si cabe entre el bloque de stats (izq.) y su simétrico a la derecha (botones
+  // táctiles, depurador). Si no cabe: letra menor y hasta dos líneas. Si aun así no hay sitio, bajo las stats.
   statsWidth: 330,
-  objectiveY(cam, w) {
-    return cam.viewW / 2 - w / 2 > this.statsWidth ? 22 : 250;
+  objectiveLayout(ctx, cam, text) {
+    const avail = cam.viewW - 2 * (this.statsWidth + 10);
+    for (const size of [14, 13, 12]) {
+      ctx.font = `bold ${size}px Consolas, monospace`;
+      const one = ctx.measureText(text).width + 30;
+      if (one <= Math.max(avail, 0)) return { size, lines: [text], lh: size + 6, w: one, y: 22 };
+    }
+    const size = 12, lh = 18;
+    ctx.font = `bold ${size}px Consolas, monospace`;
+    if (avail >= 240) {
+      const lines = G.UI.wrap(ctx, text, avail - 30);
+      if (lines.length <= 2) return { size, lines, lh, w: Math.max(...lines.map((l) => ctx.measureText(l).width)) + 30, y: 22 };
+    }
+    const maxW = Math.min(cam.viewW - 32, 560), lines = G.UI.wrap(ctx, text, maxW - 30);
+    return { size, lines, lh, w: Math.max(...lines.map((l) => ctx.measureText(l).width)) + 30, y: this.statsBottom || 150 };
   },
 
   toasts(ctx, game, cam, top) {
@@ -340,11 +374,13 @@ G.HUD = {
   hint(ctx, cam, game) {
     const K = (a) => G.Keys.label(G.Keys.code(a));
     const lines = [
-      `${[K('up'), K('left'), K('down'), K('right')].join('')} mover · Ratón apuntar · Clic izq. disparar · ${K('missile')} misiles · ${K('boost')} boost · ${K('teleport')} salto · ${K('shield')} escudo`,
+      `${[K('up'), K('left'), K('down'), K('right')].join('')} mover · Ratón apuntar · Clic izq. disparar · ${K('missile')} misiles · ${K('boost')} boost · ${K('teleport')} salto · ${K('shield')} escudo/especial`,
       `${K('drones')} vants auto · ${K('scan')} escanear · ${K('asil')} Asil · ${K('map')}/Tab mapa · Esc pausa · ${K('hint')} ocultar ayuda`,
     ];
+    // #dev
     if (G.dev) lines.push(
       `Pruebas: Z/X elegir enemigo [${G.data.enemies[G.data.enemyOrder[G.game.spawnSel]].name}] · G generar en cursor · K borrar · 3 oleadas · 4 radar · 5-8 estados · F4 nave · F3`);
+    // #/dev
     // Se centra en el espacio entre el minimapa y el panel de vants.
     const left = G.Minimap.margin * 2 + G.Minimap.R * 2;
     const avail = cam.viewW - left - 16 - (this._dronePanelVisible ? Math.max(190, 130 + game.player.drones.max * 15) : 0);

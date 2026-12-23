@@ -35,6 +35,17 @@ G.data.weapons = {
     turnRate: 360, fireCone: 10,  // grados: dispara si está alineada
   },
 
+  // Disparo de enlace (Tesla): golpea a un enemigo y salta al más cercano sin tocar, y así sucesivamente.
+  link: {
+    name: 'Enlace',
+    dmg: 40, interval: 0.9,        // s entre disparos; las mejoras de Sistemas lo acortan
+    soloMult: 2.5,                 // si no hay a quién saltar, toda la energía va al único alcanzado (40 × 2,5 = 100)
+    projSpeed: 850, range: 900, radius: 6, length: 22, color: '#66f0ff',
+    count: 4, countPerLevel: 1,    // enemigos enlazados; +1 por nivel de Armamento
+    jump: 300,                     // distancia máxima de cada salto
+    duration: 3, share: 0.35,      // s enlazados y fracción del daño que pasa a los demás
+  },
+
   // Arma de los vants.
   drone: {
     name: 'Vant',
@@ -55,6 +66,23 @@ G.data.abilities = {
   },
   teleport: { distance: 320, cooldown: 6, immune: 0.3 },
   activeShield: { duration: 2.5, cooldown: 18, pushRadius: 150 },
+  // Especiales de la segunda línea (tecla de especial / escudo). El daño se multiplica por la mejora de Armamento
+  // y las recargas se acortan con Sistemas.
+  ram: {                 // Meteoro: modo bala
+    duration: 4, durationPerLevel: 1,   // s; +1 por nivel de Sistemas
+    cooldown: 30, speedMult: 2.2, accelMult: 3,
+    hull: 0.8, shield: 2,               // barras extra temporales = casco máximo × 0,8 y escudo máximo × 2
+    dmg: 150, rehit: 0.5, reach: 12,    // daño al embestir, s entre golpes al mismo objetivo, alcance extra
+  },
+  nova: { cooldown: 7, radius: 220, dmg: 70 },                             // Incinerador
+  tesla: { duration: 3, cooldown: 16, radius: 170, dmg: 35, rehit: 0.5, push: 420 },   // Tesla: descarga al tocar el campo (push: px/s hacia fuera)
+  vortex: {              // Vórtice: pozo de gravedad que sale rápido y frena
+    cooldown: 14, duration: 4, durationPerLevel: 0.5,   // +0,5 s por nivel de Sistemas
+    speed: 900, drag: 2,           // recorre como mucho speed / drag = 450 px
+    radius: 260, pull: 420,        // alcance y px/s con que arrastra
+    heavyRadius: 18, heavyPull: 0.07,   // enemigos de radio mayor: solo se mueven un poco
+    dps: 14, tick: 0.25,
+  },
   repairBot: {
     rate: 4,            // HP/s fuera de combate
     combatRate: 1.5,    // HP/s en combate

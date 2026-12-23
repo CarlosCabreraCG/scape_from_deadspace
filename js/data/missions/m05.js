@@ -67,7 +67,7 @@ G.data.missionDefs.m05 = {
   dialogues: {
     intro: [
       ['ofelia', 'Segundo campo de restos: aquí cayó la flota de reconocimiento. Hay minas por todas partes, y no son nuestras.'],
-      ['okafor', 'Tres piezas más y podremos terminar el Torpedo de Túnel. Se activan al escanear a menos de 450 metros.'],
+      ['okafor', 'Tres piezas más y sabremos cómo se protege el núcleo de esas cosas. Se activan al escanear a menos de 450 metros.'],
       ['vega', '¿Alguien me recibe? Soy la piloto Vega, mi nave está inutilizada. Mi cápsula sigue emitiendo, pero no puedo moverme.'],
     ],
     vastago: [
@@ -76,7 +76,7 @@ G.data.missionDefs.m05 = {
       ['sistema', 'Sin respuesta. Hostil. Pilotaje idéntico al de un caza clase Vigía.'],
     ],
     outro: [
-      ['okafor', 'Las piezas encajan. Con esto, el Torpedo de Túnel está terminado: un proyectil que viaja por el espacio de Axion.'],
+      ['okafor', 'Las piezas encajan. Su núcleo solo baja la guardia unos segundos: ahí habrá que darle con todo.'],
       ['ofelia', 'Y esa nave... se parecía a la nuestra, pero no tenía piloto. Alguien nos está copiando. Descansa, piloto.'],
     ],
   },

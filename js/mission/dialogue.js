@@ -110,7 +110,8 @@ G.Dialogue = class {
     const sp = G.data.speakers[c.who] || { name: c.who, color: '#e8f0ff', face: [] };
     const reserved = G.Minimap.R * 2 + G.Minimap.margin * 2;
     const w = Math.max(320, Math.min(760, cam.viewW - reserved * 2)), h = 104;
-    const x = Math.round(cam.viewW / 2 - w / 2), y = cam.viewH - h - 64;
+    // En pantallas bajas (móvil en horizontal) va pegado abajo para no tapar la nave, que está en el centro.
+    const x = Math.round(cam.viewW / 2 - w / 2), y = cam.viewH - h - (cam.viewH < 500 ? 8 : 64);
     ctx.save();
     if (c.scene) {
       // Escena: bandas de cine arriba y abajo

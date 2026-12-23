@@ -5,7 +5,8 @@ Solo tablas de configuración en `G.data.*`. Sin lógica salvo pequeños helpers
 | `ships.js` | naves, `shipOrder`, `shipCommon`, nombres de sistemas |
 | `weapons.js` | armas, `abilities`, `cannonLayouts` |
 | `enemies.js` | enemigos, minas, `levelScale`, `hardenedMult` |
-| `upgrades.js` | mejoras y `upgradeCost` |
+| `upgrades.js` | mejoras, `upgradeCost` (`{ credits, research }`), `upgradeAvailable`, `costText` |
+| `plans.js` | planos, tipos de vant y `quote` (ver `planos.md`) |
 | `maps.js` | mapas base, estilos de POI/pickup, nombres de ítems |
 | `campaign.js` | catálogo de 20 misiones, actos, simulador, `missionById` |
 | `progression.js` | dificultad, fragmentos, `newSave` |

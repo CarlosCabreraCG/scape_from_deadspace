@@ -123,6 +123,11 @@ G.Chunks = class {
       }
       return null;
     };
+    const D = G.data.research, rr = G.util.rng(G.util.hash2(cx, cy, (m.def.seed || 1) + 99));   // semilla aparte: no altera el resto
+    if (rr() < D.wildChance) m.addPickup('research', x0 + 60 + rr() * (c - 120), y0 + 60 + rr() * (c - 120), D.wildValue, null, true);
+    if (g.planPool && g.planPool.length && Math.random() < G.data.plans.wildChance) {
+      m.addPickup('plan', x0 + c / 2, y0 + c / 2, 1, G.data.pickPlan(g.planPool, Math.random()));
+    }
     if (rng() < W.credits) {
       const q = pos(), v = this.cfg.wildCredits;
       if (q) m.addPickup('credits', q.x, q.y, v[Math.floor(rng() * v.length)]);

@@ -24,6 +24,8 @@ G.Projectiles = class {
     b.ignoreAttached = false; // los cañones y misiles del jugador no dañan a los parásitos adheridos
     b.pierce = false;         // lanza de luz de Asil: atraviesa a los enemigos (los daña una sola vez cada uno)
     b.hits = null;
+    b.link = null;            // disparo de enlace: la nave que lo lanzó
+    b.deflected = false;      // repelido por el Vórtice: ya no hace daño
     return b;
   }
 
@@ -73,6 +75,7 @@ G.Projectiles = class {
           const e = near[j];
           if (!e.alive || e.ghost || (e.attached && b.ignoreAttached)) continue;
           if (U.segCircle(b.prevX, b.prevY, b.x, b.y, e.x, e.y, e.radius + b.radius)) {
+            if (e.shells && G.Boss.covered(e, b.prevX, b.prevY, b.x, b.y, b.radius)) continue;
             if (b.pierce) {   // perfora: daña una vez a cada enemigo y sigue
               if (!b.hits) b.hits = [];
               if (b.hits.includes(e)) continue;
@@ -81,7 +84,8 @@ G.Projectiles = class {
               game.particles.burst(b.x, b.y, 5, 60, 240, 0.22, 2, b.color, 'spark');
               continue;
             }
-            e.takeDamage(b.dmg, game);
+            if (b.link) G.PlayerWeapons.chain(e, b, game);
+            else e.takeDamage(b.dmg, game);
             game.particles.burst(b.x, b.y, 5, 60, 240, 0.22, 2, b.color, 'spark');
             dead = true;
             break;
@@ -123,7 +127,15 @@ G.Projectiles = class {
             }
           }
         }
-        if (!dead && p.alive && U.segCircle(b.prevX, b.prevY, b.x, b.y, p.x, p.y, p.hitRadius + b.radius)) {
+        if (!dead && !b.deflected && p.alive && U.segCircle(b.prevX, b.prevY, b.x, b.y, p.x, p.y, p.hitRadius + b.radius)) {
+          if (p.deflectChance && Math.random() < p.deflectChance) {   // Vórtice: el disparo rebota hacia fuera
+            const speed = Math.hypot(b.vx, b.vy), a = Math.atan2(b.prevY - p.y, b.prevX - p.x);
+            b.dirX = Math.cos(a); b.dirY = Math.sin(a);
+            b.vx = b.dirX * speed; b.vy = b.dirY * speed;
+            b.dmg = 0; b.effect = null; b.deflected = true;
+            game.particles.burst(b.x, b.y, 5, 60, 200, 0.2, 2, p.color, 'spark');
+            continue;
+          }
           const hit = b.dmg > 0 ? p.takeDamage(b.dmg, game, false) : !(p.immuneT > 0 || p.shieldQT > 0);
           if (hit) this.applyEffect(b, p, game);
           game.particles.burst(b.x, b.y, 6, 60, 200, 0.25, 2, b.color, 'spark');

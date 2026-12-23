@@ -50,7 +50,7 @@ G.Missiles = class {
         game.grid.query(m.x, m.y, W.radius + 60, near);
         let hit = null;
         for (const e of near) {
-          if (e.alive && !e.attached && U.segCircle(m.prevX, m.prevY, m.x, m.y, e.x, e.y, e.radius + W.radius)) { hit = e; break; }
+          if (e.alive && !e.attached && !(e.shells && G.Boss.covered(e, m.prevX, m.prevY, m.x, m.y, W.radius)) && U.segCircle(m.prevX, m.prevY, m.x, m.y, e.x, e.y, e.radius + W.radius)) { hit = e; break; }
         }
         if (hit) { this.explode(m, game, hit); continue; }
       } else {

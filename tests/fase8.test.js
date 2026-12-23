@@ -26,9 +26,9 @@ const step = (app, n = 1) => { for (let i = 0; i < n; i++) { app.update(1 / 60);
 const press = (app, c) => { pressedOnce.add(c); step(app); };
 const click = (app, label) => {
   const scr = app.screen === 'mission' ? G.Screens.pause : G.Screens[app.screen];
-  const w = scr.layout(app, cam).find((x) => x.label === label);
+  const w = scr.layout(app, app.ui()).find((x) => x.label === label);
   if (!w) return false;
-  input.mouse.x = w.x + w.w / 2; input.mouse.y = w.y + w.h / 2; mousePr[0] = true; step(app); return true;
+  const s = G.UI.scale; input.mouse.x = (w.x + w.w / 2) * s; input.mouse.y = (w.y + w.h / 2) * s; mousePr[0] = true; step(app); return true;
 };
 const talk = (app) => { const g = app.game; for (let i = 0; i < 4000 && g.dialogue.active && g.state === 'playing'; i++) press(app, 'Enter'); };
 const tp = (app, x, y, n = 2) => { const p = app.game.player; p.x = p.prevX = x; p.y = p.prevY = y; p.vx = p.vy = 0; step(app, n); };
@@ -182,73 +182,43 @@ console.log('--- Behemot ---');
 }
 
 // ------------------------------------------------------------------ Misión 6
-console.log('--- Misión 6: Contra el reloj (Torpedo de Túnel) ---');
+console.log('--- Misión 6: Contra el reloj ---');
 {
   const app = newApp(); chain(app, 'm06');
   const g0 = (launch(app, 'm06'), app.game); let g = g0; godMode(g); step(app, 2);
   const boss = g.enemies.find((e) => e.defId === 'leviatan');
   check('Mapa de 12000 px con el Leviatán a ~9400 px y minas permanentes', boss && g.map.w === 12000 && boss.x - g.player.x > 9000 && g.mines.count > 50, `${(boss.x - g.player.x).toFixed(0)} px, ${g.mines.count} minas`);
-  check('Es un Leviatán pasivo: solo torretas y ventana de 4 s cada 12 s', boss.bsOpts && boss.bsOpts.passive && boss.bsOpts.torpedoOnly);
+  check('Es un Leviatán pasivo: solo torretas y ventana de 4 s cada 12 s', boss.bsOpts && boss.bsOpts.passive);
   talk(app);
   const run = g.mission.cur;
-  check('Cuenta atrás de 4:30 y 3 torpedos', run.def.type === 'torpedoRun' && Math.abs(run.left - 270) < 3 && g.torpedoAmmo === 3 && g.objective && g.objective.timer > 260);
-  check('El torpedo sustituye a los misiles', g.player.missilesLocked === true);
+  check('Cuenta atrás de 5:00', run.def.type === 'boss' && Math.abs(run.clock - 300) < 3 && g.objective && g.objective.timer > 290);
   g.mines.list.length = 0;
 
-  // Torretas fuera de combate, para probar el torpedo limpio.
+  // El núcleo solo cede al daño mientras está abierto; al agotar su casco, el Leviatán cae.
   const core = coreOf(boss);
-  const aim = (x, y) => { input.mouse.worldX = x; input.mouse.worldY = y; };
-  const toCore = (dist) => { const a = Math.atan2(core.y - boss.y, core.x - boss.x) + Math.PI; g.player.x = g.player.prevX = core.x + Math.cos(a - Math.PI) * dist; g.player.y = g.player.prevY = core.y + Math.sin(a - Math.PI) * dist; g.player.vx = g.player.vy = 0; };
-  // 1) Lanzado con el núcleo cerrado: se pierde.
   for (const r of parts(boss, 'turret')) r.unit.alive = false;
-  let t = 0; while (boss.bs.open && t++ < 60 * 10) step(app);   // espera a que se cierre
-  t = 0; while (!boss.bs.open && t++ < 60 * 30) step(app);      // …y a la siguiente apertura
-  step(app, 60 * 5.5);                                            // abierto 4 s: espera a que se cierre
-  check('(preparación) núcleo cerrado', !boss.bs.open);
-  toCore(500); aim(core.x, core.y); step(app, 40);
-  press(app, 'Space');
-  check('Space lanza un torpedo (Torpedo de Túnel)', g.torpedoAmmo === 2 && g.allies.some((a) => a.kind === 'torpedo'));
-  step(app, 120);
-  check('Contra el núcleo cerrado se pierde', !g.allies.some((a) => a.kind === 'torpedo') && core.alive && g.state === 'playing');
-  check('Los torpedos son 3, no infinitos', g.torpedoAmmo === 2);
-
-  // 2) Lanzado en la ventana: destruye el núcleo y gana.
-  t = 0; while (!boss.bs.open && t++ < 60 * 20) step(app);
-  toCore(480); aim(core.x, core.y); step(app, 5);
-  press(app, 'Space');
-  step(app, 150);
-  check('Con el núcleo abierto, el torpedo lo destruye', !core.alive && !boss.alive, `torpedos=${g.torpedoAmmo}`);
+  let t = 0; while (boss.bs.open && t++ < 60 * 10) step(app);
+  const h0 = core.hp; core.takeDamage(500, g);
+  check('Núcleo cerrado: no recibe daño', core.hp === h0);
+  t = 0; while (!boss.bs.open && t++ < 60 * 30) step(app);
+  core.takeDamage(500, g);
+  check('Núcleo abierto: encaja daño sin caer de un golpe', core.alive && core.hp < h0);
+  core.takeDamage(1e9, g); step(app, 5);
+  check('Destruido a disparos, cae el Leviatán', !core.alive && !boss.alive);
   finish(app);
   check('Misión 6 cumplida', g.state === 'won');
   step(app, 80); press(app, 'Enter');
   check('Recompensa 2500', app.result.reward.credits === 2500);
   click(app, 'CONTINUAR');
 
-  // 3) Las torretas intentan derribar el torpedo.
-  g = (launch(app, 'm06'), app.game); godMode(g); step(app, 2); talk(app); g.mines.list.length = 0;
-  const b3 = g.enemies.find((e) => e.defId === 'leviatan'), c3 = coreOf(b3);
-  g.player.x = g.player.prevX = c3.x - 600; g.player.y = g.player.prevY = c3.y; g.player.vx = g.player.vy = 0;
-  aim(c3.x, c3.y); step(app, 40); press(app, 'Space');
-  step(app, 20);
-  const torp = g.allies.find((a) => a.kind === 'torpedo');
-  check('Las torretas apuntan al torpedo en vuelo', torp && parts(b3, 'turret').some((r) => r.unit.target === torp));
-  let shot = false; for (let i = 0; i < 160 && !shot; i++) { step(app); shot = torp && torp.hp < torp.maxHp; }
-  check('…y pueden dañarlo (35 de casco)', shot || (torp && !torp.alive));
-  leaveLost(app);
-
   // 4) Fracaso por tiempo.
   g = (launch(app, 'm06'), app.game); godMode(g); step(app, 2); talk(app);
-  g.mission.cur.left = 0.05; step(app, 5);
+  g.mission.cur.clock = 0.05; step(app, 5);
   check('Si la energía se llena, misión fallida', g.state === 'failed' && /disparado contra la base/.test(g.endReason));
   leaveLost(app);
-  // 5) Fracaso por quedarse sin torpedos.
-  g = (launch(app, 'm06'), app.game); godMode(g); step(app, 2); talk(app); g.mines.list.length = 0;
-  g.torpedoAmmo = 0; step(app, 5);
-  check('Sin torpedos y con el núcleo intacto, misión fallida', g.state === 'failed' && /Sin torpedos/.test(g.endReason));
-  leaveLost(app);
-  // 6) Punto de control: reintento.
+  // 5) Punto de control: reintento.
   g = (launch(app, 'm06'), app.game); godMode(g); step(app, 2);
-  check('Punto de control al empezar la carrera', g.mission.checkpoint && g.mission.checkpoint.index === g.mission.index);
+  check('Punto de control al empezar la carrera', g.mission.checkpoint && g.mission.steps[g.mission.checkpoint.index].enemy === 'leviatan');
 }
 
 // ------------------------------------------------------------------ Misión 9

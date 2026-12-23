@@ -239,19 +239,21 @@ G.data.enemies = {
   // tenga el jugador (Game.mirrorShip): casco, escudo, velocidad y un sistema (G.Game.setupLegion).
   legionario1: {
     name: 'Vástago', title: 'Legionario I — Vástago', shape: 'legionario', color: '#ff9a7a',
-    radius: 13, hp: 70, speed: 250, accel: 520, turnRate: 360,
+    radius: 13, hp: 140, speed: 250, accel: 520, turnRate: 360,
     contactDmg: 8, credits: 150, threat: true, mini: true,
     ai: 'legion', keepDistance: [300, 460],
-    legion: { dodge: true },
-    weapon: { dmg: 6, interval: 0.55, projSpeed: 620, range: 760, spread: 3, radius: 4, color: '#ffb59a', twin: true },
+    // strains: "misiles" vivos; lanza `count` Strains ya en modo precipitador (máx. `max` vivos a la vez, sin créditos).
+    legion: { dodge: true, dodgeEvery: [1.6, 2.8], strains: { interval: 6, first: 3, count: 2, max: 6, range: 900 } },
+    weapon: { dmg: 8, interval: 0.5, projSpeed: 620, range: 760, spread: 3, radius: 4, color: '#ffb59a', twin: true },
   },
+  // Réplica: casco, escudo, velocidad, armas, habilidades y vants salen de la mejor nave del jugador (G.Mirror).
+  // dmgFactor reduce el daño de sus armas; fire = [s disparando, s de pausa].
   legionario2: {
     name: 'Réplica', title: 'Legionario II — Réplica', shape: 'legionario', color: '#ff7ab0',
     radius: 14, hp: 100, speed: 280, accel: 560, turnRate: 420,
     contactDmg: 8, credits: 300, threat: true, mini: true,
     ai: 'legion', keepDistance: [320, 480],
-    legion: { dodge: true, shield: true, mirror: true, drones: 2 },
-    weapon: { dmg: 7, interval: 0.5, projSpeed: 650, range: 780, spread: 3, radius: 4, color: '#ffa0d0', twin: true },
+    legion: { mirror: true, dmgFactor: 0.3, fire: [1.2, 0.9], missileRange: 900 },
   },
   dronLegion: {
     name: 'Vant hostil', shape: 'dron', color: '#ff9acb',

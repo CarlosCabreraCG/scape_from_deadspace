@@ -9,6 +9,15 @@ G.data.difficulty = {
 };
 G.data.difficultyOrder = ['easy', 'normal', 'hard'];
 
+// Puntos de investigación: segunda moneda. Están escondidos en los mapas (solo los revela el escaneo, F) y los dan
+// las misiones.
+G.data.research = {
+  perMap: 5, value: 4,          // depósitos ocultos en la zona de misión de cada mapa
+  wildChance: 0.03, wildValue: 3,   // probabilidad por cuadro del anillo exterior
+  mainBase: 10, perLevel: 2,    // recompensa de misión principal: mainBase + perLevel × nivel
+  side: 8,                      // recompensa de las secundarias (un mapa puede fijar rewards.research)
+};
+
 // Objetos de misión que son fragmentos de plano -> nave que desbloquean.
 G.data.fragmentItems = {
   planoColmena: 'colmena',
@@ -21,11 +30,13 @@ G.data.newSave = function () {
   return {
     version: 1,
     credits: 0,
+    research: 0,                         // puntos de investigación
     completed: [],                       // ids de misiones completadas
     ships: ['vigia'],                    // naves compradas
     currentShip: 'vigia',
     upgrades: {},                        // { shipId: { weapons, hull, engines, systems } }
-    fragments: { colmena: 0, bastion: 0 },
+    plans: {},                           // { clave de plano: unidades } (G.data.plans)
+    drones: { owned: { avispa: 0 }, equipped: 'avispa' },   // owned[tipo] = vants extra comprados (0 = 1 vant)
     logs: {},                            // bitácoras desbloqueadas { id: true } (G.data.logs)
     tokens: [],                          // ids de fichas coleccionables conseguidas (anillo exterior de cada mapa)
     codex: {},                           // { enemyId: bajas } (una entrada aparece con la primera baja)

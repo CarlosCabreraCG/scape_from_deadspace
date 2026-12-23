@@ -1,49 +1,73 @@
 // Naves del jugador (DISENO.md, sección 4). Solo datos, sin lógica.
 // systems: sistemas especiales de cada nave (ver G.data.abilities y G.data.weapons).
 //   missiles: true · turret: true · boost: { duration } · teleport: true · activeShield: true
-//   repairBot: true · drones: { max, deployTime } · dash: true | { charges } (mini-impulso con cargas, tecla de boost; `charges` sustituye las de abilities.dash)
+//   ram: true (modo bala) · nova: true (explosión) · tesla: true (escudo proyectado), las tres en la tecla de especial (G.data.abilities)
+//   link: true (en vez de cañones, disparo que encadena enemigos: G.data.weapons.link) · vortex: true (especial) · deflect: probabilidad de repeler
+//   un disparo enemigo (deflectPerShield: extra por nivel de Escudo)
+//   turret: { perArsenal: n } suma n torretas por nivel de Arsenal · missileAmmo: munición propia · outline: silueta propia
+//   repairBot: true · drones: { deployTime } (tipo y cantidad: G.data.droneTypes) · dash: true | { charges } (mini-impulso con cargas, tecla de boost; `charges` sustituye las de abilities.dash)
 G.data = G.data || {};
 
 // Tienda (Fase 5):
 //   price       : créditos para comprarla una vez desbloqueada
-//   unlock      : { mission: 'm01' } se desbloquea al completar esa misión · { fragments: 3 } con fragmentos de plano
+//   research    : puntos de investigación que también cuesta (researchBase: los del nivel 1 de sus mejoras)
+//   unlock      : { mission: 'm01' } se desbloquea al completar esa misión · los planos que pida, en G.data.plans.ships
 //                 (sin unlock = disponible desde el principio)
 //   upgradeBase : coste del nivel 1 de cada mejora (ver G.data.upgrades.costMult)
 G.data.ships = {
   vigia:     { name: 'Vigía',     hull: 100, shield: 0,   shieldRegen: 0,  resist: 0.00, maxSpeed: 280, accel: 500, turnRate: 540, cannons: 1, color: '#8fd3ff',
-               systems: { dash: true }, price: 0, upgradeBase: 100,
+               systems: { dash: true }, price: 0, research: 0, upgradeBase: 100, researchBase: 4,
                desc: 'Nave de entrenamiento. Sencilla y barata de mejorar.' },
   lanza:     { name: 'Lanza',     hull: 110, shield: 30,  shieldRegen: 6,  resist: 0.05, maxSpeed: 290, accel: 520, turnRate: 540, cannons: 2, color: '#b4ff8f',
-               systems: { missiles: true, dash: { charges: 6 } }, price: 1500, unlock: { mission: 'm01' }, upgradeBase: 300,
+               systems: { missiles: true, dash: { charges: 6 } }, price: 1500, research: 10, unlock: { mission: 'm01' }, upgradeBase: 300, researchBase: 6,
                desc: 'Caza de línea con lanzamisiles autoguiados y mini-impulsos (uno más que la Vigía).' },
   cefiro:    { name: 'Céfiro',    hull: 85,  shield: 30,  shieldRegen: 8,  resist: 0.00, maxSpeed: 360, accel: 750, turnRate: 720, cannons: 2, color: '#ffe38f',
-               systems: { boost: { duration: 2.5 } }, price: 2500, unlock: { mission: 'm02' }, upgradeBase: 400,
+               systems: { boost: { duration: 2.5 } }, price: 2500, research: 25, unlock: { mission: 'm02' }, upgradeBase: 400, researchBase: 8,
                desc: 'La más rápida. Poco casco, mucho motor y boost.' },
   centinela: { name: 'Centinela', hull: 170, shield: 60,  shieldRegen: 6,  resist: 0.15, maxSpeed: 230, accel: 380, turnRate: 360, cannons: 2, color: '#ffb08f',
-               systems: { turret: true }, price: 3500, unlock: { mission: 'm03' }, upgradeBase: 550,
+               systems: { turret: true }, price: 3500, research: 45, unlock: { mission: 'm03' }, upgradeBase: 550, researchBase: 10,
                desc: 'Blindada y lenta. Una torreta automática cubre los flancos.' },
   umbral:    { name: 'Umbral',    hull: 110, shield: 40,  shieldRegen: 8,  resist: 0.05, maxSpeed: 300, accel: 560, turnRate: 600, cannons: 2, color: '#c99bff',
-               systems: { teleport: true, boost: { duration: 1.5 } }, price: 4000, unlock: { mission: 'm03' }, upgradeBase: 600,
+               systems: { teleport: true, boost: { duration: 1.5 } }, price: 4000, research: 60, unlock: { mission: 'm03' }, upgradeBase: 600, researchBase: 12,
                desc: 'Prototipo con salto corto basado en las partículas Axion.' },
   colmena:   { name: 'Colmena',   hull: 140, shield: 50,  shieldRegen: 7,  resist: 0.10, maxSpeed: 260, accel: 460, turnRate: 450, cannons: 1, color: '#8fffe0',
-               systems: { drones: { max: 4, deployTime: 6 }, repairBot: true }, price: 5500, unlock: { fragments: 3 }, upgradeBase: 800,
-               desc: 'Nodriza ligera: cuatro vants y un bot de reparación.' },
+               systems: { drones: { deployTime: 6 }, repairBot: true }, price: 5500, research: 80, upgradeBase: 800, researchBase: 14,
+               desc: 'Nodriza ligera: vants y un bot de reparación.' },
   bastion:   { name: 'Bastión',   hull: 230, shield: 80,  shieldRegen: 8,  resist: 0.25, maxSpeed: 220, accel: 360, turnRate: 360, cannons: 3, color: '#ff8fa8',
-               systems: { missiles: true, activeShield: true, repairBot: true }, price: 7500, unlock: { fragments: 3 }, upgradeBase: 1000,
+               systems: { missiles: true, activeShield: true, repairBot: true }, price: 7500, research: 110, unlock: { mission: 'm04' }, upgradeBase: 1000, researchBase: 16,
                desc: 'Fortaleza volante con escudo activable y misiles.' },
   aurora:    { name: 'Aurora',    hull: 180, shield: 100, shieldRegen: 12, resist: 0.15, maxSpeed: 320, accel: 620, turnRate: 600, cannons: 3, color: '#f0f4ff',
-               systems: { missiles: true, teleport: true, drones: { max: 3, deployTime: 6 }, activeShield: true },
-               price: 12000, unlock: { mission: 'm12' }, upgradeBase: 1500,
+               systems: { missiles: true, teleport: true, drones: { deployTime: 6 }, activeShield: true },
+               price: 12000, research: 180, unlock: { mission: 'm12' }, upgradeBase: 1500, researchBase: 20,
                desc: 'Regalo de Asil: tecnología humana y alienígena combinadas.' },
+
+  // --- Segunda línea (asalto): cada una con una habilidad especial propia ---
+  tesla:     { name: 'Tesla',     hull: 130, shield: 70,  shieldRegen: 8,  resist: 0.08, maxSpeed: 290, accel: 520, turnRate: 540, cannons: 1, color: '#66f0ff',
+               systems: { link: true, missiles: true, tesla: true }, price: 3000, research: 35, unlock: { mission: 'm02' }, upgradeBase: 500, researchBase: 9,
+               outline: [[15, -7], [3, -5], [-5, -14], [-12, -10], [-7, 0], [-12, 10], [-5, 14], [3, 5], [15, 7], [6, 0]],
+               desc: 'Su disparo enlaza enemigos cercanos: el daño a uno pasa a los demás. Campo eléctrico defensivo.' },
+  incinerador: { name: 'Incinerador', hull: 150, shield: 50, shieldRegen: 6, resist: 0.12, maxSpeed: 270, accel: 480, turnRate: 480, cannons: 2, color: '#ff8a3c',
+               systems: { turret: { perArsenal: 1 }, nova: true }, price: 4500, research: 60, unlock: { mission: 'm03' }, upgradeBase: 650, researchBase: 12,
+               outline: [[14, 0], [8, -9], [-2, -13], [-12, -12], [-9, -4], [-13, 0], [-9, 4], [-12, 12], [-2, 13], [8, 9]],
+               desc: 'Torretas automáticas (hasta 4 con Arsenal) y una explosión alrededor de la nave.' },
+  meteoro:   { name: 'Meteoro',   hull: 220, shield: 90,  shieldRegen: 7,  resist: 0.20, maxSpeed: 215, accel: 340, turnRate: 330, cannons: 2, color: '#d9a066',
+               systems: { missiles: true, ram: true }, missileAmmo: 14, price: 6500, research: 90, unlock: { mission: 'm04' }, upgradeBase: 850, researchBase: 15,
+               outline: [[18, 0], [11, -10], [-3, -15], [-13, -9], [-13, 9], [-3, 15], [11, 10]],
+               desc: 'Pesada y lenta, con muchos misiles. Su modo bala lo arrasa todo, asteroides incluidos.' },
+  vortice:   { name: 'Vórtice',   hull: 120, shield: 80,  shieldRegen: 10, resist: 0.08, maxSpeed: 370, accel: 760, turnRate: 720, cannons: 3, color: '#b58cff',
+               systems: { vortex: true }, deflect: 0.25, deflectPerShield: 0.05, price: 10000, research: 150, unlock: { mission: 'm12' }, upgradeBase: 1300, researchBase: 18,
+               outline: [[19, 0], [2, -4], [-10, -17], [-6, -5], [-13, -3], [-13, 3], [-6, 5], [-10, 17], [2, 4]],
+               desc: 'Regalo de Asil: veloz, repele disparos y lanza un pozo de gravedad.' },
 };
 
 // Nombres legibles de los sistemas (HUD / tienda).
 G.data.systemNames = {
   missiles: 'Misiles', turret: 'Torreta', boost: 'Boost', teleport: 'Teletransporte',
   activeShield: 'Escudo activo', repairBot: 'Bot de reparación', drones: 'Vants', dash: 'Impulso',
+  ram: 'Modo bala', nova: 'Explosión', tesla: 'Escudo eléctrico', link: 'Disparo de enlace', vortex: 'Vórtice',
 };
 
-G.data.shipOrder = ['vigia', 'lanza', 'cefiro', 'centinela', 'umbral', 'colmena', 'bastion', 'aurora'];
+G.data.shipOrder = ['vigia', 'lanza', 'cefiro', 'centinela', 'umbral', 'colmena', 'bastion', 'aurora', 'tesla', 'incinerador', 'meteoro', 'vortice'];
 
 // Parámetros comunes a todas las naves.
 G.data.shipCommon = {

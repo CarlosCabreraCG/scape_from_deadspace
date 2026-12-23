@@ -123,7 +123,6 @@ until(() => cur().type === 'wave', 200);
 step(2);
 const ola = game.enemies.filter((e) => e.alive && e.tag === 'ola');
 check('Tras la F aparece la oleada (Strains y Espinas)', ola.length >= 12 && ola.some((e) => e.defId === 'espina') && ola.some((e) => e.defId === 'strain'), `n=${ola.length}`);
-check('Parte de la oleada arranca como precipitador (modo 2) y parte como perseguidor', ola.some((e) => e.mode === 2) && ola.some((e) => e.mode === 1), `rush=${ola.filter((e) => e.mode === 2).length}`);
 check('La oleada está cerca del jugador', ola.every((e) => G.vec.dist(e.x, e.y, game.player.x, game.player.y) < 1600));
 check('Hay punto de control en la oleada', game.mission.checkpoint && game.mission.checkpoint.index === game.mission.index);
 game.player.takeDamage(1e12, game, false); step(70);

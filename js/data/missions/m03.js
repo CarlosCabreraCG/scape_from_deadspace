@@ -8,7 +8,7 @@ G.data.waveSets = G.data.waveSets || {};
 
 G.data.maps.obregon = {
   w: 12000, h: 12000, seed: 404,
-  start: { x: 1200, y: 10800 },
+  start: { x: 11400, y: 10900 },   // lejos del Obregon: la introducción de Ofelia suena entera durante el vuelo
   radar: true,
   wildEnemies: false,   // solo las oleadas del guion: así los diálogos de cada parada suenan sin hostiles encima
   asteroids: { count: 420, clusters: 12, minR: 16, maxR: 80 },

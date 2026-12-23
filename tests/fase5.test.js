@@ -42,13 +42,16 @@ check('Equipar la Lanza', pr.equip('lanza') && pr.data.currentShip === 'lanza');
 check('No se equipa una nave que no tienes', !pr.equip('aurora') && pr.data.currentShip === 'lanza');
 
 console.log('--- Mejoras ---');
-check('Coste del nivel 1 = upgradeBase', pr.upgradeCost('lanza', 'weapons') === G.data.ships.lanza.upgradeBase);
+pr.data.research = 6;
+check('Armamento pide créditos e investigación', pr.upgradeCost('lanza', 'weapons').credits === G.data.ships.lanza.upgradeBase && pr.upgradeCost('lanza', 'weapons').research === G.data.ships.lanza.researchBase);
+check('Casco y arsenal solo créditos; sistemas solo investigación', pr.upgradeCost('lanza', 'hull').research === 0 && pr.upgradeCost('lanza', 'arsenal').research === 0 && pr.upgradeCost('lanza', 'systems').credits === 0);
+check('La Vigía no admite mejora de escudo ni de arsenal', pr.upgradeCost('vigia', 'shield') === null && pr.upgradeCost('vigia', 'arsenal') === null);
 check('Comprar Armamento 1', pr.buyUpgrade('lanza', 'weapons') && pr.upgradesOf('lanza').weapons === 1 && pr.credits === 0);
 check('Sin créditos no se mejora', !pr.buyUpgrade('lanza', 'hull'));
 pr.data.credits = 1e6;
 for (let i = 0; i < 5; i++) pr.buyUpgrade('lanza', 'hull');
 check('Máximo 3 niveles', pr.upgradesOf('lanza').hull === 3 && pr.upgradeCost('lanza', 'hull') === null);
-check('Coste creciente (×1, ×2, ×3,5)', G.data.upgradeCost('lanza', 2) === 600 && G.data.upgradeCost('lanza', 3) === 1050);
+check('Coste creciente (×1, ×2, ×3,5)', G.data.upgradeCost('lanza', 'weapons', 2).credits === 600 && G.data.upgradeCost('lanza', 'weapons', 3).credits === 1050);
 pr.data.credits = 0; pr.save();
 
 console.log('--- Recargar la página ---');
@@ -60,17 +63,17 @@ const bad = G.Save.memoryStorage(); bad.setItem(G.Save.KEY, '{esto no es json');
 check('Un guardado corrupto empieza de cero', new G.Progress(bad).data.ships.join() === 'vigia');
 const old = G.Save.memoryStorage(); old.setItem(G.Save.KEY, JSON.stringify({ credits: 42, ships: ['vigia', 'cefiro'] }));
 const po = new G.Progress(old);
-check('Un guardado antiguo se completa con los campos nuevos', po.credits === 42 && po.owns('cefiro') && po.data.options.difficulty === 'normal' && po.data.fragments.colmena === 0);
+check('Un guardado antiguo se completa con los campos nuevos', po.credits === 42 && po.owns('cefiro') && po.data.options.difficulty === 'normal' && po.plans('ship:colmena') === 0);
 
 console.log('--- Efecto de las mejoras en la nave ---');
 const base = new G.PlayerShip('lanza');
-let s = new G.PlayerShip('lanza', 0, 0, { weapons: 2, hull: 3, engines: 1, systems: 2 });
+let s = new G.PlayerShip('lanza', 0, 0, { weapons: 2, hull: 3, engines: 1, systems: 2, arsenal: 2 });
 check('Armamento 2: daño ×1,30', Math.abs(s.dmgMult - 1.3) < 1e-9);
 check('Casco 3: +45 % de casco y +9 % de resistencia', s.hullMax === Math.round(110 * 1.45) && s.hull === s.hullMax && Math.abs(s.resist - 0.14) < 1e-9, `casco=${s.hullMax}`);
 check('Motores 1: +7 % velocidad y +10 % aceleración', Math.abs(s.maxSpeed - base.maxSpeed * 1.07) < 1e-9 && Math.abs(s.accel - base.accel * 1.1) < 1e-9);
-check('Sistemas 2: enfriamiento ×0,8 y +4 misiles', Math.abs(s.cdMult - 0.8) < 1e-9 && s.missileAmmoMax === 12 && s.missileAmmo === 12);
-s = new G.PlayerShip('colmena', 0, 0, { systems: 3 });
-check('Sistemas 3 en la Colmena: 7 vants desplegados', s.drones.max === 7 && s.drones.count === 7);
+check('Sistemas 2: enfriamiento ×0,8; Arsenal 2: +4 misiles', Math.abs(s.cdMult - 0.8) < 1e-9 && s.missileAmmoMax === 12 && s.missileAmmo === 12);
+s = new G.PlayerShip('colmena', 0, 0, null, { type: 'avispa', count: 5 });
+check('La Colmena despliega los vants equipados', s.drones.max === 5 && s.drones.count === 5);
 s = new G.PlayerShip('umbral', 0, 0, { systems: 1 });
 s.cd.teleport = 0; s.angle = 0; G.Abilities.teleport(s, { map: null, blocksTeleport: () => false, detachParasites() {}, particles: new G.Particles(), time: 0 });
 check('El enfriamiento del salto baja un 10 %', Math.abs(s.cd.teleport - 5.4) < 1e-9, `cd=${s.cd.teleport}`);
@@ -82,7 +85,7 @@ check('2 fragmentos: la Colmena sigue bloqueada', pr.shipState('colmena') === 'l
 check('El códice registra las bajas (el Strain frenético cuenta como Espina)', pr.data.codex.strain === 3 && pr.data.codex.espina === 1 &&
   b.newCodex.includes('strain') && b.newCodex.includes('espina'));
 b = pr.bankSortie({ credits: 0, inventory: { planoColmena: 5 }, killsByType: { strain: 1 } });
-check('3 fragmentos: la Colmena se puede comprar', pr.shipState('colmena') === 'buyable' && pr.data.fragments.colmena === 3);
+check('3 fragmentos: la Colmena se puede comprar', pr.shipState('colmena') === 'buyable' && pr.plans('ship:colmena') === 3);
 check('Una entrada ya vista no es nueva', !b.newCodex.includes('strain') && pr.data.codex.strain === 4);
 
 console.log('--- Recompensas especiales ---');
@@ -110,9 +113,9 @@ storage = G.Save.memoryStorage();
 const step = (app, n = 1) => { for (let i = 0; i < n; i++) { app.update(1 / 60); pressedOnce.clear(); mousePr.fill(false); input.wheel = 0; } };
 const click = (app, label) => {
   const scr = app.screen === 'mission' ? G.Screens.pause : G.Screens[app.screen];
-  const w = scr.layout(app, cam).find((x) => x.label === label);
+  const w = scr.layout(app, app.ui()).find((x) => x.label === label);
   if (!w) return false;
-  input.mouse.x = w.x + w.w / 2; input.mouse.y = w.y + w.h / 2; mousePr[0] = true; step(app);
+  const s = G.UI.scale; input.mouse.x = (w.x + w.w / 2) * s; input.mouse.y = (w.y + w.h / 2) * s; mousePr[0] = true; step(app);
   return true;
 };
 let app = new G.App(input, cam, storage);
@@ -133,12 +136,12 @@ check('VOLVER AL HANGAR termina la salida', click(app, 'VOLVER AL HANGAR') && ap
 check('Se cobran los dos intentos (4 + 2 créditos) y el códice', app.result.credits === 6 && app.progress.credits === 6 &&
   app.result.newCodex.length === 2 && app.result.kills === 2, `cr=${app.result.credits}`);
 check('CONTINUAR vuelve al hangar', click(app, 'CONTINUAR') && app.screen === 'hangar');
-app.progress.data.credits = 1500; app.progress.completeMission('m01');
+app.progress.data.credits = 1500; app.progress.data.research = 100; app.progress.completeMission('m01');
 app.setTab('ships'); app.sel.ship = 'lanza';
-check('Comprar en la pestaña NAVES', click(app, 'COMPRAR · 1500 cr') && app.progress.owns('lanza'));
+check('Comprar en la pestaña NAVES', click(app, 'COMPRAR · 1500 cr + 10 PI') && app.progress.owns('lanza'));
 check('…y EQUIPAR', click(app, 'EQUIPAR') && app.progress.data.currentShip === 'lanza');
 app.setTab('upgrades');
-check('Mejorar en la pestaña MEJORAS', click(app, `MEJORAR · ${G.data.upgradeCost('lanza', 1)} cr`) &&
+check('Mejorar en la pestaña MEJORAS', click(app, `MEJORAR · ${G.data.costText(G.data.upgradeCost('lanza', 'weapons', 1))}`) &&
   Object.values(app.progress.upgradesOf('lanza')).reduce((a, n) => a + n, 0) === 1);
 app.setTab('options');
 check('Dificultad en OPCIONES', click(app, 'Difícil ×1.3') && app.progress.options.difficulty === 'hard');

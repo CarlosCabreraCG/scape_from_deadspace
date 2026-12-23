@@ -3,6 +3,7 @@ G.PlayerWeapons = {
   // Dispara todos los cañones de la nave en la dirección `ship.angle`.
   fireCannons(ship, game) {
     G.Audio.play('laser', 0.05);
+    if (ship.sys.link) return this.fireLink(ship, game);
     const w = G.data.weapons.laserCannon;
     const layout = G.data.cannonLayouts[ship.cannons] || G.data.cannonLayouts[1];
     const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle);
@@ -28,7 +29,7 @@ G.PlayerWeapons = {
     } else {
       ship.missileReloadT = 0;
     }
-    if (!game.input.down(G.Keys.code('missile')) || ship.missilesLocked || ship.cd.missile > 0 || ship.missileAmmo <= 0 || ship.emp) return;
+    if (!game.input.down(G.Keys.code('missile')) || ship.cd.missile > 0 || ship.missileAmmo <= 0 || ship.emp) return;
 
     // Objetivo: el enemigo más cercano al cursor (dentro del alcance desde la nave).
     const mx = game.input.mouse.worldX, my = game.input.mouse.worldY;
@@ -47,24 +48,96 @@ G.PlayerWeapons = {
     ship.cd.missile = W.interval;
   },
 
-  // Torreta automática: gira hacia el enemigo a su alcance más cercano al punto de apuntado y dispara si está alineada.
+  // Disparo de enlace: un proyectil lento de cadencia que, al impactar, encadena (ver chain).
+  fireLink(ship, game) {
+    const L = G.data.weapons.link;
+    const x = ship.x + Math.cos(ship.angle) * 16, y = ship.y + Math.sin(ship.angle) * 16;
+    const b = game.projectiles.spawn(x, y, ship.angle, L.projSpeed, L.dmg * ship.dmgMult, L.range, L.radius, L.color, G.TEAM_PLAYER, L.length);
+    b.ignoreAttached = true;
+    b.link = ship;
+  },
+
+  // Desde el primer alcanzado salta siempre al enemigo sin enlazar más cercano (el último puede quedar lejos del primero).
+  // Todos reciben el disparo y quedan enlazados: el daño que reciba uno pasa en parte a los demás.
+  chain(first, b, game) {
+    const L = G.data.weapons.link, ship = b.link;
+    const max = L.count + L.countPerLevel * ship.upgrades.weapons;
+    const group = [first];
+    for (let from = first; group.length < max;) {
+      let next = null, best = L.jump;
+      for (const e of game.enemies) {
+        if (!e.alive || e.ghost || e.attached || e.rock || e.def.noHit || group.includes(e)) continue;
+        const d = G.vec.dist(from.x, from.y, e.x, e.y) - e.radius;
+        if (d < best && !(e.shells && G.Boss.covered(e, from.x, from.y, e.x, e.y, 1))) { best = d; next = e; }
+      }
+      if (!next) break;
+      group.push(next);
+      from = next;
+    }
+    const link = { group, until: game.time + L.duration, share: L.share };
+    const dmg = group.length === 1 ? b.dmg * L.soloMult : b.dmg;   // sin saltos, toda la energía a uno
+    for (const e of group) { e.takeDamage(dmg, game, true); e.link = link; }
+    ship.links = { group, until: link.until, game };
+  },
+
+  // Efectos en coordenadas del mundo: líneas del enlace y pozo de gravedad.
+  drawEffects(ctx, ship) {
+    const K = ship.links;
+    if (K && K.game.time < K.until) {
+      const alive = K.group.filter((e) => e.alive);
+      ctx.strokeStyle = 'rgba(102,240,255,0.65)'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      alive.forEach((e, i) => {
+        if (!i) return ctx.moveTo(e.x, e.y);
+        const a = alive[i - 1];
+        ctx.lineTo((a.x + e.x) / 2 + G.util.rand(-9, 9), (a.y + e.y) / 2 + G.util.rand(-9, 9));
+        ctx.lineTo(e.x, e.y);
+      });
+      ctx.stroke();
+    }
+    const v = ship.vortex;
+    if (!v) return;
+    const R = G.data.abilities.vortex.radius;
+    ctx.save();
+    ctx.translate(v.x, v.y);
+    ctx.fillStyle = 'rgba(120,70,220,0.10)';
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(190,150,255,0.75)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const a = v.t * 7 + i * Math.PI / 2;
+      ctx.beginPath(); ctx.arc(0, 0, 18 + i * 14, a, a + 2.2); ctx.stroke();
+    }
+    ctx.fillStyle = '#12061f';
+    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  },
+
+  // Posición de la torreta i de n respecto al centro, en el marco de la nave.
+  turretOffset(i, n) {
+    if (n <= 1) return { x: 0, y: 0 };
+    const O = [[0, -9], [0, 9], [-8, 0], [7, 0]][i] || [0, 0];
+    return { x: O[0], y: O[1] };
+  },
+
+  // Torretas automáticas: cada una gira hacia el enemigo a su alcance más cercano al punto de apuntado y dispara si
+  // está alineada. Con varias, se reparten objetivos distintos mientras los haya.
   updateTurret(ship, dt, game) {
-    const W = G.data.weapons.turret, U = G.util;
-    ship.turretCd = Math.max(0, ship.turretCd - dt);
-    const m = game.input.mouse;
-    let target = null, best = Infinity;
-    for (const e of game.enemies) {
-      if (!e.alive || e.def.noHit) continue;
-      if (G.vec.dist(ship.x, ship.y, e.x, e.y) - e.radius >= W.range) continue;
-      const d = G.vec.dist(m.worldX, m.worldY, e.x, e.y);
-      if (d < best) { best = d; target = e; }
-    }
-    const desired = target ? Math.atan2(target.y - ship.y, target.x - ship.x) : ship.angle;
-    ship.turretAngle = U.turnTowards(ship.turretAngle, desired, W.turnRate * U.DEG * dt);
-    if (target && ship.turretCd <= 0 && Math.abs(U.angleDiff(ship.turretAngle, desired)) < W.fireCone * U.DEG) {
-      const x = ship.x + Math.cos(ship.turretAngle) * 9, y = ship.y + Math.sin(ship.turretAngle) * 9;
-      game.projectiles.spawn(x, y, ship.turretAngle, W.projSpeed, W.dmg * ship.dmgMult, W.range, W.radius, W.color, G.TEAM_PLAYER, W.length);
-      ship.turretCd = 1 / W.rate;
-    }
+    const W = G.data.weapons.turret, U = G.util, m = game.input.mouse;
+    const near = game.enemies
+      .filter((e) => e.alive && !e.def.noHit && G.vec.dist(ship.x, ship.y, e.x, e.y) - e.radius < W.range)
+      .sort((a, b) => G.vec.dist(m.worldX, m.worldY, a.x, a.y) - G.vec.dist(m.worldX, m.worldY, b.x, b.y));
+    const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle);
+    ship.turrets.forEach((t, i) => {
+      t.cd = Math.max(0, t.cd - dt);
+      const target = near.length ? near[i % near.length] : null;
+      const o = this.turretOffset(i, ship.turrets.length);
+      const tx = ship.x + ca * o.x - sa * o.y, ty = ship.y + sa * o.x + ca * o.y;
+      const desired = target ? Math.atan2(target.y - ty, target.x - tx) : ship.angle;
+      t.angle = U.turnTowards(t.angle, desired, W.turnRate * U.DEG * dt);
+      if (target && t.cd <= 0 && Math.abs(U.angleDiff(t.angle, desired)) < W.fireCone * U.DEG) {
+        game.projectiles.spawn(tx + Math.cos(t.angle) * 9, ty + Math.sin(t.angle) * 9, t.angle, W.projSpeed, W.dmg * ship.dmgMult, W.range, W.radius, W.color, G.TEAM_PLAYER, W.length);
+        t.cd = 1 / W.rate;
+      }
+    });
   },
 };
