@@ -5,6 +5,7 @@
 window.G = window.G || {};
 
 G.dev = false;
+G.devUnlimited = false;
 
 G.util = {
   clamp(v, min, max) { return v < min ? min : v > max ? max : v; },
@@ -380,12 +381,15 @@ G.Input = class {
 //   input.setKey(code,on) · input.pulse(code) · input.setButton(b,on)
 G.Touch = {
   active: false,
+  mobile: false,                     // el puntero principal es un dedo (móvil/tableta); un portátil con pantalla táctil no cuenta
   cfg: {
     edgeIn: 0.9, edgeOut: 0.8,       // histéresis del borde (fracción del radio)
     dashRepeat: 0.28,                // s entre mini-impulsos mientras se mantiene en el borde
     dashTurn: 60,                    // grados de cambio de dirección que disparan otro impulso inmediato
+    dragRow: 26,                     // px de arrastre por fila en las listas de los menús
     tapTime: 0.3, tapDist: 20,       // toque corto = Enter
-    zoneFrac: 0.6,                   // los joysticks solo nacen en el 60 % inferior
+    joyR: 84, knobR: 30,             // radio de los joysticks y de su pomo (× escala s)
+    grab: 1.35,                      // se agarra tocando hasta a este múltiplo del radio
   },
 
   input: null, canvas: null, forceMouse: false,
@@ -400,12 +404,43 @@ G.Touch = {
   init(input, canvas, app) {
     this.input = input; this.canvas = canvas; this.app = app;
     this.forceMouse = /[?&]touch\b/.test(location.search);
-    if (this.forceMouse) this.active = true;
+    this.mobile = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    if (this.forceMouse || this.mobile) this.active = true;
+    // Sin la barra del navegador: pantalla completa al primer toque (los navegadores exigen un gesto). Instalado como app ya viene así.
+    window.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') this.goFull(); });
     const on = (t, f) => canvas.addEventListener(t, f, { passive: false });
     on('pointerdown', (e) => this.down(e));
     on('pointermove', (e) => this.move(e));
     on('pointerup', (e) => this.up(e));
     on('pointercancel', (e) => this.up(e));
+  },
+
+  goFull() {
+    const el = document.documentElement;
+    if (!this.mobile || document.fullscreenElement || !el.requestFullscreen) return;
+    if (window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) return;
+    try {
+      const p = el.requestFullscreen({ navigationUI: 'hide' });
+      if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => { /* no permitido: se sigue igual */ });
+    } catch (_) { /* nada */ }
+  },
+
+  // Textos del guion que citan teclas, dichos para el control táctil.
+  words: [
+    [/Mueve la nave con W, A, S y D\. Apuntas con el ratón/, 'Mueve la nave con el joystick izquierdo. Apuntas con el derecho'],
+    [/use click derecho para disparar/, 'use el joystick derecho para disparar'],
+    [/Utiliza SHIFT para/, 'Empuja el joystick izquierdo hasta el borde para'],
+    [/R activa su ataque/, 'El botón VANT activa su ataque'],
+    [/al cursor/, 'a donde apuntes'],
+    [/con R\)/, 'con VANT)'],
+    [/\(C\)/, '(botón ASIL)'],
+    [/\(F\)/g, '(SCAN)'],
+    [/con F\b/g, 'con SCAN'],
+  ],
+  text(t) {
+    if (!this.active || typeof t !== 'string') return t;
+    for (const [a, b] of this.words) t = t.replace(a, b);
+    return t;
   },
 
   // ¿Hay que gestionar el toque? (solo en misión jugando o en pantalla de fin)
@@ -415,12 +450,21 @@ G.Touch = {
   },
   over() { const g = this.app.game; return g.state === 'dead' || g.state === 'won' || g.state === 'failed'; },
 
+  // Centro fijo de cada joystick (izquierdo = movimiento).
+  home(left) {
+    const s = this.s, R = this.cfg.joyR * s, m = 22 * s + R;
+    return { x: left ? m : this.W - m, y: this.H - 14 * s - R };
+  },
+
   pos(e) { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; },
 
   down(e) {
     if (e.pointerType === 'mouse' && !this.forceMouse) return;
     this.active = true;
-    if (!this.handling()) return;           // menús: el navegador sintetiza el ratón
+    if (!this.handling()) {                 // menús: el navegador sintetiza el ratón; aquí solo se mira si arrastra (listas)
+      this.ptrs.set(e.pointerId, { id: e.pointerId, role: 'menu', y: this.pos(e).y });
+      return;
+    }
     e.preventDefault();
     try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* nada */ }
     const p = this.pos(e);
@@ -429,18 +473,22 @@ G.Touch = {
     const b = this.btnAt(p.x, p.y);
     if (b) { P.role = 'btn'; P.btn = b; this.pressBtn(b); return; }
     if (this.over()) return;                // fin de partida: cualquier toque = Enter (al soltar)
-    if (p.y > this.H * (1 - this.cfg.zoneFrac)) {
-      const left = p.x < this.W / 2;
-      if (left && !this.L) { P.role = 'move'; this.L = { id: e.pointerId, cx: p.x, cy: p.y, dx: 0, dy: 0, edge: false }; }
-      else if (!left && !this.R) { P.role = 'aim'; this.R = { id: e.pointerId, cx: p.x, cy: p.y, dx: 0, dy: 0, edge: false }; }
-    }
+    // Joysticks fijos (como Shadow Fight): se agarran tocando cerca de su base.
+    const hl = this.home(true), hr = this.home(false), R = this.cfg.joyR * this.s * this.cfg.grab;
+    if (!this.L && Math.hypot(p.x - hl.x, p.y - hl.y) <= R) { P.role = 'move'; this.L = { id: e.pointerId, cx: hl.x, cy: hl.y, dx: 0, dy: 0, edge: false }; }
+    else if (!this.R && Math.hypot(p.x - hr.x, p.y - hr.y) <= R) { P.role = 'aim'; this.R = { id: e.pointerId, cx: hr.x, cy: hr.y, dx: 0, dy: 0, edge: false }; }
   },
 
   move(e) {
     const P = this.ptrs.get(e.pointerId);
     if (!P) return;
-    e.preventDefault();
     const p = this.pos(e);
+    if (P.role === 'menu') {                // arrastrar = rueda: una fila cada `dragRow` px (los menús avanzan 2 filas por unidad)
+      const n = Math.trunc((P.y - p.y) / this.cfg.dragRow);
+      if (n) { this.input.wheel += n / 2; P.y -= n * this.cfg.dragRow; }
+      return;
+    }
+    e.preventDefault();
     P.x = p.x; P.y = p.y;
   },
 
@@ -452,9 +500,10 @@ G.Touch = {
     if (P.role === 'move') { this.L = null; inp.touchMove = null; this.dashAng = null; }
     else if (P.role === 'aim') { this.R = null; this.stopFire(); }
     else if (P.role === 'btn') P.btn.down = false;
-    if (P.role === 'tap' || P.role === 'aim' || P.role === 'move') {
+    // Toque corto fuera de los joysticks y botones = Enter (pasa el diálogo).
+    if (P.role === 'tap' && this.handling()) {
       const short = this.now - P.t0 < this.cfg.tapTime && Math.hypot(P.x - P.sx, P.y - P.sy) < this.cfg.tapDist;
-      if (this.handling() && (this.over() || (short && P.sy < this.H * (1 - this.cfg.zoneFrac)))) inp.pulse('Enter');
+      if (this.over() || short) inp.pulse('Enter');
     }
   },
 
@@ -479,22 +528,35 @@ G.Touch = {
     const B = [];
     const add = (id, label, x, y, r, fn, extra) => B.push(Object.assign({ id, label, x, y, r: r * s, fn, down: false, cd: 0, on: false }, extra));
     if (this.over()) {
-      add('exit', 'Salir', W / 2, H * 0.75, 38, () => this.input.pulse('Escape'));
+      add('exit', 'Salir', W / 2, H - 50 * s, 38, () => this.input.pulse('Escape'));
       return B;
     }
-    add('pause', 'II', W - 28 * s, 28 * s, 20, () => this.input.pulse('Escape'));
-    add('map', 'MAPA', W - 74 * s, 28 * s, 20, () => this.input.pulse(K.code('map')));
-    const aimX = W * 0.78, aimY = H * (1 - this.cfg.zoneFrac / 2);
-    if (ship && ship.drones) add('drones', 'VANT', aimX, aimY - (60 + 70 + 30) * s, 30, () => this.input.pulse(K.code('drones')), { on: ship.drones.auto });
-    // columna de botones junto al borde derecho, bajo los pequeños
-    let y = 90 * s; const x = W - 36 * s, step = 70 * s;
-    const col = (id, label, code, cd) => { add(id, label, x, y, 30, () => this.input.pulse(code), { cd }); y += step; };
-    col('scan', 'SCAN', K.code('scan'), 0);
-    if (sys.teleport) col('teleport', 'SALTO', K.code('teleport'), ship.cd.teleport > 0 ? 1 : 0);
-    if (sys.activeShield) col('shield', 'ESCUDO', K.code('shield'), ship.cd.shield > 0 ? 1 : 0);
-    if (sys.ram || sys.nova || sys.tesla || sys.vortex) col('special', sys.ram ? 'BALA' : sys.nova ? 'NOVA' : sys.tesla ? 'TESLA' : 'POZO', K.code('shield'), ship.cd.special > 0 ? 1 : 0);
-    if (g.asil && g.asil.unlocked) col('asil', 'ASIL', K.code('asil'), g.asil.cd > 0 && !g.asil.present ? 1 : 0);
+    // Arriba a la derecha: el radar (tocarlo abre el mapa grande) y la pausa a su izquierda.
+    const k = G.HUD.k || 1, mr = G.Minimap.R * k, mm = G.Minimap.margin * k;
+    add('map', g.bigMap ? 'CERRAR' : '', W - mm - mr, mm + mr, mr / s, () => this.input.pulse(K.code('map')), { ghost: !g.bigMap });
+    add('pause', 'II', W - mm - 2 * mr - 32 * s, mm + 20 * s, 20, () => this.input.pulse('Escape'));
+    if (g.bigMap) return B;
+    // Botones en arco alrededor del joystick derecho, de arriba a la izquierda. Un dedo que ya empuja el joystick no los pulsa.
+    const hr = this.home(false), arc = (this.cfg.joyR + 44) * s;
+    let ang = -58;
+    const put = (id, label, code, secs, extra) => {
+      const a = ang * Math.PI / 180; ang -= 30;
+      add(id, label, hr.x + Math.cos(a) * arc, hr.y + Math.sin(a) * arc, 27, () => this.input.pulse(code), Object.assign({ cd: Math.ceil(Math.max(0, secs || 0)) }, extra));
+    };
+    put('scan', 'SCAN', K.code('scan'), g.scanner && g.scanner.cd);
+    if (ship && ship.drones) put('drones', 'VANT', K.code('drones'), 0, { on: ship.drones.auto, sub: `${ship.drones.count}/${ship.drones.max}` });
+    if (sys.teleport) put('teleport', 'SALTO', K.code('teleport'), ship.cd.teleport);
+    if (sys.activeShield) put('shield', 'ESCUDO', K.code('shield'), ship.cd.shield);
+    if (sys.ram || sys.nova || sys.tesla || sys.vortex) put('special', sys.ram ? 'BALA' : sys.nova ? 'NOVA' : sys.tesla ? 'TESLA' : 'POZO', K.code('shield'), ship.cd.special);
+    if (g.asil && g.asil.unlocked) put('asil', 'ASIL', K.code('asil'), g.asil.present ? 0 : g.asil.cd, { on: g.asil.present, sub: g.asil.present && isFinite(g.asil.t) ? `${Math.ceil(g.asil.t)} s` : '' });
     return B;
+  },
+  // Hueco horizontal libre (px CSS) entre los controles en los `h` px de abajo: ahí va el cuadro de diálogo.
+  band(h) {
+    const s = this.s, R = this.cfg.joyR * s, top = this.H - h;
+    let x1 = this.home(false).x - R;
+    for (const b of this.btns) if (b.y + b.r > top) x1 = Math.min(x1, b.x - b.r);
+    return { x0: this.home(true).x + R + 10 * s, x1: x1 - 10 * s };
   },
   btnAt(x, y) {
     this.layoutNow();
@@ -520,13 +582,13 @@ G.Touch = {
     const game = app.game, ship = game.player;
     if (!inp.touchAim && ship) inp.touchAim = { x: Math.cos(ship.angle || 0), y: Math.sin(ship.angle || 0) };
     this.btns = this.layout();
-    const c = this.cfg, R = 60 * this.s;
+    const c = this.cfg, R = c.joyR * this.s;
 
     // Joystick izquierdo: movimiento + dash en el borde
     if (this.L) {
       const P = this.ptrs.get(this.L.id);
       let dx = P.x - this.L.cx, dy = P.y - this.L.cy, d = Math.hypot(dx, dy);
-      if (d > R) { const k = R / d; this.L.cx = P.x - dx * k; this.L.cy = P.y - dy * k; dx *= k; dy *= k; d = R; }   // la base sigue al dedo
+      if (d > R) { const k = R / d; dx *= k; dy *= k; d = R; }
       this.L.dx = dx; this.L.dy = dy;
       const f = d / R;
       inp.touchMove = f < 0.08 ? { x: 0, y: 0 } : { x: dx / R, y: dy / R };
@@ -551,7 +613,7 @@ G.Touch = {
     if (this.R) {
       const P = this.ptrs.get(this.R.id);
       let dx = P.x - this.R.cx, dy = P.y - this.R.cy, d = Math.hypot(dx, dy);
-      if (d > R) { const k = R / d; this.R.cx = P.x - dx * k; this.R.cy = P.y - dy * k; dx *= k; dy *= k; d = R; }
+      if (d > R) { const k = R / d; dx *= k; dy *= k; d = R; }
       this.R.dx = dx; this.R.dy = dy;
       if (d > 6 * this.s) inp.touchAim = { x: dx / d, y: dy / d };
       if (!this.fireOn) { this.fireOn = true; inp.setButton(0, true); }
@@ -567,35 +629,44 @@ G.Touch = {
 
   // ---- Dibujo ----
   draw(ctx, app, camera) {
-    if (!this.active || app.screen !== 'mission') return;
-    const s = this.s, R = 60 * s, W = camera.viewW, H = camera.viewH, g = app.game;
+    if (!this.active || app.screen !== 'mission' || app.game.state === 'paused') return;
+    const s = this.s, R = this.cfg.joyR * s, W = camera.viewW, H = camera.viewH, g = app.game;
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const ring = (x, y, r, a, lw, col) => { ctx.globalAlpha = a; ctx.strokeStyle = col || '#9fe8ff'; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.stroke(); };
-    if (!this.over()) {
-      const zy = H * (1 - this.cfg.zoneFrac / 2);
-      if (!this.L) ring(W * 0.22, zy, R, 0.15, 2);
-      if (!this.R) ring(W * 0.78, zy, R, 0.15, 2);
-      for (const J of [this.L, this.R]) {
-        if (!J) continue;
-        ring(J.cx, J.cy, R, J.edge ? 0.9 : 0.35, J.edge ? 5 : 2, J.edge ? '#ffd166' : '#9fe8ff');
+    if (!this.over() && !g.bigMap) {
+      const items = G.HUD.abilityList(g);
+      for (const left of [true, false]) {
+        const h = this.home(left), J = (left ? this.L : this.R) || { cx: h.x, cy: h.y, dx: 0, dy: 0, edge: false };
+        ctx.globalAlpha = 0.12; ctx.fillStyle = '#9fe8ff'; ctx.beginPath(); ctx.arc(J.cx, J.cy, R, 0, 6.2832); ctx.fill();
+        ring(J.cx, J.cy, R, J.edge ? 0.9 : 0.4, J.edge ? 5 : 2, J.edge ? '#ffd166' : '#9fe8ff');
         ctx.globalAlpha = 0.5; ctx.fillStyle = '#9fe8ff';
-        ctx.beginPath(); ctx.arc(J.cx + J.dx, J.cy + J.dy, 22 * s, 0, 6.2832); ctx.fill();
+        ctx.beginPath(); ctx.arc(J.cx + J.dx, J.cy + J.dy, this.cfg.knobR * s, 0, 6.2832); ctx.fill();
+        // Lo que se dispara al empujar hasta el borde (impulsos o misiles), con sus cargas o segundos.
+        const it = items.find((q) => (left ? /^(IMPULSO|BOOST)/ : /^(MISIL|RAYO)/).test(q.label));
+        if (it) {
+          ctx.globalAlpha = it.blocked || it.frac < 1 ? 0.45 : 0.9; ctx.fillStyle = it.blocked ? '#ff8a8a' : '#e8f6ff';
+          ctx.font = `bold ${Math.round(11 * s)}px sans-serif`;
+          ctx.fillText(it.label + (it.secs ? ` · ${it.secs} s` : ''), J.cx, J.cy + R * 0.72);
+        }
       }
     }
     ctx.font = `bold ${Math.round(11 * s)}px sans-serif`;
     for (const b of this.btns) {
+      if (b.ghost) continue;   // el radar ya lo dibuja el HUD
       ctx.globalAlpha = b.cd ? 0.25 : b.down ? 0.9 : 0.55;
       ctx.fillStyle = b.on ? '#1f7a5a' : '#0b1626';
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.2832); ctx.fill();
       ring(b.x, b.y, b.r, b.cd ? 0.3 : 0.8, 2, b.on ? '#8fffe0' : '#9fe8ff');
       ctx.globalAlpha = b.cd ? 0.4 : 1; ctx.fillStyle = '#e8f6ff';
-      ctx.fillText(b.id === 'drones' ? (b.on ? 'VANT ON' : 'VANT') : b.label, b.x, b.y);
+      const sub = b.cd ? `${b.cd} s` : b.sub;
+      ctx.fillText(b.label, b.x, b.y - (sub ? 6 * s : 0));
+      if (sub) ctx.fillText(sub, b.x, b.y + 8 * s);
     }
     if (this.over() && g.deadT > 1) {
       ctx.globalAlpha = 0.5 + 0.4 * Math.sin(this.now * 4); ctx.fillStyle = '#fff';
       ctx.font = `bold ${Math.round(16 * s)}px sans-serif`;
-      ctx.fillText('Toca para continuar', W / 2, H * 0.62);
+      ctx.fillText(g.state === 'won' ? 'Toca para continuar' : 'Toca para reintentar', W / 2, H * 0.64);
     }
     ctx.restore();
   },
@@ -626,7 +697,9 @@ G.Camera = class {
     this.viewW = w;
     this.viewH = h;
     // Se ven ~1600 px de mundo a lo ancho; limitado para ventanas muy estrechas o muy anchas.
-    this.zoom = G.util.clamp(w / this.baseWorldWidth, 0.5, 2);
+    // En pantallas pequeñas (móvil en horizontal) se ve más mundo: todo se dibuja menos grande.
+    const small = Math.min(w, h) < 520;
+    this.zoom = small ? G.util.clamp(w / (this.baseWorldWidth * 1.35), 0.3, 2) : G.util.clamp(w / this.baseWorldWidth, 0.5, 2);
   }
 
   // Coloca la cámara de golpe (sin suavizado ni interpolación).
@@ -765,6 +838,9 @@ G.Save = {
   KEY: 'escapeFromDarkspace.save',
   VERSION: 1,
 
+  // El modo desarrollador guarda aparte: probar mejoras no toca la partida real.
+  key() { return G.devUnlimited ? this.KEY + '.dev' : this.KEY; },
+
   // Almacén en memoria: lo usan las pruebas y el navegador si localStorage no está disponible.
   memoryStorage() {
     const m = new Map();
@@ -788,7 +864,7 @@ G.Save = {
   },
 
   exists(storage) {
-    try { return !!storage.getItem(this.KEY); } catch (e) { return false; }
+    try { return !!(storage.getItem(this.key()) || storage.getItem(this.KEY)); } catch (e) { return false; }
   },
 
   // Carga el guardado y rellena lo que falte con los valores de una partida nueva.
@@ -796,7 +872,7 @@ G.Save = {
   load(storage) {
     const base = G.data.newSave();
     let raw = null;
-    try { raw = storage.getItem(this.KEY); } catch (e) { /* sin acceso */ }
+    try { raw = storage.getItem(this.key()); } catch (e) { /* sin acceso */ }
     if (!raw) return base;
     try {
       const d = JSON.parse(raw);
@@ -807,10 +883,11 @@ G.Save = {
     }
   },
 
+
   write(storage, data) {
     data.version = this.VERSION;
     try {
-      storage.setItem(this.KEY, JSON.stringify(data));
+      storage.setItem(this.key(), JSON.stringify(data));
       return true;
     } catch (e) {
       return false;
@@ -818,7 +895,7 @@ G.Save = {
   },
 
   clear(storage) {
-    try { storage.removeItem(this.KEY); } catch (e) { /* nada */ }
+    try { storage.removeItem(this.key()); } catch (e) { /* nada */ }
   },
 
   // Mezcla recursiva: los valores guardados sustituyen a los de base si son del mismo tipo;
@@ -952,12 +1029,16 @@ G.Audio = {
 // ---- js/data/ships.js ----
 // Naves del jugador (DISENO.md, sección 4). Solo datos, sin lógica.
 // systems: sistemas especiales de cada nave (ver G.data.abilities y G.data.weapons).
+//   missiles (guiados) · swarm (en grupo): las dos comparten cargas y se disparan a la vez · ray: true (rayo)
+//   hive: true (vants: reposición en la mitad de tiempo y bonus de vida y daño, línea 'hive') · turret: { base, upgrade }
 //   missiles: true · turret: true · boost: { duration } · teleport: true · activeShield: true
 //   ram: true (modo bala) · nova: true (explosión) · tesla: true (escudo proyectado), las tres en la tecla de especial (G.data.abilities)
 //   link: true (en vez de cañones, disparo que encadena enemigos: G.data.weapons.link) · vortex: true (especial) · deflect: probabilidad de repeler
 //   un disparo enemigo (deflectPerShield: extra por nivel de Escudo)
 //   turret: { perArsenal: n } suma n torretas por nivel de Arsenal · missileAmmo: munición propia · outline: silueta propia
-//   repairBot: true · drones: { deployTime } (tipo y cantidad: G.data.droneTypes) · dash: true | { charges } (mini-impulso con cargas, tecla de boost; `charges` sustituye las de abilities.dash)
+//   missiles: true | { wave, ammo, perUp, volleyUp } (wave = ráfaga en onda sin guiado; volleyUp = hasta 3 misiles guiados por disparo según Arsenal)
+//   dash: ... | { charges, boost } (boost = s de boost de velocidad al usarlo) · cannon (fuera de systems): { dmg, range } multiplicadores de los cañones
+//   repairBot: true (los vants no son un sistema: toda nave tiene su slot, G.data.droneTypes) · dash: true | { charges } (mini-impulso con cargas, tecla de boost; `charges` sustituye las de abilities.dash)
 G.data = G.data || {};
 
 // Tienda (Fase 5):
@@ -971,25 +1052,25 @@ G.data.ships = {
                systems: { dash: true }, price: 0, research: 0, upgradeBase: 100, researchBase: 4,
                desc: 'Nave de entrenamiento. Sencilla y barata de mejorar.' },
   lanza:     { name: 'Lanza',     hull: 110, shield: 30,  shieldRegen: 6,  resist: 0.05, maxSpeed: 290, accel: 520, turnRate: 540, cannons: 2, color: '#b4ff8f',
-               systems: { missiles: true, dash: { charges: 6 } }, price: 1500, research: 10, unlock: { mission: 'm01' }, upgradeBase: 300, researchBase: 6,
+               systems: { missiles: { volleyUp: true }, dash: { charges: 6 } }, price: 1500, research: 10, unlock: { mission: 'm01' }, upgradeBase: 300, researchBase: 6,
                desc: 'Caza de línea con lanzamisiles autoguiados y mini-impulsos (uno más que la Vigía).' },
   cefiro:    { name: 'Céfiro',    hull: 85,  shield: 30,  shieldRegen: 8,  resist: 0.00, maxSpeed: 360, accel: 750, turnRate: 720, cannons: 2, color: '#ffe38f',
-               systems: { boost: { duration: 2.5 } }, price: 2500, research: 25, unlock: { mission: 'm02' }, upgradeBase: 400, researchBase: 8,
-               desc: 'La más rápida. Poco casco, mucho motor y boost.' },
+               systems: { dash: { charges: 6, boost: 1.2 }, swarm: { ammo: 6, perUp: 3 } }, cannon: { dmg: 1.3, range: 1.4 }, price: 2500, research: 25, unlock: { mission: 'm02' }, upgradeBase: 400, researchBase: 8,
+               desc: 'La más rápida. Cada mini-impulso da un golpe de velocidad; ráfagas de misiles en grupo y cañones de mayor alcance y daño.' },
   centinela: { name: 'Centinela', hull: 170, shield: 60,  shieldRegen: 6,  resist: 0.15, maxSpeed: 230, accel: 380, turnRate: 360, cannons: 2, color: '#ffb08f',
-               systems: { turret: true }, price: 3500, research: 45, unlock: { mission: 'm03' }, upgradeBase: 550, researchBase: 10,
-               desc: 'Blindada y lenta. Una torreta automática cubre los flancos.' },
+               systems: { turret: true, missiles: true, dash: { charges: 4 } }, price: 3500, research: 45, unlock: { mission: 'm03' }, upgradeBase: 550, researchBase: 10,
+               desc: 'Blindada y lenta. Dos cañones, misiles y una torreta automática que cubre los flancos.' },
   umbral:    { name: 'Umbral',    hull: 110, shield: 40,  shieldRegen: 8,  resist: 0.05, maxSpeed: 300, accel: 560, turnRate: 600, cannons: 2, color: '#c99bff',
-               systems: { teleport: true, boost: { duration: 1.5 } }, price: 4000, research: 60, unlock: { mission: 'm03' }, upgradeBase: 600, researchBase: 12,
-               desc: 'Prototipo con salto corto basado en las partículas Axion.' },
+               systems: { ray: true, teleport: true, boost: { duration: 1.5 }, dash: { charges: 4 } }, price: 4000, research: 60, unlock: { mission: 'm03' }, upgradeBase: 600, researchBase: 12,
+               desc: 'Prototipo con salto corto y un rayo instantáneo de partículas Axion.' },
   colmena:   { name: 'Colmena',   hull: 140, shield: 50,  shieldRegen: 7,  resist: 0.10, maxSpeed: 260, accel: 460, turnRate: 450, cannons: 1, color: '#8fffe0',
-               systems: { drones: { deployTime: 6 }, repairBot: true }, price: 5500, research: 80, upgradeBase: 800, researchBase: 14,
-               desc: 'Nodriza ligera: vants y un bot de reparación.' },
+               systems: { turret: { base: 2, upgrade: 1 }, hive: true, repairBot: true, dash: { charges: 4 } }, price: 5500, research: 80, upgradeBase: 800, researchBase: 14,
+               desc: 'Nodriza: dos torretas, vants reforzados que se reponen el doble de rápido y bot de reparación.' },
   bastion:   { name: 'Bastión',   hull: 230, shield: 80,  shieldRegen: 8,  resist: 0.25, maxSpeed: 220, accel: 360, turnRate: 360, cannons: 3, color: '#ff8fa8',
-               systems: { missiles: true, activeShield: true, repairBot: true }, price: 7500, research: 110, unlock: { mission: 'm04' }, upgradeBase: 1000, researchBase: 16,
-               desc: 'Fortaleza volante con escudo activable y misiles.' },
+               systems: { missiles: true, swarm: true, activeShield: true, repairBot: true, dash: { charges: 3 } }, price: 7500, research: 110, unlock: { mission: 'm04' }, upgradeBase: 1000, researchBase: 16,
+               desc: 'Fortaleza volante con escudo activable, misiles guiados y en grupo.' },
   aurora:    { name: 'Aurora',    hull: 180, shield: 100, shieldRegen: 12, resist: 0.15, maxSpeed: 320, accel: 620, turnRate: 600, cannons: 3, color: '#f0f4ff',
-               systems: { missiles: true, teleport: true, drones: { deployTime: 6 }, activeShield: true },
+               systems: { missiles: true, teleport: true, activeShield: true, dash: { charges: 4 } },
                price: 12000, research: 180, unlock: { mission: 'm12' }, upgradeBase: 1500, researchBase: 20,
                desc: 'Regalo de Asil: tecnología humana y alienígena combinadas.' },
 
@@ -1014,8 +1095,8 @@ G.data.ships = {
 
 // Nombres legibles de los sistemas (HUD / tienda).
 G.data.systemNames = {
-  missiles: 'Misiles', turret: 'Torreta', boost: 'Boost', teleport: 'Teletransporte',
-  activeShield: 'Escudo activo', repairBot: 'Bot de reparación', drones: 'Vants', dash: 'Impulso',
+  missiles: 'Misil guiado', swarm: 'Misiles en grupo', ray: 'Rayo', hive: 'Enjambre', turret: 'Torreta', boost: 'Boost', teleport: 'Teletransporte',
+  activeShield: 'Escudo activo', repairBot: 'Bot de reparación', dash: 'Impulso',
   ram: 'Modo bala', nova: 'Explosión', tesla: 'Escudo eléctrico', link: 'Disparo de enlace', vortex: 'Vórtice',
 };
 
@@ -1041,24 +1122,42 @@ G.data = G.data || {};
 
 G.data.upgrades = {
   maxLevel: 3,
-  costMult: [1, 2, 3.5],   // coste del nivel 1, 2 y 3 = base de la nave × esto
-  order: ['weapons', 'hull', 'shield', 'engines', 'arsenal', 'systems'],
+  costMult: [1, 2, 3.5, 5],   // coste del nivel 1, 2, 3 (y 4, en las líneas con `max`) = base de la nave × esto
+  order: ['weapons', 'hull', 'shield', 'engines', 'arsenal', 'swarm', 'ray', 'turrets', 'hive', 'systems'],
   lines: {
     weapons: { name: 'Armamento', desc: '+15 % de daño en todas las armas por nivel.', dmg: 0.15, pay: { credits: 1, research: 1 } },
     hull:    { name: 'Casco',     desc: '+15 % de casco y +3 % de resistencia por nivel.', hp: 0.15, resist: 0.03, pay: { credits: 1, research: 0 } },
     shield:  { name: 'Escudo',    desc: '+20 % de escudo y +15 % de regeneración por nivel.', hp: 0.20, regen: 0.15, pay: { credits: 1, research: 1 } },
     engines: { name: 'Motores',   desc: '+7 % de velocidad máxima y +10 % de aceleración por nivel.', speed: 0.07, accel: 0.10, pay: { credits: 1, research: 1 } },
-    arsenal: { name: 'Arsenal',   desc: '+2 misiles por nivel; en el Incinerador, +1 torreta.', missiles: 2, pay: { credits: 1, research: 0 } },
+    arsenal: { name: 'Arsenal',   desc: '+2 cargas y +25 % de daño de área por nivel (Lanza dispara 2 y luego 3 a la vez).', missiles: 2, aoe: 0.25, pay: { credits: 1, research: 0 } },
+    swarm:   { name: 'Misil en grupo', desc: '+1 misil por ráfaga y +25 % de daño de área por nivel (Céfiro, además +3 cargas).', count: 1, aoe: 0.25, pay: { credits: 1, research: 0 } },
+    ray:     { name: 'Rayo',      desc: '+25 % de daño del rayo por nivel.', dmg: 0.25, pay: { credits: 1, research: 1 } },
+    turrets: { name: 'Torretas',  desc: '+1 torreta por nivel (hasta 6).', max: 4, pay: { credits: 1, research: 0 } },
+    hive:    { name: 'Enjambre',  desc: '+20 % de vida y daño de los vants por nivel (de +20 % a +100 %).', max: 4, base: 0.2, step: 0.2, pay: { credits: 1, research: 1 } },
     systems: { name: 'Sistemas',  desc: '−10 % de enfriamiento en las habilidades por nivel.', cooldown: 0.10, pay: { credits: 0, research: 2 } },
   },
 };
 
-// ¿La nave admite esa línea? (sin escudo no hay mejora de escudo; sin misiles no hay arsenal; los vants se mejoran aparte)
+// ¿La nave admite esa línea? Cada tipo de arma tiene la suya (los vants se mejoran aparte).
 G.data.upgradeAvailable = function (shipId, line) {
-  const s = G.data.ships[shipId];
+  const s = G.data.ships[shipId], sys = s.systems;
   if (line === 'shield') return s.shield > 0;
-  if (line === 'arsenal') return !!s.systems.missiles || !!(s.systems.turret && s.systems.turret.perArsenal);
+  if (line === 'arsenal') return !!sys.missiles || !!(sys.turret && sys.turret.perArsenal);
+  if (line === 'swarm') return !!sys.swarm;
+  if (line === 'ray') return !!sys.ray;
+  if (line === 'turrets') return !!(sys.turret && sys.turret.upgrade);
+  if (line === 'hive') return !!sys.hive;
   return true;
+};
+
+G.data.upgradeMax = (line) => G.data.upgrades.lines[line].max || G.data.upgrades.maxLevel;
+
+// Nombre y descripción de una línea en una nave concreta (Arsenal son misiles guiados o, en el Incinerador, torretas).
+G.data.upgradeText = function (shipId, line) {
+  const L = G.data.upgrades.lines[line];
+  if (line !== 'arsenal') return L;
+  const t = G.data.ships[shipId].systems.turret;
+  return t && t.perArsenal ? { name: 'Torretas', desc: '+1 torreta por nivel.' } : { name: 'Misil guiado', desc: L.desc };
 };
 
 // Coste { credits, research } de comprar el nivel `level` (1..3) de una línea en la nave `shipId`.
@@ -1097,6 +1196,8 @@ G.data.plans = {
     shield:  [{ need: 1 }, { need: 1 }, { need: 2 }],
     systems: [{ need: 1 }, { need: 1 }, { need: 2 }],
     arsenal: [{ need: 1 }, { need: 1 }, { need: 2, required: true }],
+    swarm:   [{ need: 1 }, { need: 1 }, { need: 2 }],
+    ray:     [{ need: 1 }, { need: 1 }, { need: 2 }],
   },
 
   // Aparición en los mapas. gates[n] = nivel mínimo para que salga cuando ya se tienen n planos de ese tipo.
@@ -1113,6 +1214,8 @@ G.data.plans = {
     'upg:hull':        { gates: [4], rare: 3, common: 4 },
     'upg:shield':      { gates: [5], rare: 2, common: 4 },
     'upg:arsenal':     { gates: [4], rare: 2, common: 4 },
+    'upg:swarm':       { gates: [4], rare: 1, common: 3 },
+    'upg:ray':         { gates: [5], rare: 1, common: 3 },
     'upg:systems':     { gates: [6], rare: 1, common: 3 },
     'drone:avispa':    { gates: [4], rare: 2, common: 3 },
     'drone:guardian':  { gates: [5], rare: 1, common: 3 },
@@ -1120,17 +1223,36 @@ G.data.plans = {
   },
 };
 
-// Tipos de vant. Se empieza con 1 al tenerlo y las mejoras suben hasta droneMax. `buy.plans`: como en las naves.
-G.data.droneMax = 5;
-G.data.droneCostMult = [1, 2, 3.5, 5];       // coste del 2.º, 3.er, 4.º y 5.º vant = upgrade × esto
+// Tipos de vant. Todas las naves tienen un slot de vants (y `shipSlots - 1` vacíos, para otras cosas) a partir de
+// completar la misión droneUnlockMission. Se empieza con 1 vant y las mejoras son: número (hasta droneMax), daño y una
+// propia de cada tipo (`spec`), ambas con droneLineMax niveles. `buy.plans`: como en las naves.
+G.data.shipSlots = 3;
+G.data.droneUnlockMission = 'd1';
+G.data.droneMax = 6;
+G.data.droneCostMult = [1, 2, 3.5, 5, 7];    // coste del 2.º … 6.º vant = upgrade × esto
+G.data.droneLineMax = 3;                     // niveles de daño y de la mejora propia (coste = upgrade × upgrades.costMult)
+G.data.droneDmgLine = { name: 'Daño', stat: 'dmg', step: 0.2 };   // +20 % por nivel
 G.data.droneOrder = ['avispa', 'guardian', 'artillero'];
 G.data.droneTypes = {
-  avispa:    { name: 'Avispa', color: '#8fffe0', hp: 30, dmg: 5, rate: 3, desc: 'El vant de Farlon: equilibrado.',
+  avispa:    { name: 'Avispa', color: '#8fffe0', hp: 30, dmg: 5, rate: 3, desc: 'El vant de Farlon: equilibrado.', spec: { name: 'Cadencia', stat: 'rate', step: 0.15 },
                buy: { credits: 0, research: 0 }, upgrade: { credits: 800, research: 10 }, upgradePlans: { need: 1 } },
-  guardian:  { name: 'Guardián', color: '#7fb2ff', hp: 90, dmg: 3, rate: 3, desc: 'Casco grueso: para muchos más disparos, pega poco.',
+  guardian:  { name: 'Guardián', color: '#7fb2ff', hp: 90, dmg: 3, rate: 3, desc: 'Casco grueso: para muchos más disparos, pega poco.', spec: { name: 'Blindaje', stat: 'hp', step: 0.25 },
                buy: { credits: 3000, research: 40 }, plans: { need: 2 }, upgrade: { credits: 1000, research: 14 }, upgradePlans: { need: 1 } },
-  artillero: { name: 'Artillero', color: '#ffb45e', hp: 30, dmg: 16, rate: 1.2, desc: 'Disparo pesado y lento. Solo se fabrica con sus planos.',
+  artillero: { name: 'Artillero', color: '#ffb45e', hp: 30, dmg: 16, rate: 1.2, desc: 'Disparo pesado y lento. Solo se fabrica con sus planos.', spec: { name: 'Alcance', stat: 'range', step: 0.15 },
                buy: { credits: 5000, research: 60 }, plans: { need: 3, required: true }, upgrade: { credits: 1400, research: 20 }, upgradePlans: { need: 1 } },
+};
+
+// Mejora `line` ('dmg' | 'spec') de un tipo de vant.
+G.data.droneLine = (type, line) => (line === 'dmg' ? G.data.droneDmgLine : G.data.droneTypes[type].spec);
+
+// Ficha de un vant con sus niveles { dmg, spec }. `range` multiplica el alcance de G.data.weapons.drone.
+G.data.droneStats = function (type, levels) {
+  const out = Object.assign({ range: 1 }, G.data.droneTypes[type]);
+  for (const line of ['dmg', 'spec']) {
+    const L = G.data.droneLine(type, line);
+    out[L.stat] = Math.round(out[L.stat] * (1 + L.step * ((levels && levels[line]) || 0)) * 100) / 100;
+  }
+  return out;
 };
 
 G.data.planName = function (key) {
@@ -1186,7 +1308,7 @@ G.data.weapons = {
     color: '#7fe9ff',
   },
 
-  // Misil autoguiado: daño directo + daño de área a los demás enemigos del radio.
+  // Misil guiado (línea de mejora 'arsenal'): daño directo + daño de área a los demás enemigos del radio.
   missile: {
     name: 'Misil',
     dmg: 45, aoeDmg: 40, aoeR: 70,
@@ -1198,6 +1320,26 @@ G.data.weapons = {
     radius: 5,
     retargetRadius: 500,
     color: '#ffb45e',
+  },
+
+  // Misiles en grupo (línea 'swarm'): pequeños, sin guiado, avanzan en onda; cada ráfaga lanza `count`.
+  // Menos daño de área que el guiado.
+  waveMissile: {
+    name: 'Misil en grupo', count: 4, interval: 0.9, spread: 0.12,
+    dmg: 22, aoeDmg: 14, aoeR: 40,
+    speed: 520, maxSpeed: 560, accel: 100, turnRate: 0, range: 1300,
+    radius: 3.5, retargetRadius: 0, homing: false,
+    waveAmp: 0.55, waveFreq: 9,   // desviación máxima (rad) y frecuencia de la onda
+    color: '#ffd27a',
+  },
+
+  // Rayo (Umbral, línea 'ray'): instantáneo, al enemigo más cercano al puntero. Daña todo lo que toque un rectángulo
+  // de la nave al objetivo, algo más ancho que el dibujo: `dmg` al objetivo y `areaDmg` a los demás.
+  ray: {
+    name: 'Rayo', dmg: 90, areaDmg: 35, range: 900, cooldown: 3,
+    width: 6, hitHalfWidth: 10,   // ancho dibujado y semiancho de la zona de daño (px)
+    show: 0.12,                   // s que se ve
+    color: '#d9b8ff',
   },
 
   // Torreta automática: apunta sola al enemigo más cercano.
@@ -1265,6 +1407,7 @@ G.data.abilities = {
   },
   drones: {
     hp: 30, radius: 6,
+    deployTime: 6,      // s en reponer un vant destruido
     orbitRadius: 70, orbitSpeed: 120,   // px, grados/s
     speed: 420, accel: 1400,
     attackRadius: 160,  // distancia a la que rodean a su objetivo
@@ -1372,7 +1515,7 @@ G.data.enemies = {
     ai: 'kiteShooter', keepDistance: [600, 820],
     ability: 'beam',
     // Apuntado imperfecto pero ágil: gira a 70°/s hacia donde estaba el jugador hace 0,3 s; rayo largo y más intenso.
-    beam: { on: 3.5, off: 3, warm: 0.45, dps: 26, turnRate: 70, delay: 0.3, length: 1100, width: 7, color: '#ff3fd0' },
+    beam: { on: 3.5, off: 3, warm: 0.45, dps: 26, turnRate: 55, delay: 0.3, length: 1100, width: 7, color: '#ff3fd0' },
   },
 
   marcador: {
@@ -2002,7 +2145,7 @@ G.data.campaign = [
     desc: 'Encuentra a la patrulla Corvus, desaparecida. Después, huye al punto de salto o aguanta 6 oleadas.',
     rewards: { credits: 800 } },
   { id: 'm02', label: '2',  act: 1, kind: 'main', level: 2,  title: 'Cinturón de Kuiper',
-    desc: 'Consigue muestras biológicas de restos enemigos antes de que lleguen los refuerzos.',
+    desc: 'Las escuadras enviadas por ALDE quedaron incomunicadas. Recorre tres puntos de búsqueda y transmíteles las coordenadas de regreso bajo el acoso de los hostiles.',
     rewards: { credits: 1200 } },
   { id: 'd1',  label: 'D1', act: 1, kind: 'rest', level: 2,  title: 'BISMO y campo de pruebas',
     desc: 'Lleva las muestras a BISMO, prueba tu puntería con las dianas de Farlon y los vants en el simulador.',
@@ -2417,37 +2560,43 @@ G.data.missionDefs = G.data.missionDefs || {};
     ],
   };
 
+  // Hostiles que llegan durante los envíos: pocos Strains mientras alguien habla, más (con moderación: es el nivel 2) en los silencios.
+  const flow = {
+    talk:  { every: [5, 8],   strains: [1, 1], espina: 0,   max: 3 },
+    quiet: { every: [3.5, 5], strains: [2, 3], espina: 0.4, max: 8 },
+  };
+
   G.data.missionDefs.m02 = {
     map: 'm02',
     steps: [
       // 1) Intro: enemigos desde la 4.ª línea; la primera Espina, tras "hostiles extraños detectados" (línea 6).
       { type: 'introFight', dialogue: 'intro', strainAt: 4, strains: 4, espinaAt: 6, espinas: 2, poi: 'p1' },
-      // 2) Al destruir a los nuevos hostiles (Espinas): escaneo OBLIGATORIO (F) antes de seguir. Luego, primer punto: escanear (F) revela
-      //    escombros, caja negra de Jaktfalk y Strains escondidos -> resto del diálogo.
-      { type: 'dialogue', id: 'meetEnemy' },
-      { type: 'scanPulse', text: 'Escanea (F) los restos del hostil' },
+      // 2) Al destruir a los nuevos hostiles (Espinas): escaneo OBLIGATORIO (F) de sus restos, marcados con círculo y flecha. meetEnemy suena
+      //    sin bloquear: si se escanea mientras habla, ya cuenta. Luego, primer punto: escanear (F) revela escombros, caja negra de
+      //    Jaktfalk y Strains escondidos -> resto del diálogo.
+      { type: 'scanPulse', say: 'meetEnemy', at: 'restos', zone: 200, text: 'Escanea (F) los restos del hostil' },
       { type: 'dialogue', id: 'meetAlloy' },   // recién tras escanear el jugador nota la aleación
       { type: 'reachArea', poi: 'p1', discover: false, r: 900, label: 'primer punto de búsqueda' },
       { type: 'hiddenStrains', count: 4, min: 500, max: 1600 },
-      { type: 'findPoi', poi: 'p1', hint: { poi: 'p1' }, text: 'Escanea (F) la zona' },
+      { type: 'findPoi', poi: 'p1', hint: { poi: 'p1' }, zone: 350, text: 'Escanea (F) la zona' },
       { type: 'strainField', cfg: { individualEvery: [22, 38], hordeEvery: [99999, 99999], rockChance: 0.8, maxAlive: 30 } },
       { type: 'dialogue', id: 'meetScan' },
       // 3) Segundo punto: envío del paquete (diálogo debris), F sobre los escombros y oleada.
       { type: 'reachArea', poi: 'p2', discover: false, r: 900, label: 'segundo punto de búsqueda' },
-      // El diálogo (sayWhenCalm) solo suena sin hostiles cerca y con el jugador en la zona: la cuenta del envío empieza al acabar de hablar.
-      { type: 'channelFight', poi: 'p2', r: 350, time: 14, events: [{ at: 0, say: 'debris' }] },
-      { type: 'findPoi', poi: 'p2', hint: { poi: 'p2' }, text: 'Escanea (F) los escombros' },
+      // El contador sigue siempre que el jugador esté en el círculo, aunque haya hostiles o diálogos. Escanear durante el envío también vale
+      // para el escaneo que viene después (el POI queda descubierto). debris dura ~18 s: quedan ~8 s de más acción.
+      { type: 'channelFight', poi: 'p2', r: 350, time: 26, flow, events: [{ at: 0, say: 'debris' }] },
+      { type: 'findPoi', poi: 'p2', hint: { poi: 'p2' }, zone: 350, text: 'Escanea (F) los escombros' },
       { type: 'wave', strains: 12, espinas: 3, min: 800, max: 1400, tag: 'ola', checkpoint: true },
       // 4) Tercer punto: tras vencer la oleada, envío final (signal).
       { type: 'reachArea', poi: 'p3', discover: false, r: 900, label: 'tercer punto de búsqueda', checkpoint: true },
-      // Envío final con la secuencia: signalA -> oleada 1 -> descanso (sigue enviando) -> signalB -> oleada 2 -> descanso (termina el envío)
-      // -> signalC (cierre: ahora sí Jaktfalk puede volver a Freya II).
-      { type: 'channelFight', poi: 'p3', r: 350, time: 36, tag: 'final', events: [
-        { at: 0, say: 'signalA', waveAt: 0.12, wave: { strains: 6, espinas: 2 } },
-        { at: 0.25, say: 'signalB', wave: { strains: 10, espinas: 4 } },
+      // Envío final: signalA -> hostiles -> signalB -> hostiles -> envío completo -> signalC (cierre: ahora sí Jaktfalk puede volver a Freya II).
+      { type: 'channelFight', poi: 'p3', r: 350, time: 38, tag: 'final', flow, events: [
+        { at: 0, say: 'signalA' },
+        { at: 0.36, say: 'signalB' },
         { at: 1, say: 'signalC' },
       ] },
-      { type: 'findPoi', poi: 'p3', hint: { poi: 'p3' }, text: 'Escanea (F) los escombros' },
+      { type: 'findPoi', poi: 'p3', hint: { poi: 'p3' }, zone: 350, text: 'Escanea (F) los escombros' },
       { type: 'strainField', cfg: { individualEvery: [70, 110], hordeEvery: [99999, 99999], rockChance: 0.8, maxAlive: 8 } },
       { type: 'wait', time: 3 },   // deja que el escaneo termine y la caja negra del último punto se recoja antes de la escena final
       { type: 'dialogue', id: 'outro', scene: true },
@@ -2555,9 +2704,9 @@ G.data.missionDefs.d1 = {
     { type: 'dialogue', id: 'intro', wait: false },
     { type: 'reachArea', poi: 'bismo', r: 260, label: 'BISMO (Módulo de Estudios Biológicos)' },
     // 2) BISMO: Okafor extrae las muestras. Farlon se presenta (durante el vuelo al campo de tiro) y habla del hangar y de los vants.
-    { type: 'dialogue', id: 'bismo', text: 'Escucha a la doctora Okafor' },
-    // Balizas de investigación junto a BISMO (ocultas: hay que escanear).
+    // Balizas de investigación junto a BISMO (ocultas: hay que escanear). Salen ANTES del diálogo: escanear (F) mientras Okafor habla ya las revela.
     { type: 'pickup', kind: 'research', value: 4, hidden: true, at: [{ x: 7150, y: 2500 }, { x: 7850, y: 2450 }, { x: 7300, y: 1850 }] },
+    { type: 'dialogue', id: 'bismo', text: 'Escucha a la doctora Okafor' },
     { type: 'call', fn: (g) => g.toast('Hangar: allí puedes adquirir naves', '#ffe38f') },
     { type: 'dialogue', id: 'farlon', wait: false },
     // 3) Campo de tiro. Ronda 1: dianas móviles. Ronda 2: drones persecutores que imitan a Strains y Espinas (obra de Farlon).
@@ -4400,13 +4549,15 @@ G.Missiles = class {
 
   get count() { return this.list.length; }
 
-  spawn(x, y, angle, target, W, team, dmgMult = 1) {
+  spawn(x, y, angle, target, W, team, dmgMult = 1, extra = null) {
     G.Audio.at('missile', x, y, 0.08);
-    this.list.push({
+    const m = {
       x, y, prevX: x, prevY: y, angle, speed: W.speed, target, W, team,
       dmg: W.dmg * dmgMult, aoeDmg: W.aoeDmg * dmgMult,
       life: W.range / ((W.speed + W.maxSpeed) / 2), alive: true,
-    });
+    };
+    if (extra) Object.assign(m, extra);   // wave: { base, phase, t } para los misiles en onda
+    this.list.push(m);
   }
 
   update(dt, game) {
@@ -4418,7 +4569,7 @@ G.Missiles = class {
       m.life -= dt;
 
       // Re-adquirir objetivo si el suyo murió
-      if (m.team === G.TEAM_PLAYER && (!m.target || !m.target.alive)) {
+      if (m.team === G.TEAM_PLAYER && W.homing !== false && (!m.target || !m.target.alive)) {
         m.target = null;
         let best = W.retargetRadius;
         for (const e of game.enemies) {
@@ -4428,7 +4579,10 @@ G.Missiles = class {
         }
       }
       const t = m.team === G.TEAM_PLAYER ? m.target : (game.player.alive ? game.player : null);
-      if (t) m.angle = U.turnTowards(m.angle, Math.atan2(t.y - m.y, t.x - m.x), W.turnRate * U.DEG * dt);
+      if (W.homing === false) {   // sin guiado: onda alrededor del rumbo inicial
+        m.t += dt;
+        m.angle = m.base + W.waveAmp * Math.sin(W.waveFreq * m.t + m.phase);
+      } else if (t) m.angle = U.turnTowards(m.angle, Math.atan2(t.y - m.y, t.x - m.x), W.turnRate * U.DEG * dt);
       m.speed = Math.min(W.maxSpeed, m.speed + W.accel * dt);
       m.x += Math.cos(m.angle) * m.speed * dt;
       m.y += Math.sin(m.angle) * m.speed * dt;
@@ -5560,15 +5714,18 @@ G.PlayerWeapons = {
       const x = ship.x + ca * nose - sa * c.off;
       const y = ship.y + sa * nose + ca * c.off;
       const ang = ship.angle + c.ang * G.util.DEG;
-      const b = game.projectiles.spawn(x, y, ang, w.projSpeed, w.dmg * ship.dmgMult, w.range, w.radius, w.color, G.TEAM_PLAYER, w.length);
+      const cm = ship.def.cannon || {};
+      const b = game.projectiles.spawn(x, y, ang, w.projSpeed, w.dmg * (cm.dmg || 1) * ship.dmgMult, w.range * (cm.range || 1), w.radius, w.color, G.TEAM_PLAYER, w.length);
       b.ignoreAttached = true; // el cañón principal no puede apuntar a la propia nave
       game.particles.emit(x, y, ca * 60 + ship.vx, sa * 60 + ship.vy, 0.06, 7, '#bff6ff', 'flash', 0);
     }
   },
 
-  // Misiles: recarga continua y disparo con Espacio (mantener).
+  // Misiles: recarga continua y disparo con Espacio (mantener). Con los dos tipos, cada disparo lanza ambos y gasta
+  // las cargas como si fuera solo el guiado.
   updateMissiles(ship, dt, game) {
-    if (!ship.sys.missiles) return;
+    const sys = ship.sys;
+    if (!sys.missiles && !sys.swarm) return;
     const W = G.data.weapons.missile;
     if (ship.missileAmmo < ship.missileAmmoMax) {
       ship.missileReloadT += dt;
@@ -5578,21 +5735,75 @@ G.PlayerWeapons = {
     }
     if (!game.input.down(G.Keys.code('missile')) || ship.cd.missile > 0 || ship.missileAmmo <= 0 || ship.emp) return;
 
-    // Objetivo: el enemigo más cercano al cursor (dentro del alcance desde la nave).
+    let used = 1;
+    if (sys.missiles) used = this.fireHomingMissiles(ship, game);
+    if (sys.swarm) this.fireSwarmMissiles(ship, game);
+    ship.missileAmmo -= used;
+    ship.cd.missile = sys.missiles ? W.interval : G.data.weapons.waveMissile.interval;
+  },
+
+  // Enemigo alcanzable más cercano al cursor (dentro de `range` desde la nave), o null.
+  aimedEnemy(ship, game, range) {
     const mx = game.input.mouse.worldX, my = game.input.mouse.worldY;
     let target = null, best = Infinity;
     for (const e of game.enemies) {
-      if (!e.alive || e.attached || e.def.noHit || G.vec.dist(ship.x, ship.y, e.x, e.y) > W.range) continue;
+      if (!e.alive || e.attached || e.def.noHit || G.vec.dist(ship.x, ship.y, e.x, e.y) > range) continue;
       const d = G.vec.dist(mx, my, e.x, e.y);
       if (d < best) { best = d; target = e; }
     }
-    // Lanza alternando lado izquierdo / derecho.
-    ship.missileSide = -(ship.missileSide || 1);
-    const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle), off = 9 * ship.missileSide;
-    const x = ship.x + ca * 4 - sa * off, y = ship.y + sa * 4 + ca * off;
-    game.missiles.spawn(x, y, ship.angle + 0.25 * ship.missileSide, target, W, G.TEAM_PLAYER, ship.dmgMult);
-    ship.missileAmmo--;
-    ship.cd.missile = W.interval;
+    return target;
+  },
+
+  // Guiados: alternan lado; la Lanza mejorada lanza 2 o 3 a la vez (cada uno gasta una carga). Devuelve las cargas gastadas.
+  fireHomingMissiles(ship, game) {
+    const W = G.data.weapons.missile, target = this.aimedEnemy(ship, game, W.range);
+    const n = Math.min(ship.missileVolley, ship.missileAmmo);
+    const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle);
+    for (let k = 0; k < n; k++) {
+      ship.missileSide = -(ship.missileSide || 1);
+      const off = 9 * ship.missileSide;
+      const x = ship.x + ca * 4 - sa * off, y = ship.y + sa * 4 + ca * off;
+      game.missiles.spawn(x, y, ship.angle + (0.25 + 0.12 * k) * ship.missileSide, target, W, G.TEAM_PLAYER, ship.dmgMult,
+        { aoeDmg: W.aoeDmg * ship.dmgMult * ship.missileAoe });
+    }
+    return n;
+  },
+
+  // En grupo: ráfaga de misiles pequeños sin guiado que serpentean en onda.
+  fireSwarmMissiles(ship, game) {
+    const W = G.data.weapons.waveMissile, n = ship.swarmCount;
+    const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle);
+    for (let k = 0; k < n; k++) {
+      const side = k % 2 ? 1 : -1, off = 8 * side;
+      const x = ship.x + ca * 6 - sa * off, y = ship.y + sa * 6 + ca * off;
+      const a = ship.angle + (k - (n - 1) / 2) * W.spread;
+      game.missiles.spawn(x, y, a, null, W, G.TEAM_PLAYER, ship.dmgMult,
+        { base: a, phase: k * 0.9, t: 0, aoeDmg: W.aoeDmg * ship.dmgMult * ship.swarmAoe });
+    }
+  },
+
+  // Rayo (Umbral): con Espacio, golpea al instante al enemigo más cercano al cursor y a todo lo que cruce el rectángulo
+  // que va de la nave hasta él.
+  updateRay(ship, game) {
+    if (!ship.sys.ray || ship.cd.ray > 0 || ship.emp || !game.input.down(G.Keys.code('missile'))) return;
+    const W = G.data.weapons.ray, target = this.aimedEnemy(ship, game, W.range);
+    if (!target) return;
+    const x0 = ship.x, y0 = ship.y, x1 = target.x, y1 = target.y;
+    const len = G.vec.dist(x0, y0, x1, y1) || 1, ux = (x1 - x0) / len, uy = (y1 - y0) / len;
+    const hit = game.enemies.filter((e) => {
+      if (!e.alive || e.attached || e.def.noHit) return false;
+      if (e !== target) {
+        const dx = e.x - x0, dy = e.y - y0, along = dx * ux + dy * uy, side = Math.abs(dx * uy - dy * ux);
+        if (along < -e.radius || along > len + e.radius || side > W.hitHalfWidth + e.radius) return false;
+      }
+      return !(e.shells && G.Boss.covered(e, x0, y0, e.x, e.y, W.hitHalfWidth));
+    });
+    const mult = ship.dmgMult * ship.rayMult;
+    for (const e of hit) e.takeDamage((e === target ? W.dmg : W.areaDmg) * mult, game);
+    ship.ray = { x0, y0, x1, y1, until: game.time + W.show, game };
+    ship.cd.ray = W.cooldown * ship.cdMult;
+    G.Audio.play('laser', 0.05);
+    game.camera.shake(0.08);
   },
 
   // Disparo de enlace: un proyectil lento de cadencia que, al impactar, encadena (ver chain).
@@ -5629,6 +5840,17 @@ G.PlayerWeapons = {
 
   // Efectos en coordenadas del mundo: líneas del enlace y pozo de gravedad.
   drawEffects(ctx, ship) {
+    const ray = ship.ray;
+    if (ray && ray.game.time < ray.until) {
+      const W = G.data.weapons.ray;
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const [color, width] of [[W.color, W.width], ['#ffffff', W.width / 3]]) {
+        ctx.strokeStyle = color; ctx.lineWidth = width;
+        ctx.beginPath(); ctx.moveTo(ray.x0, ray.y0); ctx.lineTo(ray.x1, ray.y1); ctx.stroke();
+      }
+      ctx.restore();
+    }
     const K = ship.links;
     if (K && K.game.time < K.until) {
       const alive = K.group.filter((e) => e.alive);
@@ -5662,7 +5884,7 @@ G.PlayerWeapons = {
   // Posición de la torreta i de n respecto al centro, en el marco de la nave.
   turretOffset(i, n) {
     if (n <= 1) return { x: 0, y: 0 };
-    const O = [[0, -9], [0, 9], [-8, 0], [7, 0]][i] || [0, 0];
+    const O = [[0, -9], [0, 9], [-8, 0], [7, 0], [-7, -11], [-7, 11]][i] || [0, 0];
     return { x: O[0], y: O[1] };
   },
 
@@ -5733,6 +5955,7 @@ G.Abilities = {
     ship.vx = ship.vx * A.keep + n.x * v;
     ship.vy = ship.vy * A.keep + n.y * v;
     ship.dashCharges--;
+    if (ship.sys.dash && ship.sys.dash.boost) ship.boostT = Math.max(ship.boostT, ship.sys.dash.boost);   // Céfiro: golpe de velocidad
     G.Audio.play('boost', 0.05);
     ship.status.slowT = 0;
     game.detachParasites();
@@ -5939,8 +6162,12 @@ G.Drones = class {
     this.ship = ship;
     this.max = cfg.max;
     this.type = cfg.type || 'avispa';
-    this.kind = G.data.droneTypes[this.type];   // casco, daño, cadencia y color
-    this.deployTime = cfg.deployTime;
+    this.kind = G.data.droneStats(this.type, cfg.levels);   // casco, daño, cadencia, alcance y color (con mejoras)
+    // Enjambre (Colmena): más vida y daño, y reposición en la mitad de tiempo.
+    const bonus = ship.hiveBonus || 0;
+    this.kind.hp = Math.round(this.kind.hp * (1 + bonus));
+    this.kind.dmg = this.kind.dmg * (1 + bonus);
+    this.deployTime = cfg.deployTime * (ship.sys.hive ? 0.5 : 1);
     this.timer = 0;
     this.auto = false;
     this.phase = 0;
@@ -6039,7 +6266,7 @@ G.Drones = class {
         d.circleA += 1.4 * dt;
         this.steer(d, t.x + Math.cos(d.circleA) * A.attackRadius, t.y + Math.sin(d.circleA) * A.attackRadius, A.speed, A.accel, dt);
         d.angle = Math.atan2(t.y - d.y, t.x - d.x);
-        if (G.vec.dist(d.x, d.y, t.x, t.y) < G.data.weapons.drone.range) this.fire(d, t, game);
+        if (G.vec.dist(d.x, d.y, t.x, t.y) < G.data.weapons.drone.range * this.kind.range) this.fire(d, t, game);
       } else {
         // Órbita: seguimiento firme de su hueco alrededor de la nave.
         const a = this.phase + (i * Math.PI * 2) / n;
@@ -6084,7 +6311,7 @@ G.Drones = class {
     if (d.fireCd > 0) return;
     const W = G.data.weapons.drone;
     const a = Math.atan2(t.y - d.y, t.x - d.x);
-    game.projectiles.spawn(d.x, d.y, a, W.projSpeed, this.kind.dmg * this.ship.dmgMult, W.range, W.radius, this.kind.color, G.TEAM_PLAYER, W.length);
+    game.projectiles.spawn(d.x, d.y, a, W.projSpeed, this.kind.dmg * this.ship.dmgMult, W.range * this.kind.range, W.radius, this.kind.color, G.TEAM_PLAYER, W.length);
     d.fireCd = 1 / this.kind.rate;
   }
 
@@ -6142,7 +6369,7 @@ G.PlayerShip = class {
   // upgrades: niveles comprados { weapons, hull, engines, systems } (DISENO.md 2.4). Opcional.
   constructor(shipId, x = 0, y = 0, upgrades = null, loadout = null) {
     const def = G.data.ships[shipId], C = G.data.shipCommon, L = G.data.upgrades.lines;
-    const up = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, systems: 0 }, upgrades);
+    const up = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, swarm: 0, ray: 0, turrets: 0, hive: 0, systems: 0 }, upgrades);
     this.upgrades = up;
     this.id = shipId;
     this.def = def;
@@ -6175,12 +6402,13 @@ G.PlayerShip = class {
     this.shieldDelay = 0;
 
     // Sistemas
-    this.cd = { boost: 0, teleport: 0, shield: 0, missile: 0, special: 0 };
+    this.cd = { boost: 0, teleport: 0, shield: 0, missile: 0, ray: 0, special: 0 };
     this.ramT = 0;               // modo bala (Meteoro) en curso, con sus barras extra
     this.ramHull = this.ramHullMax = this.ramShield = this.ramShieldMax = 0;
     this.teslaT = 0;             // escudo proyectado (Tesla) en curso
     this.vortex = null;          // pozo de gravedad lanzado (Vórtice)
     this.links = null;           // último enlace disparado (solo para dibujarlo)
+    this.ray = null;             // último rayo disparado (solo para dibujarlo)
     this.deflectChance = (def.deflect || 0) + (def.deflectPerShield || 0) * up.shield;
     this.boostT = 0;
     this.dashMax = this.sys.dash ? (this.sys.dash.charges || G.data.abilities.dash.charges) : 0;   // mini-impulso (Vigía 5, Lanza 6)
@@ -6190,16 +6418,29 @@ G.PlayerShip = class {
     this.shieldQT = 0;           // escudo activable en curso
     this.immuneT = 0;            // inmunidad total (teletransporte)
     this.safe = false;           // fin de misión: inmune sin efecto visual
-    this.missileAmmoMax = this.sys.missiles ? (def.missileAmmo || G.data.weapons.missile.ammo) + L.arsenal.missiles * up.arsenal : 0;
+    // Misiles guiados (`missiles`) y en grupo (`swarm`): comparten cargas y cada tipo tiene su línea de mejora.
+    const ms = typeof this.sys.missiles === 'object' ? this.sys.missiles : {};
+    const sw = typeof this.sys.swarm === 'object' ? this.sys.swarm : {};
+    this.missileAmmoMax = this.sys.missiles ? (def.missileAmmo || G.data.weapons.missile.ammo) + L.arsenal.missiles * up.arsenal
+      : this.sys.swarm ? (sw.ammo || G.data.weapons.missile.ammo) + (sw.perUp || 0) * up.swarm : 0;
+    this.missileVolley = ms.volleyUp ? Math.min(3, 1 + up.arsenal) : 1;      // Lanza: 1, 2 y 3 misiles guiados por disparo
+    this.missileAoe = 1 + L.arsenal.aoe * up.arsenal;
+    this.swarmAoe = 1 + L.swarm.aoe * up.swarm;
+    this.swarmCount = this.sys.swarm ? G.data.weapons.waveMissile.count + L.swarm.count * up.swarm : 0;
     this.missileAmmo = this.missileAmmoMax;
     this.missileReloadT = 0;
-    // Torretas automáticas: 1, más las que dé Arsenal (Incinerador, hasta 4).
-    const tur = this.sys.turret, nTur = tur ? 1 + (tur.perArsenal || 0) * up.arsenal : 0;
+    this.rayMult = 1 + L.ray.dmg * up.ray;
+    this.hiveBonus = this.sys.hive ? L.hive.base + L.hive.step * up.hive : 0;   // vants de la Colmena
+    // Torretas automáticas: las de base (1; Colmena 2), más las de Arsenal (Incinerador) o las de la línea Torretas.
+    const tur = this.sys.turret;
+    const nTur = tur ? (tur.base || 1) + (tur.perArsenal || 0) * up.arsenal + (tur.upgrade || 0) * up.turrets : 0;
     this.turrets = Array.from({ length: nTur }, () => ({ angle: this.angle, cd: 0 }));
     this.repairing = false;
-    this.drones = this.sys.drones
-      ? new G.Drones(this, { type: loadout ? loadout.type : 'avispa', max: loadout ? loadout.count : 1, deployTime: this.sys.drones.deployTime })
+    // Slot de vants: `loadout` = { type, count, dmg, spec } o null si aún no hay vants.
+    this.drones = loadout
+      ? new G.Drones(this, { type: loadout.type, max: loadout.count, levels: loadout, deployTime: G.data.abilities.drones.deployTime })
       : null;
+    this.dronesGranted = false;
 
     // Estados alterados
     this.status = { slowT: 0, slowMult: 1, disabledT: 0, empT: 0, pullT: 0, pullX: 0, pullY: 0, pullSpeed: 0 };
@@ -6218,10 +6459,11 @@ G.PlayerShip = class {
     this.alive = true;
   }
 
-  // Vants prestados (simulador de la misión D1) para una nave que no los tiene.
+  // Vants prestados (simulador de la misión D1) a una nave que aún no los tiene.
   grantDrones(n) {
     if (this.drones) return;
-    this.drones = new G.Drones(this, { type: 'avispa', max: n, deployTime: 6 });
+    this.drones = new G.Drones(this, { type: 'avispa', max: n, deployTime: G.data.abilities.drones.deployTime });
+    this.dronesGranted = true;
   }
 
   get disabled() { return this.status.disabledT > 0; }   // escudo, torreta y vants fuera de servicio
@@ -6331,7 +6573,10 @@ G.PlayerShip = class {
     } else if (this.fireCd < 0) {
       this.fireCd = 0;
     }
-    if (!this.weaponsLocked) G.PlayerWeapons.updateMissiles(this, dt, game);
+    if (!this.weaponsLocked) {
+      G.PlayerWeapons.updateMissiles(this, dt, game);
+      G.PlayerWeapons.updateRay(this, game);
+    }
     if (this.sys.turret && !this.disabled) G.PlayerWeapons.updateTurret(this, dt, game);
 
     // --- Escudo pasivo (no regenera inhabilitado) ---
@@ -6534,7 +6779,7 @@ G.PlayerShip = class {
     ctx.stroke();
 
     // Lanzamisiles laterales
-    if (this.sys.missiles) {
+    if (this.sys.missiles || this.sys.swarm) {
       ctx.fillStyle = '#ffb45e';
       ctx.fillRect(-4, -10, 6, 2.5);
       ctx.fillRect(-4, 7.5, 6, 2.5);
@@ -8133,7 +8378,7 @@ G.Mirror = {
     e.legionCfg.teleport = !!sys.teleport;
     e.legionCfg.boost = !!sys.boost;
     e.legionCfg.shield = !!sys.activeShield;
-    e.legionCfg.missiles = !!sys.missiles;
+    e.legionCfg.missiles = !!(sys.missiles || sys.swarm);
     e.mirror = {
       ship, dmg: ship.dmgMult * L.dmgFactor * game.enemyDmgMult,
       cycle: 0, fireCd: 0.6, ammo: ship.missileAmmoMax, reload: 0, missileCd: 2, missileSide: 1,
@@ -8238,13 +8483,22 @@ G.Mirror = {
   },
 
   missiles(e, dt, game, dist) {
-    const m = e.mirror, W = G.data.weapons.missile;
+    const m = e.mirror, sys = m.ship.sys, W = G.data.weapons.missile, V = G.data.weapons.waveMissile;
     if (m.missileCd > 0) m.missileCd -= dt;
     if (m.missileCd > 0 || m.ammo <= 0 || dist > e.legionCfg.missileRange) return;
-    m.missileSide = -m.missileSide;
-    game.missiles.spawn(e.x, e.y, e.angle + 0.25 * m.missileSide, null, W, G.TEAM_ENEMY, m.dmg);
+    if (sys.missiles) {
+      m.missileSide = -m.missileSide;
+      game.missiles.spawn(e.x, e.y, e.angle + 0.25 * m.missileSide, null, W, G.TEAM_ENEMY, m.dmg);
+    }
+    if (sys.swarm) {
+      const n = m.ship.swarmCount;
+      for (let k = 0; k < n; k++) {
+        const a = e.angle + (k - (n - 1) / 2) * V.spread;
+        game.missiles.spawn(e.x, e.y, a, null, V, G.TEAM_ENEMY, m.dmg, { base: a, phase: k * 0.9, t: 0 });
+      }
+    }
     m.ammo--;
-    m.missileCd = W.interval;
+    m.missileCd = sys.missiles ? W.interval : V.interval;
   },
 
   turret(e, dt, game, dist) {
@@ -9102,7 +9356,7 @@ G.StrainDirector = class {
   }
 
   // Emboscada: Strains PERSEGUIDORES cerca del jugador (entre min y max px), no en el borde. Persiguen unos segundos y luego oscilan.
-  ambush(count, min = 900, max = 1500, tag = null, chaseFrac = 1) {
+  ambush(count, min = 900, max = 1500, tag = null, chaseFrac = 1, silent = false) {
     const g = this.game, p = g.player, m = g.map, U = G.util;
     let n = 0;
     for (let i = 0; i < count; i++) {
@@ -9119,7 +9373,7 @@ G.StrainDirector = class {
       }
     }
     this.events++;
-    if (n) g.toast('¡Contactos hostiles muy cerca!', '#ff6a6a');
+    if (n && !silent) g.toast('¡Contactos hostiles muy cerca!', '#ff6a6a');
     return n;
   }
 
@@ -9225,7 +9479,8 @@ G.Dialogue = class {
   // (el bloque ha terminado cuando finished >= ese número).
   play(lines, opts = {}) {
     for (const l of lines) {
-      const [who, text, hold] = Array.isArray(l) ? l : [l.who, l.text, l.hold];
+      const [who, raw, hold] = Array.isArray(l) ? l : [l.who, l.text, l.hold];
+      const text = G.Touch ? G.Touch.text(raw) : raw;   // en móvil, sin nombres de teclas
       this.queue.push({ who, text, hold: typeof hold === 'number' ? hold : undefined, scene: !!opts.scene });
       this.total++;
     }
@@ -9286,9 +9541,25 @@ G.Dialogue = class {
     const c = this.cur;
     if (!c) return;
     const sp = G.data.speakers[c.who] || { name: c.who, color: '#e8f0ff', face: [] };
-    const reserved = G.Minimap.R * 2 + G.Minimap.margin * 2;
-    const w = Math.max(320, Math.min(760, cam.viewW - reserved * 2)), h = 104;
-    const x = Math.round(cam.viewW / 2 - w / 2), y = cam.viewH - h - 64;
+    const touch = !!(G.Touch && G.Touch.active);
+    ctx.font = '14px Consolas, monospace';
+    let w, h = 104, x, y;
+    if (touch) {
+      // Entre los dos joysticks; si no hay sitio, arriba bajo el objetivo. Crece si el texto necesita más líneas.
+      const k = G.HUD.k || 1, B = G.Touch.band(120 * k);
+      w = Math.min(620, (B.x1 - B.x0) / k);
+      const low = w >= 340;
+      if (!low) w = Math.min(520, cam.viewW - 40);
+      h = Math.max(92, 40 + G.UI.wrap(ctx, c.text, w - 124).length * 17);
+      x = Math.round(low ? (B.x0 / k + (B.x1 - B.x0) / k / 2) - w / 2 : cam.viewW / 2 - w / 2);
+      y = low ? cam.viewH - h - 8 : 84;
+    } else {
+      const reserved = G.Minimap.R * 2 + G.Minimap.margin * 2;
+      w = Math.max(Math.min(320, cam.viewW - 16), Math.min(760, cam.viewW - reserved * 2));
+      h = Math.max(h, 40 + G.UI.wrap(ctx, c.text, w - 124).length * 17);   // ventanas estrechas: más líneas
+      // En pantallas bajas va pegado abajo para no tapar la nave, que está en el centro.
+      x = Math.round(cam.viewW / 2 - w / 2); y = cam.viewH - h - (cam.viewH < 500 ? 8 : 64);
+    }
     ctx.save();
     if (c.scene) {
       // Escena: bandas de cine arriba y abajo
@@ -9305,7 +9576,7 @@ G.Dialogue = class {
 
     // Retrato de texto
     ctx.fillStyle = 'rgba(255,255,255,0.04)';
-    ctx.fillRect(x + 8, y + 8, 88, h - 16);
+    ctx.fillRect(x + 8, y + 8, 88, 88 - (h < 104 ? 12 : 0));
     ctx.font = '13px Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -9323,12 +9594,12 @@ G.Dialogue = class {
     ctx.fillStyle = '#e8f0ff';
     const shown = c.text.slice(0, Math.floor(this.chars));
     const lines = G.UI.wrap(ctx, shown, w - 124);
-    lines.slice(0, 4).forEach((l, i) => ctx.fillText(l, x + 108, y + 32 + i * 17));
+    lines.forEach((l, i) => ctx.fillText(l, x + 108, y + 32 + i * 17));
     if (this.chars >= c.text.length && Math.sin(time * 6) > 0) {
       ctx.fillStyle = '#9fb3d9';
       ctx.font = '10px Consolas, monospace';
       ctx.textAlign = 'right';
-      ctx.fillText('Enter ▶', x + w - 8, y + h - 16);
+      ctx.fillText(touch ? 'Toca ▶' : 'Enter ▶', x + w - 8, y + h - 16);
     }
     ctx.restore();
   }
@@ -9707,7 +9978,7 @@ G.Mission = class {
       poiKinds: g.map.pois.map((q) => [q.id, q.kind, q.label]),
       pickups: g.map.pickups.filter((k) => k.alive).map((k) => ({ kind: k.kind, x: k.x, y: k.y, value: k.value, item: k.item, hidden: k.hidden && !k.revealed, weak: k.weak })),
       player: { x: p.x, y: p.y },
-      drones: p.drones && !p.sys.drones ? p.drones.max : 0,
+      drones: p.dronesGranted ? p.drones.max : 0,
     };
   }
 
@@ -9767,11 +10038,11 @@ G.MissionSteps = {
     },
   },
 
-  // Encontrar un POI (acercándose o con el escaneo). { poi }
+  // Encontrar un POI (acercándose o con el escaneo). { poi, hint, zone (radio del círculo amarillo alrededor de hint) }
   findPoi: {
     done(s, m, g) { const q = g.map.poi(s.def.poi); return q && q.discovered; },
     // hint: posición aproximada (flecha del HUD) donde conviene escanear.
-    objective(s, m) { const h = s.def.hint ? m.pos(s.def.hint) : null; return { text: 'Escanea la zona (F)', x: h ? h.x : null, y: h ? h.y : null }; },
+    objective(s, m) { const h = s.def.hint ? m.pos(s.def.hint) : null; return { text: 'Escanea la zona (F)', x: h ? h.x : null, y: h ? h.y : null, zone: h ? s.def.zone : undefined }; },
   },
 
   // Quedarse dentro de una zona `time` s (la cuenta se detiene fuera). { x, y | poi, r = 250, time }
@@ -10238,11 +10509,16 @@ Object.assign(G.MissionSteps, {
 
   // Esperar a que el jugador use el escáner (F) al menos una vez desde que empieza el paso.
   // hideBlackBox: al escanear deja de mostrarse la línea "Recogiendo caja negra" del objetivo.
+  // at: nombre de una posición guardada en m.vars ({ x, y }); la marca con flecha y un círculo amarillo de radio `zone`.
+  // Con `say` el diálogo suena SIN bloquear: escanear mientras suena ya cumple el paso.
   scanPulse: {
     start(s, m, g) { s.n0 = m.vars.scanFrom !== undefined ? m.vars.scanFrom : g.scanner.count; delete m.vars.scanFrom; },
     update(s, m, g) { if (s.def.hideBlackBox && g.scanner.count > s.n0) m.vars.bbHide = true; },
     done(s, m, g) { return g.scanner.count > s.n0; },
-    objective() { return { text: 'Escanea toda el área (F)', x: null, y: null }; },
+    objective(s, m) {
+      const p = s.def.at && m.vars[s.def.at];
+      return { text: 'Escanea toda el área (F)', x: p ? p.x : null, y: p ? p.y : null, zone: p ? s.def.zone || 200 : undefined };
+    },
   },
 
   // Strains perseguidores que aparecen cerca del jugador (tras el escaneo del nivel 1). { count, min, max }
@@ -10417,7 +10693,8 @@ Object.assign(G.MissionSteps, {
 
   Object.assign(G.MissionSteps, {
     // Principio del nivel 2: suena el diálogo `dialogue`; al empezar la línea `strainAt` (1 = primera) llegan `strains` Strains y,
-    // al terminar la línea `espinaAt`, las primeras `espinas`. Termina al destruir al último hostil. { dialogue, strainAt, strains, espinaAt, espinas, poi }
+    // al terminar la línea `espinaAt`, las primeras `espinas`. Termina al destruir al último hostil;
+    // deja en m.vars.restos dónde cayó la última Espina (para marcar el escaneo). { dialogue, strainAt, strains, espinaAt, espinas, poi }
     introFight: {
       start(s, m, g) {
         s.until = m.say(s.def.dialogue);
@@ -10426,8 +10703,9 @@ Object.assign(G.MissionSteps, {
       },
       update(s, m, g) {
         const fin = g.dialogue.finished - s.base, d = s.def;
+        for (const e of s.esp || []) if (e.alive || !m.vars.restos) m.vars.restos = { x: e.x, y: e.y };
         if (!s.a && fin >= d.strainAt - 1) { s.a = true; g.strains.ambush(d.strains, 800, 1300, 'intro', 0.35); }
-        if (!s.b && fin >= d.espinaAt) { s.b = true; ring(g, 'espina', d.espinas, 900, 1300, 'intro'); g.toast('¡Hostiles extraños!', '#ff9a3c'); }
+        if (!s.b && fin >= d.espinaAt) { s.b = true; s.esp = ring(g, 'espina', d.espinas, 900, 1300, 'intro'); g.toast('¡Hostiles extraños!', '#ff9a3c'); }
       },
       done(s, m, g) { return s.b && alive(g, 'intro') === 0; },
       objective(s, m, g) {
@@ -10437,51 +10715,45 @@ Object.assign(G.MissionSteps, {
       },
     },
 
-    // Envío de paquete: como `channel` (permanecer `time` s en la zona; el contador sigue mientras suenan los diálogos) pero con una
-    // secuencia de `events` [{ at, say, wave, waveAt }] que se cumplen EN ORDEN:
-    //  · at: fracción (0–1) del progreso a la que se dispara el evento (solo con el jugador en la zona y sin hostiles cerca si hay `say`).
-    //  · say: diálogo que suena entonces (nadie lee en pleno combate).
-    //  · wave { strains, espinas, min, max }: oleada que sale al terminar el diálogo y al llegar a `waveAt` (fracción; por defecto, al acabar).
-    // Mientras vive la oleada el contador se detiene; tras vencerla hay un descanso en el que el jugador sigue enviando. Hasta cumplir
-    // todas las oleadas el contador no pasa del 90 %. Termina al cumplirse todos los eventos y llegar a `time`. { poi, r, time, tag, events }
+    // Envío de paquete: como `channel` (permanecer `time` s en la zona). Dentro del círculo el contador NUNCA se detiene, ni con hostiles
+    // ni con diálogos. Termina al llegar a `time` y acabar todos los `events`. { poi, r, time, tag, events, flow }
+    //  · events [{ at, say }]: diálogos EN ORDEN; cada uno suena al llegar a la fracción `at` (0–1) y acabar el anterior.
+    //  · flow { talk, quiet }: hostiles que van llegando mientras corre el contador: `talk` con un diálogo en marcha (pocos), `quiet` sin él.
+    //    Cada uno: { every: [s, s], strains: [min, max], espina: probabilidad, max: vivos a la vez }
     channelFight: {
       start(s, m, g) {
         G.MissionSteps.channel.start(s, m, g);
-        s.tag = s.def.tag || 'final'; s.ev = 0; s.ph = 0; s.until = 0;
+        s.tag = s.def.tag || 'envio'; s.ev = 0; s.until = 0; s.playing = false;
+        s.mode = null; s.next = 0;
       },
-      calm(g) { return !g.enemies.some((e) => e.alive && !e.rock && g.distTo(e) < 2200); },
       update(s, m, g, dt) {
-        const d = s.def, evs = d.events || [], T = G.MissionSteps.channelFight;
-        s.inside = g.player.alive && G.vec.dist(g.player.x, g.player.y, s.p.x, s.p.y) < (d.r || 250);
-        const waveAlive = alive(g, s.tag) > 0;
-        const cap = evs.slice(s.ev).some((e) => e.wave) ? d.time * 0.9 : d.time;
-        if (s.inside && !waveAlive && s.progress < cap) s.progress = Math.min(cap, s.progress + dt);
+        const d = s.def, evs = d.events || [];
+        G.MissionSteps.channel.update(s, m, g, dt);
+        s.progress = Math.min(d.time, s.progress);
+        const full = s.progress >= d.time;
+        if (s.playing && g.dialogue.finished >= s.until) { s.playing = false; s.ev++; }
         const ev = evs[s.ev];
-        if (!ev) return;
-        if (s.ph === 0) {
-          s.waiting = s.progress >= (ev.at || 0) * d.time && ev.say && !(s.inside && T.calm(g));
-          if (s.progress >= (ev.at || 0) * d.time && !s.waiting) { if (ev.say) s.until = m.say(ev.say); s.ph = 1; }
+        if (ev && !s.playing && (s.inside || full) && s.progress >= (ev.at || 0) * d.time) { s.until = m.say(ev.say); s.playing = true; }
+        if (d.flow && s.inside && !full) G.MissionSteps.channelFight.flow(s, g, dt);
+      },
+      flow(s, g, dt) {
+        const U = G.util, mode = g.dialogue.active ? 'talk' : 'quiet', F = s.def.flow[mode];
+        if (mode !== s.mode) {
+          s.mode = mode;
+          s.next = mode === 'quiet' ? 1 : U.rand(...F.every) * 0.5;
+          if (mode === 'quiet') g.toast('¡Hostiles aproximándose!', '#ff9a3c');
         }
-        if (s.ph === 1 && g.dialogue.finished >= s.until && s.progress >= (ev.waveAt || 0) * d.time) {
-          if (ev.wave) {
-            const w = ev.wave;
-            ring(g, 'espina', w.espinas || 0, w.min || 800, w.max || 1400, s.tag);
-            g.strains.ambush(w.strains || 0, w.min || 800, w.max || 1400, s.tag, 0.35);
-            g.toast('¡Hostiles aproximándose!', '#ff9a3c');
-            s.ph = 2;
-          } else { s.ev++; s.ph = 0; }
-        } else if (s.ph === 2 && !waveAlive) { s.ev++; s.ph = 0; }
+        s.next -= dt;
+        if (s.next > 0) return;
+        s.next = U.rand(...F.every);
+        const room = F.max - alive(g, s.tag);
+        if (room <= 0) return;
+        g.strains.ambush(Math.min(room, U.randInt(...F.strains)), 800, 1400, s.tag, 0.35, true);
+        if (Math.random() < (F.espina || 0) && alive(g, s.tag) < F.max) ring(g, 'espina', 1, 900, 1400, s.tag);
       },
       done(s) { return s.ev >= (s.def.events || []).length && s.progress >= s.def.time; },
       objective(s, m, g) {
-        const left = alive(g, s.tag);
-        const nearest = (any) => {
-          let best = null, bd = Infinity;
-          for (const e of g.enemies) if (e.alive && !e.rock && (any || e.tag === s.tag)) { const d = g.distTo(e); if (d < bd) { bd = d; best = e; } }
-          return best;
-        };
-        if (left) { const e = nearest(false); return { text: 'Destruye a los hostiles: el envío está interrumpido', x: e ? e.x : null, y: e ? e.y : null, info: `quedan ${left}` }; }
-        if (s.waiting) { const e = nearest(true); return { text: 'Destruye a los hostiles cercanos para continuar el envío', x: e ? e.x : s.p.x, y: e ? e.y : s.p.y }; }
+        if (s.progress >= s.def.time) return { text: 'Paquete de coordenadas enviado', x: null, y: null };
         const o = G.MissionSteps.channel.objective(s, m, g);
         o.text = 'Enviando paquete de coordenadas: permanece en la zona';
         return o;
@@ -10524,8 +10796,8 @@ Object.assign(G.MissionSteps, {
     if (g.legionDev) {
       const ship = pick(D.shipOrder.slice().sort((a, b) => D.ships[b].price - D.ships[a].price).slice(0, D.legionArena.devTop));
       const upgrades = {};
-      for (const line of D.upgrades.order) upgrades[line] = D.upgradeAvailable(ship, line) ? D.upgrades.maxLevel : 0;
-      return { ship, upgrades, drones: { type: pick(D.droneOrder), count: D.droneMax } };
+      for (const line of D.upgrades.order) upgrades[line] = D.upgradeAvailable(ship, line) ? D.upgradeMax(line) : 0;
+      return { ship, upgrades, drones: { type: pick(D.droneOrder), count: D.droneMax, dmg: D.droneLineMax, spec: D.droneLineMax } };
     }
     // Jugador: su nave equipada; cada mejora entre 0 y la comprada, y uno de sus vants con una cantidad al azar.
     const upgrades = {};
@@ -10651,7 +10923,7 @@ Object.assign(G.MissionSteps, {
         const a = s.ally, L = leg.launch, C = leg.curve, T = G.MissionSteps.escortRoute;
         s.ph = 'launch'; s.seq = [];
         for (const al of g.allies) if (al === a || al.kind === 'escort') al.immune = true;
-        const add = (lines, fn) => { const u = g.dialogue.play(lines); s.seq.push({ at: u - 1, fn }); };   // fn al empezar la última línea
+        const add = (lines, fn) => { const u = g.dialogue.play(lines); s.seq.push({ at: u - 1, fn: fn || (() => {}) }); };   // fn al empezar la última línea
         add([['obregon', L.ready, 1.2]], () => T.ignite(g, a, C.preSpeed || 260, true));
         for (const c of s.def.escorts || []) {
           if (!g.ally(c.id)) continue;
@@ -10784,13 +11056,14 @@ Object.assign(G.MissionSteps, {
 ;
 
 // ---- js/ui/minimap.js ----
-// Minimapa circular (abajo a la izquierda) y mapa grande (M / Tab).
+// Minimapa circular (abajo a la izquierda; en táctil arriba a la derecha, porque abajo están los joysticks) y mapa grande (M / Tab).
 G.Minimap = {
   R: 90,          // radio en pantalla (180 px de diámetro)
   range: 2600,    // radio de mundo que cubre
   margin: 16,
 
   center(cam) {
+    if (G.Touch && G.Touch.active) return { x: cam.viewW - this.margin - this.R, y: this.margin + this.R };
     return { x: this.margin + this.R, y: cam.viewH - this.margin - this.R };
   },
 
@@ -11024,7 +11297,7 @@ G.BigMap = {
     ctx.fillText('MAPA DEL SECTOR', W / 2, 14);
     ctx.font = '11px Consolas, monospace';
     ctx.fillStyle = '#9fb3d9';
-    ctx.fillText('M / Tab para cerrar', W / 2, 34);
+    ctx.fillText(G.Touch.active ? 'Toca CERRAR para volver' : 'M / Tab para cerrar', W / 2, 34);
     ctx.restore();
   },
 };
@@ -11086,11 +11359,18 @@ G.MapIcons = {
 // HUD (DISENO.md 7): barras, habilidades, objetivo (con contador, cuenta atrás y secundarios), barra de jefe,
 // avisos, flechas de borde, minimapa, radio, mapa grande, pausa, muerte y final de misión.
 G.HUD = {
+  k: 1,   // px CSS por unidad del HUD (lo fija main.js)
   draw(ctx, game, cam) {
     this._dronePanelVisible = !!game.player.drones;
+    this.touch = !!(G.Touch && G.Touch.active);
+    const small = Math.min(cam.viewW, cam.viewH * 16 / 9);   // ancho útil (en pantallas bajas manda la altura)
+    this.barW = small < 900 ? 130 : 200;
+    this.statsWidth = this.barW + 130;
+    G.Minimap.R = Math.round(G.util.clamp(Math.min(cam.viewW, cam.viewH) * 0.125, this.touch ? 46 : 56, 90));
+    G.Minimap.margin = this.touch ? 10 : 16;
     this.hurtVignette(ctx, game, cam);
     this.edgeIndicators(ctx, game, cam);
-    this.stats(ctx, game);
+    this.stats(ctx, game, cam);
     let top = this.objective(ctx, game, cam);
     top = this.bossBar(ctx, game, cam, top);
     this.toasts(ctx, game, cam, top);
@@ -11102,20 +11382,21 @@ G.HUD = {
     }
     G.Minimap.draw(ctx, game, cam);
     if (game.showHint && !game.dialogue.cur && !(G.Touch && G.Touch.active)) this.hint(ctx, cam, game);
-    game.dialogue.draw(ctx, cam, game.time);
+    if (!this.touch || game.state === 'playing') game.dialogue.draw(ctx, cam, game.time);   // en táctil taparía los botones de pausa y fin
 
     if (game.bigMap) G.BigMap.draw(ctx, game, cam);
-    if (game.state === 'paused') this.overlay(ctx, cam, 'PAUSA', 'Esc para continuar');
+    const t = this.touch;   // en táctil los avisos y botones de G.Touch dicen qué tocar
+    if (game.state === 'paused') this.overlay(ctx, cam, 'PAUSA', t ? '' : 'Esc para continuar');
     const cp = game.mission && game.mission.checkpoint ? ' desde el punto de control' : '';
     if (game.state === 'dead' && game.deadT > 1) {
       this.overlay(ctx, cam, 'NAVE DESTRUIDA',
-        `Bajas: ${game.kills} · Créditos: +${game.credits} · Investigación: +${game.research}   —   Enter reintentar${cp} · Esc volver al hangar`);
+        `Bajas: ${game.kills} · Créditos: +${game.credits} · Investigación: +${game.research}` + (t ? '' : `   —   Enter reintentar${cp} · Esc volver al hangar`));
     }
     if (game.state === 'failed' && game.deadT > 1) {
-      this.overlay(ctx, cam, 'MISIÓN FALLIDA', `${game.endReason}   —   Enter reintentar${cp} · Esc volver al hangar`, '#ff8a6a');
+      this.overlay(ctx, cam, 'MISIÓN FALLIDA', game.endReason + (t ? '' : `   —   Enter reintentar${cp} · Esc volver al hangar`), '#ff8a6a');
     }
     if (game.state === 'won') {
-      this.overlay(ctx, cam, 'MISIÓN CUMPLIDA', game.deadT > 1.2 ? 'Enter para continuar' : '', '#5dff8a');
+      this.overlay(ctx, cam, 'MISIÓN CUMPLIDA', game.deadT > 1.2 && !t ? 'Enter para continuar' : '', '#5dff8a');
     }
   },
 
@@ -11130,8 +11411,8 @@ G.HUD = {
   },
 
   // --- Arriba a la izquierda: nave, casco, escudo, créditos y habilidades ---
-  stats(ctx, game) {
-    const p = game.player, x = 16, y = 16;
+  stats(ctx, game, cam) {
+    const p = game.player, x = 16, y = 16, bw = this.barW || 200;
     ctx.save();
     ctx.font = '12px Consolas, monospace';
     ctx.textBaseline = 'middle';
@@ -11139,23 +11420,23 @@ G.HUD = {
     ctx.fillStyle = p.color;
     ctx.fillText(p.name.toUpperCase(), x, y + 4);
 
-    this.bar(ctx, x, y + 18, 200, 10, p.hull / p.hullMax, p.hull / p.hullMax > 0.3 ? '#5dff8a' : '#ff4a4a', 'CASCO',
+    this.bar(ctx, x, y + 18, bw, 10, p.hull / p.hullMax, p.hull / p.hullMax > 0.3 ? '#5dff8a' : '#ff4a4a', 'CASCO',
       `${Math.ceil(p.hull)}/${p.hullMax}`);
     let yy = y + 36;
     if (p.shieldMax > 0) {
-      this.bar(ctx, x, yy, 200, 8, p.shield / p.shieldMax, '#6fdcff', 'ESCUDO', `${Math.floor(p.shield)}/${p.shieldMax}`);
+      this.bar(ctx, x, yy, bw, 8, p.shield / p.shieldMax, '#6fdcff', 'ESCUDO', `${Math.floor(p.shield)}/${p.shieldMax}`);
       yy += 18;
     }
     if (p.ramT > 0) {   // barras extra del modo bala
-      this.bar(ctx, x, yy, 200, 6, p.ramHull / p.ramHullMax, '#ffb45e', 'CASCO+', `${Math.ceil(p.ramHull)} · ${p.ramT.toFixed(1)} s`);
-      this.bar(ctx, x, yy + 12, 200, 6, p.ramShield / p.ramShieldMax, '#ffe38f', 'ESC.+', `${Math.ceil(p.ramShield)}`);
+      this.bar(ctx, x, yy, bw, 6, p.ramHull / p.ramHullMax, '#ffb45e', 'CASCO+', `${Math.ceil(p.ramHull)} · ${p.ramT.toFixed(1)} s`);
+      this.bar(ctx, x, yy + 12, bw, 6, p.ramShield / p.ramShieldMax, '#ffe38f', 'ESC.+', `${Math.ceil(p.ramShield)}`);
       yy += 30;
     }
 
     ctx.fillStyle = '#ffd36b';
     ctx.fillText(`CRÉDITOS +${game.credits}`, x, yy + 4);
     ctx.fillStyle = '#c99bff';
-    ctx.fillText(`INVESTIGACIÓN +${game.research}`, x + 130, yy + 4);
+    ctx.fillText(`${bw < 200 ? 'INV.' : 'INVESTIGACIÓN'} +${game.research}`, x + 130, yy + 4);
     ctx.fillStyle = '#b0bcd8';
     const sp = game.spawner;
     let waves = 'OFF';
@@ -11168,7 +11449,8 @@ G.HUD = {
 
     // Habilidades
     let ax = x;
-    for (const it of this.abilityList(game)) {
+    const abil = this.touch ? [] : this.abilityList(game), tagY = yy + (this.touch ? 40 : 86);   // en táctil van en los botones y joysticks
+    for (const it of abil) {
       this.ability(ctx, ax, yy + 34, it);
       ax += 42;
     }
@@ -11182,11 +11464,13 @@ G.HUD = {
     if (p.parasites > 0) tags.push([`PARÁSITOS ×${p.parasites}`, '#c6ff3a']);
     if (game.marked) tags.push(['MARCADO', '#ff4040']);
     if (p.repairing) tags.push(['REPARANDO', '#5dff8a']);
-    tags.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, x, yy + 86 + i * 15); });
+    tags.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, x, tagY + i * 15); });
+    this.statsBottom = tagY + tags.length * 15 + 10;
     ctx.restore();
 
-    this.dronePanel(ctx, game, game.camera);
-    this.asilPanel(ctx, game, game.camera);
+    if (this.touch) return;   // en táctil su estado está en los botones VANT y ASIL
+    this.dronePanel(ctx, game, cam);
+    this.asilPanel(ctx, game, cam);
   },
 
   // Estado de Asil (abajo a la derecha, sobre los vants): lista, en el mapa (tiempo) o en enfriamiento.
@@ -11214,9 +11498,10 @@ G.HUD = {
     const cdItem = (key, label, cd, total, extra = {}) =>
       Object.assign({ key, label, frac: cd > 0 ? 1 - cd / total : 1, secs: cd > 0 ? Math.ceil(cd) : null }, extra);
     const sc = game.scanner;
-    const KL = (a) => G.Keys.label(G.Keys.code(a)).toUpperCase();
+    const KL = (a) => (this.touch ? '' : G.Keys.label(G.Keys.code(a)).toUpperCase());   // en táctil, sin teclas
     const list = [cdItem(KL('scan'), 'ESCANEO', sc.cd, sc.cooldown)];
-    if (sys.missiles) {
+    if (sys.ray) list.push(cdItem(KL('missile'), 'RAYO', p.cd.ray, W.ray.cooldown * p.cdMult, { blocked: p.emp }));
+    if (sys.missiles || sys.swarm) {
       const frac = p.missileAmmo > 0 ? 1 : p.missileReloadT / W.missile.reload;
       list.push({ key: KL('missile'), label: `MISIL ${p.missileAmmo}`, frac, secs: null, blocked: p.emp });
     }
@@ -11258,7 +11543,7 @@ G.HUD = {
       ctx.fillRect(x + 100 + i * 15, y + 9, 10, 10);
     }
     ctx.fillStyle = dr.auto ? '#5dff8a' : '#9fb3d9';
-    ctx.fillText(`AUTO (R): ${dr.auto ? 'ON' : 'OFF'}`, x + 10, y + 34);
+    ctx.fillText(`AUTO (${G.Keys.label(G.Keys.code('drones'))}): ${dr.auto ? 'ON' : 'OFF'}`, x + 10, y + 34);
     if (dr.count < dr.max) {
       ctx.fillStyle = 'rgba(143,255,224,0.6)';
       ctx.fillRect(x + 10, y + h - 7, (w - 20) * (dr.timer / dr.deployTime), 3);
@@ -11292,10 +11577,13 @@ G.HUD = {
     ctx.strokeStyle = it.blocked ? '#ff5a5a' : ready ? '#6fe6ff' : 'rgba(255,255,255,0.3)';
     ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
     ctx.fillStyle = '#e8f0ff';
-    ctx.font = `bold ${it.key.length > 2 && !it.secs ? 9 : 13}px Consolas, monospace`;
+    const txt = it.secs ? String(it.secs) : it.key;
+    let fs = it.key.length > 2 && !it.secs ? 9 : 13;
+    ctx.font = `bold ${fs}px Consolas, monospace`;
+    while (fs > 6 && ctx.measureText(txt).width > s - 4) ctx.font = `bold ${--fs}px Consolas, monospace`;   // que quepa en el icono
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(it.secs ? String(it.secs) : it.key, x + s / 2, y + s / 2 + 1);
+    ctx.fillText(txt, x + s / 2, y + s / 2 + 1);
     if (it.blocked) {
       ctx.strokeStyle = 'rgba(255,90,90,0.8)';
       ctx.beginPath(); ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + s - 4, y + s - 4); ctx.stroke();
@@ -11313,28 +11601,27 @@ G.HUD = {
   objective(ctx, game, cam) {
     const o = game.objective;
     if (!o) return 52;
-    let text = o.text;
+    let text = G.Touch.text(o.text);
     if (o.info) text += `  [${o.info}]`;
     if (o.timer != null) text += `  ⏱ ${this.fmtTime(o.timer)}`;
     if (o.x != null) text += `   ${Math.round(game.distTo(o) / 10) * 10} m`;
     const urgent = o.timer != null && o.timer < 30;
     ctx.save();
-    ctx.font = 'bold 14px Consolas, monospace';
-    const w = ctx.measureText(text).width + 30;
-    const x = cam.viewW / 2, y = this.objectiveY(cam, w);
+    const L = this.objectiveLayout(ctx, cam, text);
+    const x = cam.viewW / 2, w = L.w, hh = L.lines.length * L.lh + 10, y = L.y;
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.fillRect(x - w / 2, y - 13, w, 26);
+    ctx.fillRect(x - w / 2, y - 13, w, hh);
     ctx.strokeStyle = urgent ? `rgba(255,90,90,${0.5 + 0.5 * Math.sin(game.time * 8)})` : 'rgba(255,226,74,0.5)';
-    ctx.strokeRect(x - w / 2 + 0.5, y - 12.5, w - 1, 25);
+    ctx.strokeRect(x - w / 2 + 0.5, y - 12.5, w - 1, hh - 1);
     ctx.fillStyle = urgent ? '#ff8a6a' : '#ffe24a';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, x, y + 1);
+    L.lines.forEach((l, i) => ctx.fillText(l, x, y + 1 + i * L.lh));
 
     // Secundarios
-    let yy = y + 26;
+    let yy = y + hh;
     const secs = game.mission ? game.mission.secondary : [];
-    ctx.font = '12px Consolas, monospace';
+    ctx.font = `${L.size < 14 ? 11 : 12}px Consolas, monospace`;
     for (const s of secs) {
       ctx.fillStyle = s.done ? '#5dff8a' : s.failed ? '#7a6a6a' : '#b0bcd8';
       ctx.fillText(`${s.done ? '✓' : s.failed ? '✗' : '◇'} Secundario: ${s.def.text}`, x, yy);
@@ -11368,10 +11655,24 @@ G.HUD = {
     return y + 34;
   },
 
-  // Arriba del todo si cabe entre el bloque de stats (izq.) y el depurador (der.); si no, debajo de las stats.
+  // Arriba del todo, centrado, si cabe entre el bloque de stats (izq.) y su simétrico a la derecha (botones
+  // táctiles, depurador). Si no cabe: letra menor y hasta dos líneas. Si aun así no hay sitio, bajo las stats.
   statsWidth: 330,
-  objectiveY(cam, w) {
-    return cam.viewW / 2 - w / 2 > this.statsWidth ? 22 : 250;
+  objectiveLayout(ctx, cam, text) {
+    const avail = cam.viewW - 2 * (this.statsWidth + 10);
+    for (const size of [14, 13, 12]) {
+      ctx.font = `bold ${size}px Consolas, monospace`;
+      const one = ctx.measureText(text).width + 30;
+      if (one <= Math.max(avail, 0)) return { size, lines: [text], lh: size + 6, w: one, y: 22 };
+    }
+    const size = 12, lh = 18;
+    ctx.font = `bold ${size}px Consolas, monospace`;
+    if (avail >= 240) {
+      const lines = G.UI.wrap(ctx, text, avail - 30);
+      if (lines.length <= 2) return { size, lines, lh, w: Math.max(...lines.map((l) => ctx.measureText(l).width)) + 30, y: 22 };
+    }
+    const maxW = Math.min(cam.viewW - 32, 560), lines = G.UI.wrap(ctx, text, maxW - 30);
+    return { size, lines, lh, w: Math.max(...lines.map((l) => ctx.measureText(l).width)) + 30, y: this.statsBottom || 150 };
   },
 
   toasts(ctx, game, cam, top) {
@@ -11412,7 +11713,8 @@ G.HUD = {
     const s = cam.worldToScreen(wx, wy);
     if (s.x >= m && s.x <= W - m && s.y >= m && s.y <= H - m) return false;
     const cx = W / 2, cy = H / 2, dx = s.x - cx, dy = s.y - cy;
-    const k = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), (H / 2 - m) / Math.abs(dy || 1e-6));
+    const mx = this.touch ? W * 0.24 : m, my = this.touch ? H * 0.2 : m;   // en táctil, por dentro de los controles
+    const k = Math.min((W / 2 - mx) / Math.abs(dx || 1e-6), (H / 2 - my) / Math.abs(dy || 1e-6));
     const ex = cx + dx * k, ey = cy + dy * k, ang = Math.atan2(dy, dx);
     ctx.save();
     ctx.translate(ex, ey);
@@ -11437,7 +11739,7 @@ G.HUD = {
   hint(ctx, cam, game) {
     const K = (a) => G.Keys.label(G.Keys.code(a));
     const lines = [
-      `${[K('up'), K('left'), K('down'), K('right')].join('')} mover · Ratón apuntar · Clic izq. disparar · ${K('missile')} misiles · ${K('boost')} boost · ${K('teleport')} salto · ${K('shield')} escudo/especial`,
+      `${[K('up'), K('left'), K('down'), K('right')].join('')} mover · Ratón apuntar · Clic izq. disparar · ${K('missile')} misiles/rayo · ${K('boost')} boost · ${K('teleport')} salto · ${K('shield')} escudo/especial`,
       `${K('drones')} vants auto · ${K('scan')} escanear · ${K('asil')} Asil · ${K('map')}/Tab mapa · Esc pausa · ${K('hint')} ocultar ayuda`,
     ];
     // Se centra en el espacio entre el minimapa y el panel de vants.
@@ -11477,6 +11779,8 @@ G.HUD = {
     ctx.font = 'bold 34px Consolas, monospace';
     ctx.fillText(title, cam.viewW / 2, cam.viewH / 2 - 16);
     ctx.font = '14px Consolas, monospace';
+    const tw = ctx.measureText(sub).width, max = cam.viewW - 24;
+    if (tw > max) ctx.font = `${Math.max(9, Math.floor(14 * max / tw))}px Consolas, monospace`;   // que quepa en ventanas estrechas
     ctx.fillStyle = '#9fb3d9';
     ctx.fillText(sub, cam.viewW / 2, cam.viewH / 2 + 22);
     ctx.restore();
@@ -11494,6 +11798,35 @@ G.HUD = {
 G.UI = {
   FONT: 'Consolas, monospace',
 
+  // ---- Escala de la interfaz ----
+  // Menús y HUD se diseñan para ~1280×720 px. En pantallas mayores todo se dibuja a escala (texto, paneles,
+  // botones), sobre una "vista virtual" de viewW/scale × viewH/scale. En pantallas pequeñas la escala es 1
+  // y cada pantalla usa su disposición compacta (G.UI.compact).
+  BASE_W: 1280, BASE_H: 720, MAX_SCALE: 3,
+  scale: 1,
+  _view: null,
+  // Vista virtual de la cámara para dibujar la interfaz. Actualiza G.UI.scale.
+  view(cam) {
+    const s = Math.round(G.util.clamp(Math.min(cam.viewW / this.BASE_W, cam.viewH / this.BASE_H), 1, this.MAX_SCALE) * 20) / 20;
+    this.scale = s;
+    let v = this._view;
+    if (!v || v.cam !== cam) {
+      v = this._view = Object.create(cam);
+      v.cam = cam;
+      v.worldToScreen = (x, y) => { const p = cam.worldToScreen(x, y); return { x: p.x / this.scale, y: p.y / this.scale }; };
+    }
+    v.viewW = cam.viewW / s;
+    v.viewH = cam.viewH / s;
+    return v;
+  },
+  // Pantalla baja o estrecha: menos márgenes y letra algo menor.
+  compact(cam) { return cam.viewH < 560 || cam.viewW < 1000; },
+  // Ratón en coordenadas de la interfaz.
+  mx(input) { return input.mouse.x / this.scale; },
+  my(input) { return input.mouse.y / this.scale; },
+  // Recorta el dibujo a un rectángulo (llamar entre ctx.save() y ctx.restore()).
+  clip(ctx, x, y, w, h) { ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); },
+
   font(size, bold) { return `${bold ? 'bold ' : ''}${size}px ${this.FONT}`; },
 
   inside(w, mx, my) { return mx >= w.x && mx <= w.x + w.w && my >= w.y && my <= w.y + w.h; },
@@ -11501,7 +11834,7 @@ G.UI = {
   // Atiende un clic izquierdo. Devuelve true si algún widget lo recibió.
   click(widgets, input) {
     if (!input.mousePressed(0)) return false;
-    const mx = input.mouse.x, my = input.mouse.y;
+    const mx = this.mx(input), my = this.my(input);
     for (let i = widgets.length - 1; i >= 0; i--) {
       const w = widgets[i];
       if (w.onClick && w.enabled !== false && this.inside(w, mx, my)) { if (w.label) G.Audio.play('ui', 0.05); w.onClick(); return true; }
@@ -11510,7 +11843,7 @@ G.UI = {
   },
 
   draw(ctx, widgets, input) {
-    const mx = input.mouse.x, my = input.mouse.y;
+    const mx = this.mx(input), my = this.my(input);
     for (const w of widgets) {
       const hover = !!w.onClick && w.enabled !== false && this.inside(w, mx, my);
       if (w.draw) w.draw(ctx, w, hover); else this.button(ctx, w, hover);
@@ -11525,7 +11858,9 @@ G.UI = {
     ctx.strokeStyle = !on ? 'rgba(255,255,255,0.1)' : w.selected || hover ? col : 'rgba(255,255,255,0.25)';
     ctx.lineWidth = w.selected ? 2 : 1;
     ctx.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1);
-    ctx.font = this.font(w.size || 14, true);
+    let size = w.size || 14;
+    ctx.font = this.font(size, true);
+    while (size > 9 && ctx.measureText(w.label).width > w.w - 14) ctx.font = this.font(--size, true);   // que quepa
     ctx.fillStyle = !on ? '#566078' : w.textColor || (w.selected ? col : '#e8f0ff');
     ctx.textBaseline = 'middle';
     if (w.align === 'left') {
@@ -11603,22 +11938,28 @@ G.Screens = {};
   const fmtTime = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const stateColor = { done: '#5dff8a', available: '#e8f0ff', locked: '#5a6478', owned: '#5dff8a', buyable: '#ffd36b' };
 
+  const touch = () => !!(G.Touch && G.Touch.active);
+  const rowOf = (c, normal, compact) => (touch() ? Math.max(36, normal) : c ? compact : normal);   // filas que se aciertan con el dedo
+
   // ---------------------------------------------------------------- Menú principal
   G.Screens.menu = {
     layout(app, cam) {
-      const W = [], cx = cam.viewW / 2, cy = cam.viewH / 2, bw = 300, bh = 46;
+      const W = [], cx = cam.viewW / 2, low = cam.viewH < 520, bw = Math.min(300, cam.viewW - 40), bh = low ? 40 : 46;
+      const cy = low ? cam.viewH * 0.5 + 10 : cam.viewH / 2;   // en pantallas bajas el bloque sube
+      const titleY = low ? Math.max(12, cy - 150) : cy - 170;
       W.push(deco((ctx) => {
-        UI.text(ctx, 'ESCAPE FROM DARKSPACE', cx, cy - 170, { size: Math.min(46, cam.viewW / 18), bold: true, color: '#e8f0ff', align: 'center' });
-        UI.text(ctx, 'Los Incursores del Espacio Oscuro han llegado desde el cinturón de Kuiper.', cx, cy - 108,
-          { size: 15, color: '#9fb3d9', align: 'center' });
-        UI.text(ctx, 'v0.6 · Fase 6 (motor de misiones y Acto I)', cx, cam.viewH - 30, { size: 11, color: '#566078', align: 'center' });
+        UI.text(ctx, 'ESCAPE FROM DARKSPACE', cx, titleY, { size: Math.min(46, cam.viewW / 18, cam.viewH / 9), bold: true, color: '#e8f0ff', align: 'center' });
+        UI.paragraph(ctx, 'Los Incursores del Espacio Oscuro han llegado desde el cinturón de Kuiper.', cx, titleY + Math.min(62, cam.viewH / 7),
+          cam.viewW - 40, { size: cam.viewW < 700 ? 13 : 15, color: '#9fb3d9', align: 'center' });
+        UI.text(ctx, 'v0.6 · Fase 6 (motor de misiones y Acto I)', cx, cam.viewH - (low ? 18 : 30), { size: 11, color: '#566078', align: 'center' });
       }));
       if (app.confirm && app.confirm.id === 'newGame') {
         W.push(deco((ctx) => UI.text(ctx, 'Se borrará la partida guardada. ¿Empezar de cero?', cx, cy - 40,
           { size: 15, color: '#ffae4a', align: 'center' })));
-        W.push({ x: cx - bw - 10, y: cy, w: bw, h: bh, label: 'SÍ, PARTIDA NUEVA', color: '#ff6a6a',
+        const hw = Math.min(bw, (cam.viewW - 60) / 2);
+        W.push({ x: cx - hw - 10, y: cy, w: hw, h: bh, label: 'SÍ, PARTIDA NUEVA', color: '#ff6a6a',
           onClick: () => { app.confirm = null; app.newGame(); } });
-        W.push({ x: cx + 10, y: cy, w: bw, h: bh, label: 'CANCELAR', onClick: () => { app.confirm = null; } });
+        W.push({ x: cx + 10, y: cy, w: hw, h: bh, label: 'CANCELAR', onClick: () => { app.confirm = null; } });
         return W;
       }
       let y = cy - 30;
@@ -11639,21 +11980,29 @@ G.Screens = {};
   G.Screens.hangar = {
     tabs: [['missions', 'MISIONES'], ['ships', 'NAVES'], ['upgrades', 'MEJORAS'], ['drones', 'VANTS'], ['codex', 'CÓDICE'], ['controls', 'CONTROLES'], ['options', 'OPCIONES']],
 
-    area(cam) { return { x: 24, y: 124, w: cam.viewW - 48, h: cam.viewH - 124 - 44 }; },
+    // Medidas de la cabecera: normal o compacta (pantallas bajas o estrechas, p. ej. móviles en horizontal).
+    dims(cam) {
+      const c = UI.compact(cam), m = cam.viewW < 700 ? 12 : c ? 16 : 24;
+      return c ? { c, m, titleY: 10, title: 17, money: 15, subY: 32, tabY: 50, tabH: 30, top: 88, bottom: 26 }
+        : { c, m, titleY: 22, title: 22, money: 20, subY: 46, tabY: 72, tabH: 36, top: 124, bottom: 44 };
+    },
+    area(cam) { const D = this.dims(cam); return { x: D.m, y: D.top, w: cam.viewW - 2 * D.m, h: cam.viewH - D.top - D.bottom, c: D.c }; },
 
     layout(app, cam) {
-      const W = [], pr = app.progress, d = pr.data;
+      const W = [], pr = app.progress, d = pr.data, Dm = this.dims(cam);
       W.push(deco((ctx) => {
-        UI.text(ctx, 'HANGAR · ESTACIÓN HALCÓN-3', 24, 22, { size: 22, bold: true, color: '#e8f0ff' });
-        UI.text(ctx, `CRÉDITOS ${d.credits}   ·   INVESTIGACIÓN ${pr.research} PI`, cam.viewW - 24, 18, { size: 20, bold: true, color: '#ffd36b', align: 'right' });
+        UI.text(ctx, cam.viewW < 900 ? 'HANGAR' : 'HANGAR · ESTACIÓN HALCÓN-3', Dm.m, Dm.titleY, { size: Dm.title, bold: true, color: '#e8f0ff' });
+        UI.text(ctx, cam.viewW < 900 ? `${pr.creditsText()} CR · ${pr.researchText()} PI` : `CRÉDITOS ${pr.creditsText()}   ·   INVESTIGACIÓN ${pr.researchText()} PI`,
+          cam.viewW - Dm.m, Dm.titleY - 4, { size: Dm.money, bold: true, color: '#ffd36b', align: 'right' });
         const stock = Object.keys(d.plans).filter((k) => d.plans[k] > 0).map((k) => `${G.data.planName(k)} ×${d.plans[k]}`);
-        UI.text(ctx, `Nave: ${G.data.ships[d.currentShip].name}   ·   Planos: ${stock.length ? stock.slice(0, 4).join(' · ') + (stock.length > 4 ? ' …' : '') : 'ninguno'}`,
-          cam.viewW - 24, 46, { size: 12, color: '#9fb3d9', align: 'right' });
-        let help = 'Esc menú principal';
-        UI.text(ctx, help, 24, cam.viewH - 26, { size: 11, color: '#566078' });
+        UI.text(ctx, `Nave: ${G.data.ships[d.currentShip].name}   ·   Planos: ${G.devUnlimited ? 'ilimitados (desarrollador)' : stock.length ? stock.slice(0, 4).join(' · ') + (stock.length > 4 ? ' …' : '') : 'ninguno'}`,
+          cam.viewW - Dm.m, Dm.subY, { size: Dm.c ? 11 : 12, color: '#9fb3d9', align: 'right' });
+        let help = touch() ? '' : 'Esc menú principal';   // en táctil: OPCIONES > MENÚ PRINCIPAL
+        UI.text(ctx, help, Dm.m, cam.viewH - (Dm.c ? 18 : 26), { size: Dm.c ? 10 : 11, color: '#566078' });
       }));
+      const n = this.tabs.length, gap = Dm.c ? 6 : 8, tw = Math.min(148, Math.floor((cam.viewW - 2 * Dm.m - gap * (n - 1)) / n));
       this.tabs.forEach(([id, name], i) => {
-        W.push({ x: 24 + i * 156, y: 72, w: 148, h: 36, label: name, selected: app.tab === id, onClick: () => app.setTab(id) });
+        W.push({ x: Dm.m + i * (tw + gap), y: Dm.tabY, w: tw, h: Dm.tabH, size: tw < 120 ? 12 : 14, label: name, selected: app.tab === id, onClick: () => app.setTab(id) });
       });
       this[app.tab](app, this.area(cam), W);
       return W;
@@ -11678,20 +12027,24 @@ G.Screens = {};
       ctx.fillStyle = w.selected ? 'rgba(110,230,255,0.2)' : hover ? 'rgba(110,230,255,0.1)' : 'rgba(8,16,32,0.8)';
       ctx.fillRect(w.x, w.y, w.w, w.h);
       if (w.selected) { ctx.strokeStyle = '#6fe6ff'; ctx.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1); }
-      UI.text(ctx, label, w.x + 10, w.y + w.h / 2, { size: 13, bold: w.selected, color, baseline: 'middle' });
+      ctx.font = UI.font(12);
+      const room = w.w - 26 - (right ? ctx.measureText(right).width : 0);
+      let size = 13;
+      for (ctx.font = UI.font(size, w.selected); size > 8 && ctx.measureText(label).width > room;) ctx.font = UI.font(--size, w.selected);   // que no pise el texto de la derecha
+      UI.text(ctx, label, w.x + 10, w.y + w.h / 2, { size, bold: w.selected, color, baseline: 'middle' });
       if (right) UI.text(ctx, right, w.x + w.w - 10, w.y + w.h / 2, { size: 12, color, align: 'right', baseline: 'middle' });
       ctx.restore();
     },
 
     scrollHint(W, x, y, w, rows) {
       if (rows.max === 0) return;
-      W.push(deco((ctx) => UI.text(ctx, `▲▼ rueda del ratón (${rows.start + 1}–${rows.end})`, x + w, y, { size: 11, color: '#566078', align: 'right' })));
+      W.push(deco((ctx) => UI.text(ctx, `▲▼ ${touch() ? 'desliza' : 'rueda del ratón'} (${rows.start + 1}–${rows.end})`, x + w, y, { size: 11, color: '#566078', align: 'right' })));
     },
 
     // --- Pestaña MISIONES ---
     missions(app, A, W) {
       const pr = app.progress, ids = ['sim', ...G.data.campaign.map((m) => m.id)];
-      const listW = Math.min(440, Math.floor(A.w * 0.42)), rowH = 30;
+      const listW = Math.min(440, Math.floor(A.w * 0.42)), rowH = rowOf(A.c, 30, 26);
       const rows = this.listRows(app, 'missions', ids.length, A.h - 18, rowH);
       for (let i = rows.start; i < rows.end; i++) {
         const id = ids[i], m = G.data.missionById(id), st = pr.missionState(id);
@@ -11705,29 +12058,35 @@ G.Screens = {};
 
       const id = app.sel.mission, m = G.data.missionById(id), st = pr.missionState(id);
       const D = { x: A.x + listW + 20, y: A.y, w: A.w - listW - 20, h: A.h };
+      const c = A.c, pad = c ? 14 : 20, bh = c ? 36 : 42, bw = Math.min(230, D.w - 2 * pad);
+      const by = D.y + D.h - bh - (c ? 12 : 18);
       W.push(deco((ctx) => {
         UI.panel(ctx, D.x, D.y, D.w, D.h);
-        const x = D.x + 20, mw = D.w - 40;
-        let y = D.y + 18;
+        const x = D.x + pad, mw = D.w - 2 * pad;
+        ctx.save();
+        UI.clip(ctx, D.x, D.y, D.w, by - D.y - 4);   // el texto nunca pisa el botón
+        let y = D.y + (c ? 12 : 18);
         const head = id === 'sim' ? 'ENTRENAMIENTO' : G.data.actNames[m.act] + (m.kind === 'rest' ? ' · Misión de descanso' : '');
-        UI.text(ctx, head, x, y, { size: 12, color: '#9fb3d9' }); y += 20;
-        UI.text(ctx, id === 'sim' ? m.title : `${m.label}. ${m.title}`, x, y, { size: 22, bold: true, color: '#e8f0ff' }); y += 38;
-        y = UI.paragraph(ctx, m.desc, x, y, mw, { size: 14 }) + 12;
-        UI.text(ctx, `Nivel de amenaza: ${id === 'sim' || m.level === 'progress' ? pr.simLevel() : m.level}`, x, y, { size: 13, color: '#9fb3d9' }); y += 22;
+        UI.text(ctx, head, x, y, { size: c ? 11 : 12, color: '#9fb3d9' }); y += c ? 16 : 20;
+        UI.text(ctx, id === 'sim' ? m.title : `${m.label}. ${m.title}`, x, y, { size: c ? 17 : 22, bold: true, color: '#e8f0ff' }); y += c ? 26 : 38;
+        y = UI.paragraph(ctx, m.desc, x, y, mw, { size: c ? 12 : 14 }) + (c ? 6 : 12);
+        UI.text(ctx, `Nivel de amenaza: ${id === 'sim' || m.level === 'progress' ? pr.simLevel() : m.level}`, x, y, { size: c ? 12 : 13, color: '#9fb3d9' }); y += c ? 18 : 22;
         if (id !== 'sim') {
-          y = UI.paragraph(ctx, 'Recompensa: ' + this.rewardText(pr, m), x, y, mw, { size: 13, color: '#ffd36b' }) + 4;
+          y = UI.paragraph(ctx, 'Recompensa: ' + this.rewardText(pr, m), x, y, mw, { size: c ? 12 : 13, color: '#ffd36b' }) + 4;
           const stText = st === 'done' ? 'Completada' : st === 'available' ? 'Disponible'
             : `Bloqueada: completa antes la misión ${G.data.missionById(m.requires[0]).label}`;
-          UI.text(ctx, 'Estado: ' + stText, x, y, { size: 13, color: stateColor[st] }); y += 22;
+          UI.text(ctx, 'Estado: ' + stText, x, y, { size: c ? 12 : 13, color: stateColor[st] }); y += 22;
         }
         if (!app.canLaunch(id) && st !== 'locked') {
-          UI.paragraph(ctx, 'Esta misión todavía no tiene contenido jugable.',
-          x, D.y + D.h - 116, mw, { size: 12, color: '#ffae4a' });
+          UI.paragraph(ctx, 'Esta misión todavía no tiene contenido jugable.', x, Math.max(y, by - 30), mw, { size: 12, color: '#ffae4a' });
         }
-        UI.text(ctx, `Nave: ${G.data.ships[pr.data.currentShip].name} (cámbiala en NAVES)`, x + 260, D.y + D.h - 39,
-          { size: 12, color: '#9fb3d9', baseline: 'middle' });
+        ctx.restore();
+        if (D.w - 2 * pad - bw >= 240) {
+          UI.text(ctx, `Nave: ${G.data.ships[pr.data.currentShip].name} (cámbiala en NAVES)`, x + bw + 30, by + bh / 2,
+            { size: 12, color: '#9fb3d9', baseline: 'middle' });
+        }
       }));
-      W.push({ x: D.x + 20, y: D.y + D.h - 60, w: 230, h: 42, label: 'LANZAR', enabled: app.canLaunch(id),
+      W.push({ x: D.x + pad, y: by, w: bw, h: bh, label: 'LANZAR', enabled: app.canLaunch(id),
         onClick: () => app.startSortie(id) });
     },
 
@@ -11747,7 +12106,7 @@ G.Screens = {};
     // --- Pestaña NAVES ---
     ships(app, A, W) {
       const pr = app.progress, ids = G.data.shipOrder;
-      const listW = Math.min(380, Math.floor(A.w * 0.36)), rowH = 44;
+      const listW = Math.min(380, Math.floor(A.w * 0.36)), rowH = A.c ? rowOf(true, 32, 32) : 44;
       const rows = this.listRows(app, 'ships', ids.length, A.h - 18, rowH);
       for (let i = rows.start; i < rows.end; i++) {
         const id = ids[i], s = G.data.ships[id], st = pr.shipState(id);
@@ -11764,23 +12123,48 @@ G.Screens = {};
       const id = app.sel.ship, def = G.data.ships[id], st = pr.shipState(id);
       const ship = app.previewShip(id, pr.owns(id) ? pr.upgradesOf(id) : null), price = pr.shipCost(id);
       const D = { x: A.x + listW + 20, y: A.y, w: A.w - listW - 20, h: A.h };
+      const c = A.c, pad = c ? 14 : 20, bh = c ? 36 : 42, by = D.y + D.h - bh - (c ? 12 : 18), bw = Math.min(c ? 260 : 230, D.w - 2 * pad);
       W.push(deco((ctx) => {
         UI.panel(ctx, D.x, D.y, D.w, D.h);
-        const x = D.x + 20;
+        const x = D.x + pad;
+        if (c) {
+          // Compacta: nave pequeña arriba a la derecha y estadísticas en columnas.
+          UI.text(ctx, def.name.toUpperCase(), x, D.y + 12, { size: 18, bold: true, color: def.color });
+          this.drawShip(ctx, ship, D.x + D.w - 50, D.y + 44, app.time, 1.9);
+          ctx.save();
+          UI.clip(ctx, D.x, D.y, D.w, by - D.y - 4);
+          let y = UI.paragraph(ctx, def.desc, x, D.y + 38, D.w - 2 * pad - 90, { size: 12, color: '#b0bcd8' }) + 6;
+          const stats = this.shipStats(def, ship), lh = 16;
+          const planY = by - 54, rows = Math.max(1, Math.floor((planY - 20 - y) / lh));
+          const cols = Math.ceil(stats.length / rows), colW = Math.floor((D.w - 2 * pad) / Math.max(1, cols));
+          stats.forEach(([k, v], i) => {
+            const cx = x + Math.floor(i / rows) * colW, cy = y + (i % rows) * lh;
+            UI.text(ctx, k, cx, cy, { size: 12, color: '#9fb3d9' });
+            UI.text(ctx, String(v), cx + Math.min(110, colW * 0.55), cy, { size: 12, bold: true, color: '#e8f0ff' });
+          });
+          y += Math.min(rows, stats.length) * lh + 2;
+          const sys = Object.keys(def.systems).map((k) => G.data.systemNames[k]);
+          UI.text(ctx, 'Sistemas: ' + (sys.length ? sys.join(', ') : 'ninguno'), x, y, { size: 12 });
+          if (price.need && st !== 'owned') {
+            UI.text(ctx, `Planos ${price.used}/${price.need} · ${price.required ? 'obligatorios' : 'opcionales'}`, x, planY, { size: 12, color: '#ff9ad5' });
+          }
+          ctx.restore();
+          let note = '';
+          if (st === 'locked') note = 'Bloqueada · ' + pr.shipLock(id);
+          else if (st === 'buyable' && !pr.canAfford(price)) note = `Te faltan ${pr.missing(price)}`;
+          if (note) {
+            ctx.save(); UI.clip(ctx, x + bw + 12, by, D.x + D.w - pad - (x + bw + 12), bh);
+            UI.paragraph(ctx, note, x + bw + 12, by + 2, D.x + D.w - pad - (x + bw + 12), { size: 11, color: '#ffae4a' });
+            ctx.restore();
+          }
+          return;
+        }
         UI.text(ctx, def.name.toUpperCase(), x, D.y + 18, { size: 24, bold: true, color: def.color });
         UI.paragraph(ctx, def.desc, x, D.y + 52, D.w - 220, { size: 13, color: '#b0bcd8' });
         this.drawShip(ctx, ship, D.x + D.w - 100, D.y + 90, app.time);
 
         const sys = Object.keys(def.systems).map((k) => G.data.systemNames[k]);
-        const stats = [
-          ['Casco', ship.hullMax], ['Escudo', ship.shieldMax ? `${ship.shieldMax} (+${Math.round(ship.shieldRegen * 10) / 10}/s)` : '—'],
-          ['Resistencia', `${Math.round(ship.resist * 100)} %`], ['Velocidad', Math.round(ship.maxSpeed)],
-          ['Aceleración', Math.round(ship.accel)], ['Giro', `${def.turnRate}°/s`], def.systems.link ? ['Enlace', `${G.data.weapons.link.count + ship.upgrades.weapons} enemigos`] : ['Cañones', def.cannons],
-        ];
-        if (ship.missileAmmoMax) stats.push(['Misiles', ship.missileAmmoMax]);
-        if (ship.deflectChance) stats.push(['Repele disparos', `${Math.round(ship.deflectChance * 100)} %`]);
-        if (ship.turrets.length) stats.push(['Torretas', ship.turrets.length]);
-        if (ship.drones) stats.push(['Vants', ship.drones.max]);
+        const stats = this.shipStats(def, ship);
         const lh = D.h < 520 ? 17 : 21; // ventanas bajas: tabla más apretada para no tocar el botón
         let y = D.y + (D.h < 520 ? 140 : 160);
         for (const [k, v] of stats) {
@@ -11801,23 +12185,83 @@ G.Screens = {};
         else if (st === 'buyable' && !pr.canAfford(price)) note = `Te faltan ${pr.missing(price)}`;
         if (note) UI.text(ctx, note, x + 260, D.y + D.h - 39, { size: 13, color: '#ffae4a', baseline: 'middle' });
       }));
-      const bx = D.x + 20, by = D.y + D.h - 60;
+      this.shipSlots(app, D, by, pad, c, W);
+      const bx = D.x + pad;
       if (st === 'owned') {
         const cur = id === pr.data.currentShip;
-        W.push({ x: bx, y: by, w: 230, h: 42, label: cur ? 'EQUIPADA' : 'EQUIPAR', enabled: !cur,
+        W.push({ x: bx, y: by, w: bw, h: bh, label: cur ? 'EQUIPADA' : 'EQUIPAR', enabled: !cur,
           onClick: () => { pr.equip(id); app.notify(`${def.name} equipada`, def.color); } });
       } else {
-        W.push({ x: bx, y: by, w: 230, h: 42, label: st === 'locked' ? 'BLOQUEADA' : `COMPRAR · ${G.data.costText(price)}`,
+        W.push({ x: bx, y: by, w: bw, h: bh, label: st === 'locked' ? 'BLOQUEADA' : `COMPRAR · ${G.data.costText(price)}`,
           enabled: pr.canBuyShip(id), color: '#ffd36b',
           onClick: () => { if (pr.buyShip(id)) app.notify(`${def.name} comprada. Pulsa EQUIPAR para usarla.`, '#5dff8a', 4); } });
       }
     },
 
+    // Slots de la pestaña NAVES: el primero es el de vants (clic: cambia entre los que tienes); el resto, vacíos.
+    shipSlots(app, D, by, pad, c, W) {
+      const pr = app.progress, n = G.data.shipSlots, gap = 8;
+      // Normal: debajo del dibujo de la nave. Compacta: una fila encima del botón.
+      const sw = c ? Math.floor((D.w - 2 * pad - gap * (n - 1)) / n) : Math.min(118, Math.floor((D.w - pad - 300 - gap * (n - 1)) / n));
+      const x = c ? D.x + pad : D.x + D.w - pad - (n * sw + gap * (n - 1));
+      const y = c ? by - 32 : D.y + 180, h = c ? 26 : 58;
+      const unlocked = pr.dronesUnlocked(), owned = G.data.droneOrder.filter((t) => pr.droneOwned(t));
+      const type = pr.data.drones.equipped, T = G.data.droneTypes[type];
+      if (!c) {
+        const hint = !unlocked ? `SLOTS · vants tras la misión ${G.data.missionById(G.data.droneUnlockMission).label}`
+          : owned.length > 1 ? 'SLOTS · clic para cambiar de vant' : 'SLOTS';
+        W.push(deco((ctx) => UI.text(ctx, hint, x, y - 18, { size: 12, color: '#9fb3d9' })));
+      }
+      for (let i = 0; i < n; i++) {
+        const vant = i === 0;
+        W.push({ x: x + i * (sw + gap), y, w: sw, h, enabled: vant && unlocked,
+          onClick: () => {
+            if (owned.length < 2) { app.setTab('drones'); return; }
+            const next = owned[(owned.indexOf(type) + 1) % owned.length];
+            pr.equipDrone(next); app.notify(`Vant ${G.data.droneTypes[next].name} equipado`, G.data.droneTypes[next].color);
+          },
+          draw: (ctx, w, hover) => {
+            const full = vant && unlocked, cx = w.x + w.w / 2;
+            ctx.save();
+            ctx.fillStyle = full && hover ? 'rgba(110,230,255,0.2)' : 'rgba(8,16,32,0.8)';
+            ctx.fillRect(w.x, w.y, w.w, w.h);
+            ctx.strokeStyle = full ? '#6fe6ff' : 'rgba(255,255,255,0.18)';
+            ctx.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1);
+            UI.clip(ctx, w.x, w.y, w.w, w.h);
+            const title = !vant ? 'VACÍO' : !unlocked ? 'VANTS' : T.name.toUpperCase();
+            const sub = !vant ? '' : !unlocked ? 'BLOQUEADO' : `×${pr.droneCount(type)}`;
+            const color = full ? T.color : '#5a6478';
+            if (c) UI.text(ctx, `${title} ${sub}`, cx, w.y + w.h / 2, { size: 11, bold: full, color, align: 'center', baseline: 'middle' });
+            else {
+              UI.text(ctx, title, cx, w.y + (sub ? 12 : 22), { size: 13, bold: full, color, align: 'center' });
+              if (sub) UI.text(ctx, sub, cx, w.y + 36, { size: sw < 95 ? 9 : 11, color: full ? '#e8f0ff' : '#5a6478', align: 'center' });
+            }
+            ctx.restore();
+          } });
+      }
+    },
+
+    // Tabla de estadísticas de una nave (con sus mejoras).
+    shipStats(def, ship) {
+      const stats = [
+        ['Casco', ship.hullMax], ['Escudo', ship.shieldMax ? `${ship.shieldMax} (+${Math.round(ship.shieldRegen * 10) / 10}/s)` : '—'],
+        ['Resistencia', `${Math.round(ship.resist * 100)} %`], ['Velocidad', Math.round(ship.maxSpeed)],
+        ['Aceleración', Math.round(ship.accel)], ['Giro', `${def.turnRate}°/s`], def.systems.link ? ['Enlace', `${G.data.weapons.link.count + ship.upgrades.weapons} enemigos`] : ['Cañones', def.cannons],
+      ];
+      if (ship.missileAmmoMax) stats.push(['Cargas de misil', ship.missileAmmoMax]);
+      if (ship.swarmCount) stats.push(['Misiles por ráfaga', ship.swarmCount]);
+      if (ship.sys.ray) stats.push(['Rayo', Math.round(G.data.weapons.ray.dmg * ship.dmgMult * ship.rayMult)]);
+      if (ship.deflectChance) stats.push(['Repele disparos', `${Math.round(ship.deflectChance * 100)} %`]);
+      if (ship.turrets.length) stats.push(['Torretas', ship.turrets.length]);
+      if (ship.drones) stats.push(['Vants', ship.drones.max]);
+      return stats;
+    },
+
     // Silueta de la nave, girando un poco.
-    drawShip(ctx, ship, x, y, t) {
+    drawShip(ctx, ship, x, y, t, sc = 3.2) {
       ctx.save();
       ctx.translate(x, y);
-      ctx.scale(3.2, 3.2);
+      ctx.scale(sc, sc);
       ship.angle = -Math.PI / 2 + Math.sin(t * 0.8) * 0.25;
       const dr = ship.drones;
       ship.drones = null;
@@ -11831,30 +12275,56 @@ G.Screens = {};
       const pr = app.progress, owned = pr.data.ships;
       if (!owned.includes(app.sel.upgradeShip)) app.sel.upgradeShip = pr.data.currentShip;
       const id = app.sel.upgradeShip;
-      const step = Math.min(128, Math.floor(A.w / owned.length));   // con muchas naves, botones más estrechos
+      const step = Math.min(128, Math.floor(A.w / owned.length)), c = A.c;   // con muchas naves, botones más estrechos
       owned.forEach((s, i) => {
-        W.push({ x: A.x + i * step, y: A.y, w: step - 8, h: 30, size: step < 100 ? 10 : 12, label: G.data.ships[s].name, selected: s === id,
+        W.push({ x: A.x + i * step, y: A.y, w: step - 8, h: c ? 26 : 30, size: step < 100 ? 10 : 12, label: G.data.ships[s].name, selected: s === id,
           color: G.data.ships[s].color, onClick: () => { app.sel.upgradeShip = s; } });
       });
-      const ups = pr.upgradesOf(id), ship = app.previewShip(id, ups), L = G.data.upgrades.lines;
-      const top = A.y + 46, n = G.data.upgrades.order.length, bh = Math.min(104, Math.floor((A.h - 46) / n) - 8);
+      const ups = pr.upgradesOf(id), ship = app.previewShip(id, ups);
+      const head = c ? 32 : 46, gap = c ? 4 : 8, top = A.y + head, lines = G.data.upgrades.order.filter((l) => G.data.upgradeAvailable(id, l)), n = lines.length, bh = Math.min(104, Math.floor((A.h - head) / n) - gap);
       const effect = {
         weapons: `Daño ×${ship.dmgMult.toFixed(2)}` + (ship.sys.link ? ` · enlaza ${G.data.weapons.link.count + ship.upgrades.weapons}` : ''),
         hull: `Casco ${ship.hullMax} · Resistencia ${Math.round(ship.resist * 100)} %`,
         engines: `Velocidad ${Math.round(ship.maxSpeed)} · Aceleración ${Math.round(ship.accel)}`,
         shield: ship.shieldMax ? `Escudo ${ship.shieldMax} (+${Math.round(ship.shieldRegen * 10) / 10}/s)` : 'sin escudo',
         arsenal: ship.sys.turret && ship.sys.turret.perArsenal ? `Torretas ${ship.turrets.length}`
-          : ship.missileAmmoMax ? `Misiles ${ship.missileAmmoMax}` : 'sin misiles',
+          : `Cargas ${ship.missileAmmoMax} · Daño de área ×${ship.missileAoe.toFixed(2)}`,
+        swarm: `${ship.swarmCount} por ráfaga · Daño de área ×${ship.swarmAoe.toFixed(2)}`,
+        ray: `Daño ${Math.round(G.data.weapons.ray.dmg * ship.dmgMult * ship.rayMult)} (área ${Math.round(G.data.weapons.ray.areaDmg * ship.dmgMult * ship.rayMult)})`,
+        turrets: `Torretas ${ship.turrets.length}`,
+        hive: `Vants +${Math.round(ship.hiveBonus * 100)} % de vida y daño`,
         systems: `Enfriamiento ×${ship.cdMult.toFixed(2)}`,
       };
-      G.data.upgrades.order.forEach((line, i) => {
-        const y = top + i * (bh + 8), lvl = ups[line], cost = pr.upgradeCost(id, line);
+      lines.forEach((line, i) => {
+        const T = G.data.upgradeText(id, line), max = G.data.upgradeMax(line);
+        const y = top + i * (bh + gap), lvl = ups[line], cost = pr.upgradeCost(id, line);
         const compact = bh < 70;   // ventanas bajas: sin descripción
+        const bw = Math.min(250, Math.floor(A.w * 0.34));
+        let minus = 0;   // hueco del botón "−" (solo desarrollador)
+        if (bh < 46) {   // muy bajas: todo en una línea
+          W.push(deco((ctx) => {
+            UI.panel(ctx, A.x, y, A.w, bh);
+            UI.text(ctx, T.name.toUpperCase(), A.x + 10, y + bh / 2, { size: 12, bold: true, color: '#e8f0ff', baseline: 'middle' });
+            UI.pips(ctx, A.x + 130, y + bh / 2 - 4, lvl, max);
+            const tx = A.x + 140 + max * 18, tw = A.x + A.w - bw - 30 - minus - tx;
+            if (tw > 60) {
+              const plans = cost && cost.need ? ` · Planos ${cost.used}/${cost.need}` : '';
+              ctx.save(); UI.clip(ctx, tx, y, tw, bh);
+              UI.text(ctx, effect[line] + plans, tx, y + bh / 2, { size: 11, color: '#6fe6ff', baseline: 'middle' });
+              ctx.restore();
+            }
+          }));
+          W.push({ x: A.x + A.w - bw - 10, y: y + 3, w: bw, h: bh - 6, color: '#ffd36b', size: 12,
+            label: cost ? `MEJORAR · ${G.data.costText(cost)}` : G.data.upgradeAvailable(id, line) ? 'NIVEL MÁXIMO' : 'NO DISPONIBLE',
+            enabled: pr.canUpgrade(id, line),
+            onClick: () => { if (pr.buyUpgrade(id, line)) app.notify(`${T.name} nivel ${lvl + 1}`, '#5dff8a'); } });
+          return;
+        }
         W.push(deco((ctx) => {
           UI.panel(ctx, A.x, y, A.w, bh);
-          UI.text(ctx, L[line].name.toUpperCase(), A.x + 16, y + 8, { size: 15, bold: true, color: '#e8f0ff' });
-          UI.pips(ctx, A.x + 160, y + 12, lvl, G.data.upgrades.maxLevel);
-          if (!compact) UI.paragraph(ctx, L[line].desc, A.x + 16, y + 29, A.w - 330, { size: 12, color: '#b0bcd8' });
+          UI.text(ctx, T.name.toUpperCase(), A.x + 16, y + 8, { size: 15, bold: true, color: '#e8f0ff' });
+          UI.pips(ctx, A.x + 160, y + 12, lvl, max);
+          if (!compact) UI.paragraph(ctx, T.desc, A.x + 16, y + 29, A.w - 330 - minus, { size: 12, color: '#b0bcd8' });
           const plans = cost && cost.need ? `   ·   Planos ${cost.used}/${cost.need} (${cost.required ? 'obligatorios' : 'opcionales'})` : '';
           UI.text(ctx, 'Ahora: ' + effect[line] + plans, A.x + 16, y + bh - 19, { size: 12, color: '#6fe6ff' });
         }));
@@ -11862,38 +12332,64 @@ G.Screens = {};
         W.push({ x: A.x + A.w - 270, y: y + (bh - bth) / 2, w: 250, h: bth, color: '#ffd36b',
           label: cost ? `MEJORAR · ${G.data.costText(cost)}` : G.data.upgradeAvailable(id, line) ? 'NIVEL MÁXIMO' : 'NO DISPONIBLE',
           enabled: pr.canUpgrade(id, line),
-          onClick: () => { if (pr.buyUpgrade(id, line)) app.notify(`${L[line].name} nivel ${lvl + 1}`, '#5dff8a'); } });
+          onClick: () => { if (pr.buyUpgrade(id, line)) app.notify(`${T.name} nivel ${lvl + 1}`, '#5dff8a'); } });
       });
     },
 
-    // --- Pestaña VANTS: fabricar tipos, equipar uno y añadir unidades (hasta G.data.droneMax) ---
+    // --- Pestaña VANTS: fabricar tipos, equipar uno y mejorarlos (número, daño y la mejora propia del tipo) ---
     drones(app, A, W) {
-      const pr = app.progress, ids = G.data.droneOrder, bh = Math.min(120, Math.floor((A.h - 30) / ids.length) - 8);
-      W.push(deco((ctx) => UI.text(ctx, 'Los vants equipados vuelan con las naves que los admiten (Colmena y Aurora).', A.x, A.y, { size: 12, color: '#9fb3d9' })));
+      const pr = app.progress, ids = G.data.droneOrder, gap = A.c ? 4 : 8;
+      const bh = Math.min(120, Math.floor((A.h - 24) / ids.length) - gap), roomy = bh >= 56;
+      const unlock = G.data.missionById(G.data.droneUnlockMission);
+      W.push(deco((ctx) => UI.text(ctx, pr.dronesUnlocked() ? 'El vant equipado vuela con cualquier nave (slot de vants).'
+        : `Los vants se consiguen al completar la misión ${unlock.label}: ${unlock.title}.`, A.x, A.y, { size: 12, color: '#9fb3d9' })));
+      const bw = Math.min(230, Math.floor(A.w * 0.26)), bth = Math.min(36, Math.floor((bh - 12) / 2));
+      const bx = A.x + A.w - 2 * bw - 16;
       ids.forEach((id, i) => {
-        const T = G.data.droneTypes[id], y = A.y + 24 + i * (bh + 8), owned = pr.droneOwned(id), equipped = pr.data.drones.equipped === id;
+        const T = G.data.droneTypes[id], y = A.y + 22 + i * (bh + gap), owned = pr.droneOwned(id), equipped = owned && pr.data.drones.equipped === id;
+        const stats = G.data.droneStats(id, { dmg: pr.droneLevel(id, 'dmg'), spec: pr.droneLevel(id, 'spec') });
         const q = owned ? pr.droneUpgradeQuote(id) : pr.droneQuote(id);
         W.push(deco((ctx) => {
           UI.panel(ctx, A.x, y, A.w, bh);
           UI.text(ctx, T.name.toUpperCase(), A.x + 16, y + 10, { size: 16, bold: true, color: T.color });
-          UI.pips(ctx, A.x + 160, y + 14, owned ? pr.droneCount(id) : 0, G.data.droneMax);
-          UI.text(ctx, T.desc, A.x + 16, y + 34, { size: 12, color: '#b0bcd8' });
+          UI.pips(ctx, A.x + 140, y + 14, owned ? pr.droneCount(id) : 0, G.data.droneMax);
+          ctx.save(); UI.clip(ctx, A.x, y, bx - A.x - 8, bh);
+          if (roomy) UI.text(ctx, T.desc, A.x + 16, y + 30, { size: 12, color: '#b0bcd8' });
           const plans = q && q.need ? `   ·   Planos ${q.used}/${q.need} (${q.required ? 'obligatorios' : 'opcionales'})` : '';
-          UI.text(ctx, `Casco ${T.hp} · Daño ${T.dmg} × ${T.rate}/s${plans}`, A.x + 16, y + bh - 20, { size: 12, color: '#6fe6ff' });
+          UI.text(ctx, `Casco ${stats.hp} · Daño ${stats.dmg} × ${stats.rate}/s · Alcance ×${stats.range}${plans}`, A.x + 16, y + bh - (roomy ? 18 : 16),
+            { size: roomy ? 12 : 11, color: '#6fe6ff' });
+          ctx.restore();
         }));
-        const bth = Math.min(36, Math.floor((bh - 12) / 2)), bx = A.x + A.w - 270;
-        W.push({ x: bx, y: y + 4, w: 250, h: bth, color: '#ffd36b',
-          label: !owned ? `FABRICAR · ${G.data.costText(q)}` : q ? `+1 VANT · ${G.data.costText(q)}` : 'MÁXIMO',
-          enabled: !!q && !q.blocked && pr.canAfford(q),
-          onClick: () => { if (owned ? pr.upgradeDrone(id) : pr.buyDrone(id)) app.notify(`${T.name}: ${pr.droneCount(id)} en vuelo`, T.color); } });
-        W.push({ x: bx, y: y + 8 + bth, w: 250, h: bth, label: equipped ? 'EQUIPADO' : `EQUIPAR ${T.name.toUpperCase()}`,
-          enabled: owned && !equipped, onClick: () => { pr.equipDrone(id); app.notify(`Vant ${T.name} equipado`, T.color); } });
+        // Cuadrícula de 2 × 2. En modo desarrollador, cada mejora lleva a su izquierda el botón "−".
+        const cell = (col, row, btn, down) => {
+          let x = bx + col * (bw + 8), w = bw;
+          const cy = y + (bh - 2 * bth - 4) / 2 + row * (bth + 4);
+          W.push(Object.assign({ x, y: cy, w, h: bth, color: '#ffd36b', size: 12 }, btn));
+        };
+        let downCount = null;
+        const downLine = {};
+        cell(0, 0, {
+          label: !owned ? `FABRICAR · ${G.data.costText(q)}` : q ? `+1 VANT · ${G.data.costText(q)}` : 'NÚMERO MÁXIMO',
+          enabled: pr.dronesUnlocked() && !!q && !q.blocked && pr.canAfford(q),
+          onClick: () => { if (owned ? pr.upgradeDrone(id) : pr.buyDrone(id)) app.notify(`${T.name}: ${pr.droneCount(id)} en vuelo`, T.color); },
+        }, downCount);
+        cell(1, 0, { label: equipped ? 'EQUIPADO' : 'EQUIPAR', color: undefined, enabled: owned && !equipped,
+          onClick: () => { pr.equipDrone(id); app.notify(`Vant ${T.name} equipado`, T.color); } });
+        ['dmg', 'spec'].forEach((line, col) => {
+          const L = G.data.droneLine(id, line), lvl = pr.droneLevel(id, line), cost = pr.droneLineQuote(id, line);
+          const name = `${L.name.toUpperCase()} ${lvl}/${G.data.droneLineMax}`;
+          cell(col, 1, {
+            label: cost ? `${name} · ${G.data.costText(cost)}` : name,
+            enabled: !!cost && !cost.blocked && pr.canAfford(cost),
+            onClick: () => { if (pr.upgradeDroneLine(id, line)) app.notify(`${T.name}: ${L.name} nivel ${lvl + 1}`, T.color); },
+          }, downLine[line]);
+        });
       });
     },
 
     // --- Pestaña CÓDICE ---
     codex(app, A, W) {
-      const pr = app.progress, ids = G.data.codexOrder || G.data.enemyOrder, rowH = 30;
+      const pr = app.progress, ids = G.data.codexOrder || G.data.enemyOrder, rowH = rowOf(A.c, 30, 26);
       const listW = Math.min(320, Math.floor(A.w * 0.3));
       const known = (id) => (pr.data.codex[id] || 0) > 0;
       const nKnown = ids.filter(known).length;
@@ -11913,16 +12409,24 @@ G.Screens = {};
       W.push(deco((ctx) => {
         UI.panel(ctx, D.x, D.y, D.w, D.h);
         const x = D.x + 20;
+        ctx.save();
+        UI.clip(ctx, D.x, D.y, D.w, D.h);
+        try { this.codexDetail(ctx, D, x, id, def, k, pr, app, A.c); } finally { ctx.restore(); }
+      }));
+    },
+
+    codexDetail(ctx, D, x, id, def, k, pr, app, c) {
+      {
         if (!k) {
           UI.text(ctx, '???', x, D.y + 18, { size: 24, bold: true, color: '#5a6478' });
           UI.paragraph(ctx, 'Sin datos. Destruye uno para completar la entrada.', x, D.y + 60, D.w - 40, { size: 14, color: '#9fb3d9' });
           return;
         }
-        UI.text(ctx, def.name.toUpperCase(), x, D.y + 18, { size: 24, bold: true, color: def.color });
+        UI.text(ctx, def.name.toUpperCase(), x, D.y + (c ? 12 : 18), { size: c ? 18 : 24, bold: true, color: def.color });
         // Dibujo del enemigo con su forma vectorial
         ctx.save();
-        ctx.translate(D.x + D.w - 90, D.y + 80);
-        const sc = 36 / def.radius;
+        ctx.translate(D.x + D.w - (c ? 60 : 90), D.y + (c ? 56 : 80));
+        const sc = (c ? 26 : 36) / def.radius;
         ctx.scale(sc, sc);
         ctx.rotate(-Math.PI / 2);
         (G.EnemyShapes[def.shape] || G.EnemyShapes.blob)(ctx, { radius: def.radius, ab: {}, x: 0, markOn: false }, def.color, app.time);
@@ -11930,19 +12434,39 @@ G.Screens = {};
         const dmg = def.weapon ? `${def.weapon.dmg} por disparo` : def.contactDmg ? `${def.contactDmg} por contacto` : 'especial';
         const hull = def.boss ? def.boss.parts.filter((q) => q.role === 'core').reduce((n, q) => n + G.data.enemies[q.type].hp, 0) : def.hp;   // jefes: suma de núcleos
         const stats = [['Casco', hull], ['Velocidad', def.speed], ['Daño', dmg], ['Créditos', def.credits], ['Bajas', pr.data.codex[id]]];
-        let y = D.y + 60;
+        let y = D.y + (c ? 40 : 60);
         for (const [a, b] of stats) {
-          UI.text(ctx, a, x, y, { size: 13, color: '#9fb3d9' });
-          UI.text(ctx, String(b), x + 120, y, { size: 13, bold: true, color: '#e8f0ff' });
-          y += 21;
+          UI.text(ctx, a, x, y, { size: c ? 12 : 13, color: '#9fb3d9' });
+          UI.text(ctx, String(b), x + 120, y, { size: c ? 12 : 13, bold: true, color: '#e8f0ff' });
+          y += c ? 16 : 21;
         }
-        UI.paragraph(ctx, G.data.codex[id], x, y + 14, D.w - 40, { size: 14 });
-      }));
+        UI.paragraph(ctx, G.data.codex[id], x, y + (c ? 6 : 14), D.w - 40, { size: c ? 12 : 14 });
+      }
     },
 
     // --- Pestaña CONTROLES: reasignar teclas (clic en una acción y pulsar la nueva tecla) ---
     controls(app, A, W) {
-      const pr = app.progress, K = G.Keys, rowH = 34, colW = Math.min(420, Math.floor((A.w - 20) / 2));
+      if (touch()) {
+        const L = [
+          ['Joystick izquierdo', 'mover. Hasta el borde: mini-impulso o boost.'],
+          ['Joystick derecho', 'apuntar y disparar. Hasta el borde: misiles o rayo.'],
+          ['SCAN', 'pulso de escaneo.'],
+          ['VANT', 'activa o para el ataque automático de los vants.'],
+          ['Otros botones', 'los sistemas de la nave equipada (salto, escudo, especial) y Asil.'],
+          ['Radar', 'tócalo para abrir el mapa grande.'],
+          ['Tocar la pantalla', 'pasar al siguiente mensaje de radio.'],
+        ];
+        W.push(deco((ctx) => {
+          UI.panel(ctx, A.x, A.y, A.w, A.h);
+          const lh = Math.min(34, Math.floor((A.h - 20) / L.length));
+          L.forEach(([a, b], i) => {
+            UI.text(ctx, a, A.x + 16, A.y + 14 + i * lh, { size: 14, bold: true, color: '#6fe6ff' });
+            UI.text(ctx, b, A.x + 190, A.y + 14 + i * lh, { size: 14 });
+          });
+        }));
+        return;
+      }
+      const pr = app.progress, K = G.Keys, rowH = A.c ? 28 : 34, colW = Math.min(420, Math.floor((A.w - 20) / 2));
       const stop = () => { app.input.capture = null; app.rebind = null; };
       K.actions.forEach(([id, name], i) => {
         const col = i < 7 ? 0 : 1, row = col ? i - 7 : i, waiting = app.rebind === id;
@@ -11961,40 +12485,42 @@ G.Screens = {};
           draw: (ctx, w, hover) => this.row(ctx, w, hover, name, waiting ? 'pulsa una tecla…' : K.label(K.code(id)),
             waiting ? '#ffd36b' : K.map[id] ? '#6fe6ff' : '#e8f0ff') });
       });
-      const by = A.y + 8 * rowH + 10;
-      W.push({ x: A.x, y: by, w: 300, h: 40, align: 'left', label: 'RESTABLECER TECLAS',
+      const by = A.y + 7 * rowH + (A.c ? 6 : rowH + 10), bh = A.c ? 32 : 40;
+      W.push({ x: A.x, y: by, w: 300, h: bh, align: 'left', label: 'RESTABLECER TECLAS',
         onClick: () => { stop(); K.reset(); pr.setOption('keys', {}); app.notify('Teclas restablecidas', '#5dff8a'); } });
       W.push(deco((ctx) => {
-        UI.text(ctx, 'Clic en una acción y pulsa la tecla nueva. Si ya la usaba otra acción, se intercambian (en azul: tecla cambiada).',
-          A.x, by + 56, { size: 12, color: '#9fb3d9' });
-        UI.text(ctx, 'Fijas: Esc (pausa/atrás) · Enter (confirmar) · Tab (mapa) · Ratón: clic izq. disparar.',
-          A.x, by + 76, { size: 12, color: '#566078' });
+        // En pantallas bajas la ayuda va a la derecha del botón.
+        const tx = A.c ? A.x + 320 : A.x, ty = A.c ? by : by + 56, tw = A.x + A.w - tx;
+        let y = UI.paragraph(ctx, 'Clic en una acción y pulsa la tecla nueva. Si ya la usaba otra acción, se intercambian (en azul: tecla cambiada).',
+          tx, ty, tw, { size: A.c ? 11 : 12, color: '#9fb3d9', lineHeight: A.c ? 13 : undefined });
+        if (!A.c) UI.text(ctx, 'Fijas: Esc (pausa/atrás) · Enter (confirmar) · Tab (mapa) · Ratón: clic izq. disparar.', A.x, y + 4, { size: 12, color: '#566078' });
       }));
     },
 
     // --- Pestaña OPCIONES ---
     options(app, A, W) {
       const pr = app.progress, o = pr.options, x = A.x, bw = 300;
-      W.push({ x, y: A.y, w: bw, h: 40, align: 'left', label: `AYUDA EN PANTALLA: ${o.showHint ? 'SÍ' : 'NO'}`,
+      const k = Math.min(1, A.h / 280), Y = (v) => A.y + Math.round(v * k), bh = Math.round(40 * Math.max(0.8, k));
+      W.push({ x, y: A.y, w: bw, h: bh, align: 'left', label: `AYUDA EN PANTALLA: ${o.showHint ? 'SÍ' : 'NO'}`,
         onClick: () => pr.setOption('showHint', !o.showHint) });
-      W.push({ x: x + bw + 20, y: A.y, w: 260, h: 40, align: 'left', label: `VOLUMEN: ${Math.round(o.volume * 100)} %`,
+      W.push({ x: x + bw + 20, y: A.y, w: 260, h: bh, align: 'left', label: `VOLUMEN: ${Math.round(o.volume * 100)} %`,
         onClick: () => {   // 0 → 25 → 50 → 75 → 100 → 0
           const v = Math.round(o.volume * 4) / 4, next = v >= 1 ? 0 : v + 0.25;
           pr.setOption('volume', next); G.Audio.setVolume(next); G.Audio.play('ui');
         } });
       W.push(deco((ctx) => {
-        UI.text(ctx, 'DIFICULTAD (daño de los enemigos)', x, A.y + 62, { size: 13, color: '#9fb3d9' });
+        UI.text(ctx, 'DIFICULTAD (daño de los enemigos)', x, Y(62), { size: 13, color: '#9fb3d9' });
         UI.text(ctx, app.persistent ? 'La partida se guarda sola en este navegador (localStorage).'
-          : 'Este navegador no permite guardar: la partida se perderá al cerrar.', x, A.y + 260,
+          : 'Este navegador no permite guardar: la partida se perderá al cerrar.', x + (k < 1 ? bw + 20 : 0), k < 1 ? Y(200) + bh / 2 - 6 : Y(260),
         { size: 12, color: app.persistent ? '#566078' : '#ff8a6a' });
       }));
       G.data.difficultyOrder.forEach((d, i) => {
         const D = G.data.difficulty[d];
-        W.push({ x: x + i * 160, y: A.y + 84, w: 150, h: 38, size: 13, label: `${D.name} ×${D.enemyDmg}`, selected: o.difficulty === d,
+        W.push({ x: x + i * 160, y: Y(84), w: 150, h: Math.min(38, bh), size: 13, label: `${D.name} ×${D.enemyDmg}`, selected: o.difficulty === d,
           onClick: () => pr.setOption('difficulty', d) });
       });
       const wiping = app.confirm && app.confirm.id === 'wipe';
-      W.push({ x, y: A.y + 150, w: bw, h: 40, align: 'left', color: '#ff6a6a', textColor: wiping ? '#ff6a6a' : undefined,
+      W.push({ x, y: Y(150), w: bw, h: bh, align: 'left', color: '#ff6a6a', textColor: wiping ? '#ff6a6a' : undefined,
         label: wiping ? '¿SEGURO? PULSA OTRA VEZ' : 'BORRAR PARTIDA',
         onClick: () => {
           if (!wiping) { app.confirm = { id: 'wipe', t: 4 }; return; }
@@ -12002,7 +12528,7 @@ G.Screens = {};
           app.newGame();
           app.notify('Partida borrada: empiezas de cero', '#ff8a6a');
         } });
-      W.push({ x, y: A.y + 200, w: bw, h: 40, align: 'left', label: 'MENÚ PRINCIPAL', onClick: () => app.setScreen('menu') });
+      W.push({ x, y: Y(200), w: bw, h: bh, align: 'left', label: 'MENÚ PRINCIPAL', onClick: () => app.setScreen('menu') });
     },
   };
 
@@ -12014,7 +12540,7 @@ G.Screens = {};
       const lines = [['Tiempo', fmtTime(r.time || 0)], ['Bajas', r.kills], ['Créditos obtenidos (bajas y objetos)', `+${r.credits}`], ['Investigación encontrada', `+${r.research} PI`]];
       if (r.reward) lines.push(['Recompensa de la misión', r.reward.first || r.reward.credits ? `+${r.reward.credits} cr · +${r.reward.research} PI` : 'ya cobrada']);
       if (r.secondary && r.secondary.length) lines.push(['Objetivos secundarios', `${r.secondary.filter((s) => s.done).length}/${r.secondary.length}`]);
-      lines.push(['En total', `${pr.credits} cr · ${pr.research} PI`]);
+      lines.push(['En total', `${pr.creditsText()} cr · ${pr.researchText()} PI`]);
       for (const p of r.plans) lines.push(['Plano', `${G.data.planName(p.key)} ${p.of ? `${p.have}/${p.of}` : `×${p.have}`}`]);
       const notes = [];
       if (r.record) notes.push([`${r.record.best ? '¡Nuevo récord! ' : ''}Aguantaste ${fmtTime(r.record.time)} (${r.record.wave} oleadas). Mejor: ${fmtTime(pr.data.records[r.record.key].time)}`, r.record.best ? '#5dff8a' : '#9fb3d9']);
@@ -12025,25 +12551,29 @@ G.Screens = {};
       const m = G.data.missionById(r.missionId), R = m && m.rewards;
       if (r.reward && r.reward.first && R && R.freeUpgrade) notes.push([`Mejora de ${G.data.upgrades.lines[R.freeUpgrade].name} nivel 1 gratis`, '#5dff8a']);
       if (r.newCodex.length) notes.push(['Nuevas entradas del códice: ' + r.newCodex.map((id) => G.data.enemies[id].name).join(', '), '#6fe6ff']);
-      const w = 560, h = Math.min(cam.viewH - 20, 170 + lines.length * 26 + notes.length * 40);
+      const c = cam.viewH < 560, lh = c ? 18 : 26, pad = c ? 24 : 40, bh = c ? 34 : 42;
+      const w = Math.min(560, cam.viewW - 24), h = Math.min(cam.viewH - 16, (c ? 110 : 170) + lines.length * lh + notes.length * (c ? 30 : 40));
       const x = cam.viewW / 2 - w / 2, y = cam.viewH / 2 - h / 2;
       W.push(deco((ctx) => {
         UI.panel(ctx, x, y, w, h, bad ? 'rgba(255,90,90,0.5)' : 'rgba(110,230,255,0.4)');
         const title = r.reason === 'dead' ? 'NAVE DESTRUIDA' : r.reason === 'victory' ? 'MISIÓN CUMPLIDA'
           : r.reason === 'defeat' ? 'MISIÓN FALLIDA' : 'REGRESO AL HANGAR';
-        UI.text(ctx, title, x + w / 2, y + 24, { size: 28, bold: true, align: 'center',
+        ctx.save();
+        UI.clip(ctx, x, y, w, h - bh - (c ? 14 : 24));
+        UI.text(ctx, title, x + w / 2, y + (c ? 12 : 24), { size: c ? 20 : 28, bold: true, align: 'center',
           color: bad ? '#ff6a6a' : r.reason === 'victory' ? '#5dff8a' : '#e8f0ff' });
-        UI.text(ctx, m ? m.title : '', x + w / 2, y + 62, { size: 14, align: 'center', color: '#9fb3d9' });
-        let yy = y + 96;
+        UI.text(ctx, m ? m.title : '', x + w / 2, y + (c ? 38 : 62), { size: c ? 12 : 14, align: 'center', color: '#9fb3d9' });
+        let yy = y + (c ? 60 : 96);
         for (const [a, b] of lines) {
-          UI.text(ctx, a, x + 40, yy, { size: 14, color: '#9fb3d9' });
-          UI.text(ctx, String(b), x + w - 40, yy, { size: 14, bold: true, align: 'right', color: '#e8f0ff' });
-          yy += 26;
+          UI.text(ctx, a, x + pad, yy, { size: c ? 12 : 14, color: '#9fb3d9' });
+          UI.text(ctx, String(b), x + w - pad, yy, { size: c ? 12 : 14, bold: true, align: 'right', color: '#e8f0ff' });
+          yy += lh;
         }
         yy += 6;
-        for (const [t, c] of notes) yy = UI.paragraph(ctx, t, x + 40, yy, w - 80, { size: 13, color: c }) + 4;
+        for (const [t, col] of notes) yy = UI.paragraph(ctx, t, x + pad, yy, w - 2 * pad, { size: c ? 12 : 13, color: col }) + 4;
+        ctx.restore();
       }));
-      W.push({ x: x + w / 2 - 120, y: y + h - 62, w: 240, h: 42, label: 'CONTINUAR', onClick: () => app.leaveResult() });
+      W.push({ x: x + w / 2 - 120, y: y + h - bh - (c ? 10 : 20), w: 240, h: bh, label: 'CONTINUAR', onClick: () => app.leaveResult() });
       return W;
     },
     update(app) {
@@ -12080,7 +12610,7 @@ G.Screens = {};
   // ---------------------------------------------------------------- Menú de pausa (sobre la partida)
   G.Screens.pause = {
     layout(app, cam) {
-      const cx = cam.viewW / 2, y = cam.viewH / 2 + 56, bw = 260;
+      const cx = cam.viewW / 2, y = cam.viewH / 2 + (cam.viewH < 500 ? 36 : 56), bw = 260;
       return [
         { x: cx - bw / 2, y, w: bw, h: 40, label: 'CONTINUAR', onClick: () => { app.game.state = 'playing'; } },
         { x: cx - bw / 2, y: y + 52, w: bw, h: 40, label: 'VOLVER AL HANGAR', onClick: () => app.endSortie('abandon') },
@@ -12113,14 +12643,16 @@ G.Progress = class {
   }
 
   // ---------- Planos ----------
-  plans(key) { return this.data.plans[key] || 0; }
-  usePlans(key, n) { if (n > 0) this.data.plans[key] = this.plans(key) - n; }
+  // Con G.devUnlimited (modo desarrollador) hay planos ilimitados y no se gastan; el guardado no cambia.
+  plans(key) { return G.devUnlimited ? Infinity : this.ownPlans(key); }
+  ownPlans(key) { return this.data.plans[key] || 0; }   // los que de verdad hay en el guardado
+  usePlans(key, n) { if (n > 0 && !G.devUnlimited) this.data.plans[key] = this.ownPlans(key) - n; }
 
   // Planos que todavía sirven y sus pesos en el nivel dado: lo que puede aparecer en el mapa.
   planPool(level) {
     const out = [];
     for (const key in G.data.plans.pool) {
-      const [kind, id] = key.split(':'), have = this.plans(key);
+      const [kind, id] = key.split(':'), have = this.ownPlans(key);
       if (kind === 'ship' ? this.owns(id) || have >= G.data.plans.ships[id].need : have >= G.data.plans.maxStock) continue;
       const weight = G.data.planWeight(key, level, have);
       if (weight > 0) out.push({ key, weight });
@@ -12129,9 +12661,20 @@ G.Progress = class {
   }
 
   // ---------- Vants ----------
-  droneOwned(type) { return this.data.drones.owned[type] !== undefined; }
+  dronesUnlocked() { return G.devUnlimited || this.isDone(G.data.droneUnlockMission); }
+  droneOwned(type) { return this.dronesUnlocked() && this.data.drones.owned[type] !== undefined; }
   droneCount(type) { return 1 + (this.data.drones.owned[type] || 0); }
-  droneLoadout() { const type = this.data.drones.equipped; return { type, count: this.droneCount(type) }; }
+  droneLevel(type, line) { return ((this.data.drones.levels || {})[type] || {})[line] || 0; }
+  setDroneLevel(type, line, n) {
+    const all = this.data.drones.levels || (this.data.drones.levels = {});
+    (all[type] || (all[type] = {}))[line] = n;
+  }
+  // Lo que lleva el slot de vants de cualquier nave; null si aún no hay vants.
+  droneLoadout() {
+    if (!this.dronesUnlocked()) return null;
+    const type = this.data.drones.equipped;
+    return { type, count: this.droneCount(type), dmg: this.droneLevel(type, 'dmg'), spec: this.droneLevel(type, 'spec') };
+  }
 
   // Precio de fabricar un tipo de vant (con sus planos).
   droneQuote(type) {
@@ -12139,7 +12682,7 @@ G.Progress = class {
     return G.data.quote(T.buy, T.plans, this.plans('drone:' + type), 'penalty');
   }
 
-  // Precio de añadir un vant más de ese tipo, o null si no lo tienes o ya están los 5.
+  // Precio de añadir un vant más de ese tipo, o null si no lo tienes o ya está al máximo.
   droneUpgradeQuote(type) {
     if (!this.droneOwned(type) || this.droneCount(type) >= G.data.droneMax) return null;
     const T = G.data.droneTypes[type], m = G.data.droneCostMult[this.droneCount(type) - 1];
@@ -12148,7 +12691,7 @@ G.Progress = class {
 
   buyDrone(type) {
     const q = this.droneQuote(type);
-    if (this.droneOwned(type) || q.blocked || !this.canAfford(q)) return false;
+    if (!this.dronesUnlocked() || this.droneOwned(type) || q.blocked || !this.canAfford(q)) return false;
     this.pay(q);
     this.usePlans('drone:' + type, q.used);
     this.data.drones.owned[type] = 0;
@@ -12162,6 +12705,24 @@ G.Progress = class {
     this.pay(q);
     this.usePlans('drone:' + type, q.used);
     this.data.drones.owned[type]++;
+    this.save();
+    return true;
+  }
+
+  // Precio del siguiente nivel de daño ('dmg') o de la mejora propia ('spec'), o null.
+  droneLineQuote(type, line) {
+    const lvl = this.droneLevel(type, line);
+    if (!this.droneOwned(type) || lvl >= G.data.droneLineMax) return null;
+    const T = G.data.droneTypes[type], m = G.data.upgrades.costMult[lvl];
+    return G.data.quote({ credits: T.upgrade.credits * m, research: T.upgrade.research * m }, T.upgradePlans, this.plans('drone:' + type), 'discount');
+  }
+
+  upgradeDroneLine(type, line) {
+    const q = this.droneLineQuote(type, line);
+    if (!q || q.blocked || !this.canAfford(q)) return false;
+    this.pay(q);
+    this.usePlans('drone:' + type, q.used);
+    this.setDroneLevel(type, line, this.droneLevel(type, line) + 1);
     this.save();
     return true;
   }
@@ -12180,12 +12741,19 @@ G.Progress = class {
     this.save();
   }
 
-  get credits() { return this.data.credits; }
-  get research() { return this.data.research || 0; }
+  get credits() { return G.devUnlimited ? Infinity : this.data.credits; }   // ilimitados en modo desarrollador
+  creditsText() { return G.devUnlimited ? '∞' : String(this.data.credits); }
+  get research() { return G.devUnlimited ? Infinity : this.ownResearch; }   // ilimitados en modo desarrollador
+  get ownResearch() { return this.data.research || 0; }
+  researchText() { return G.devUnlimited ? '∞' : String(this.research); }
 
   // Las dos monedas: c = { credits, research }.
   canAfford(c) { return this.credits >= c.credits && this.research >= c.research; }
-  pay(c) { this.data.credits -= c.credits; this.data.research = this.research - c.research; }
+  pay(c) {
+    if (G.devUnlimited) return;
+    this.data.credits -= c.credits;
+    this.data.research = this.ownResearch - c.research;
+  }
   missing(c) { return G.data.costText({ credits: Math.max(0, c.credits - this.credits), research: Math.max(0, c.research - this.research) }); }
   shipCost(id) {
     const s = G.data.ships[id];
@@ -12199,6 +12767,7 @@ G.Progress = class {
   tokenCount() { return (this.data.tokens || []).length; }
 
   shipLock(id) {
+    if (G.devUnlimited) return null;   // desarrollador: toda nave se puede adquirir
     const u = G.data.ships[id].unlock;
     // Nave de las fichas coleccionables (G.data.world.tokenReward): se abre al tener todas.
     if (G.data.world.tokenReward === id && this.tokenCount() < G.data.tokenTotal()) return `Fichas coleccionables: ${this.tokenCount()}/${G.data.tokenTotal()}`;
@@ -12240,7 +12809,9 @@ G.Progress = class {
   // ---------- Mejoras ----------
   upgradesOf(id) {
     const raw = this.data.upgrades[id];
-    const u = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, systems: 0 }, raw);
+    const u = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, swarm: 0, ray: 0, turrets: 0, hive: 0, systems: 0 }, raw);
+    // Guardados anteriores: en las naves que solo llevan misiles en grupo (Céfiro) su mejora era Arsenal.
+    if (raw && raw.swarm === undefined && G.data.upgradeAvailable(id, 'swarm') && !G.data.upgradeAvailable(id, 'arsenal')) u.swarm = raw.arsenal || 0;
     // Guardados antiguos: los misiles y vants extra iban dentro de Sistemas.
     if (raw && raw.arsenal === undefined && G.data.upgradeAvailable(id, 'arsenal')) u.arsenal = raw.systems || 0;
     return u;
@@ -12249,7 +12820,7 @@ G.Progress = class {
   // Precio del siguiente nivel (G.data.quote), o null si está al máximo o la nave no admite la línea.
   upgradeCost(id, line) {
     const lvl = this.upgradesOf(id)[line];
-    if (lvl >= G.data.upgrades.maxLevel || !G.data.upgradeAvailable(id, line)) return null;
+    if (lvl >= G.data.upgradeMax(line) || !G.data.upgradeAvailable(id, line)) return null;
     const rules = G.data.plans.upgrades[line];
     return G.data.quote(G.data.upgradeCost(id, line, lvl + 1), rules && rules[lvl], this.plans('upg:' + line), 'discount');
   }
@@ -12270,6 +12841,7 @@ G.Progress = class {
     this.save();
     return true;
   }
+
 
   // ---------- Misiones ----------
   isDone(id) { return this.data.completed.includes(id); }
@@ -12308,7 +12880,7 @@ G.Progress = class {
     const credits = first || m.repeatable ? this.rewardCredits(m) : 0;
     const research = first || m.repeatable ? this.rewardResearch(m) : 0;
     this.data.credits += credits;
-    this.data.research = this.research + research;
+    this.data.research = this.ownResearch + research;
     if (first) {
       this.data.completed.push(id);
       if (R.freeUpgrade) {
@@ -12339,7 +12911,7 @@ G.Progress = class {
     const out = { credits: Math.max(0, Math.floor(s.credits || 0)), kills: s.kills || 0, plans: [], newCodex: [] };
     this.data.credits += out.credits;
     out.research = Math.max(0, Math.floor(s.research || 0));
-    this.data.research = this.research + out.research;
+    this.data.research = this.ownResearch + out.research;
 
     // Fichas coleccionables (anillo exterior): ids únicos; con todas se desbloqueará la nave `G.data.world.tokenReward`.
     out.tokens = 0;
@@ -12363,7 +12935,7 @@ G.Progress = class {
     for (const [key, n] of Object.entries(found)) {
       const [kind, id] = key.split(':');
       const max = kind === 'ship' ? (this.owns(id) ? 0 : G.data.plans.ships[id].need) : G.data.plans.maxStock;
-      const before = this.plans(key), have = Math.max(before, Math.min(max, before + n));
+      const before = this.ownPlans(key), have = Math.max(before, Math.min(max, before + n));
       if (have === before) continue;
       this.data.plans[key] = have;
       out.plans.push({ key, have, of: kind === 'ship' ? max : 0 });
@@ -13168,7 +13740,7 @@ G.App = class {
     this.camera.snapTo(this.time * 30, this.time * 9); // el fondo estrellado se desplaza despacio
     const scr = G.Screens[this.screen];
     if (scr.update) scr.update(this, dt);
-    if (G.Screens[this.screen] === scr) G.UI.click(scr.layout(this, this.camera), this.input);
+    if (G.Screens[this.screen] === scr) G.UI.click(scr.layout(this, this.ui()), this.input);
   }
 
   updateMission(dt) {
@@ -13182,18 +13754,21 @@ G.App = class {
       // Enter: Game.update reintenta desde el último punto de control; antes se guarda lo conseguido en este intento.
       if (input.pressed('Enter')) this.carry = G.App.mergeSortie(this.carry, this.collect());
     }
-    if (g.state === 'paused' && G.UI.click(G.Screens.pause.layout(this, this.camera), input)) return;
+    if (g.state === 'paused' && G.UI.click(G.Screens.pause.layout(this, this.ui()), input)) return;
     g.update(dt);
   }
 
-  // Encima del mundo y del HUD durante la partida.
+  // Vista de la interfaz (G.UI.view): misma cámara, en coordenadas escaladas para pantallas grandes.
+  ui() { return G.UI.view(this.camera); }
+
+  // Encima del mundo y del HUD durante la partida (ctx ya escalado con G.UI.scale).
   drawMissionOverlay(ctx) {
-    if (this.game.state === 'paused') G.UI.draw(ctx, G.Screens.pause.layout(this, this.camera), this.input);
+    if (this.game.state === 'paused') G.UI.draw(ctx, G.Screens.pause.layout(this, this.ui()), this.input);
   }
 
-  // Pantallas de menú (el fondo estrellado ya está dibujado).
+  // Pantallas de menú (el fondo estrellado ya está dibujado; ctx ya escalado con G.UI.scale).
   drawMenu(ctx) {
-    const cam = this.camera;
+    const cam = this.ui();
     G.UI.draw(ctx, G.Screens[this.screen].layout(this, cam), this.input);
     const n = this.notice;
     if (!n) return;
@@ -13239,7 +13814,12 @@ G.App = class {
   G.Touch.init(input, canvas, app);
   G.game = app.game;
 
+  // Móvil en vertical: el juego es apaisado. Se pide girar el dispositivo y la partida se pausa. Solo en móviles: en un PC una ventana
+  // estrecha no se puede "girar".
+  const portrait = () => G.Touch.mobile && camera.viewH > camera.viewW && camera.viewW < 700;
+
   function update(dt) {
+    if (portrait() && app.screen === 'mission' && app.game.state === 'playing') app.game.state = 'paused';
     G.Touch.update(dt, app);
     app.update(dt);
   }
@@ -13252,8 +13832,12 @@ G.App = class {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     starfield.draw(ctx, camera, loop.time + alpha * loop.step);
 
+    const ui = app.ui(), s = G.UI.scale;   // interfaz escalada en pantallas grandes
     if (app.screen !== 'mission') {
+      ctx.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
       app.drawMenu(ctx);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawRotate();
       return;
     }
 
@@ -13265,9 +13849,41 @@ G.App = class {
     G.Dark.draw(ctx, game, camera);   // visión limitada del Espacio Oscuro (solo si game.dark)
 
     // Pantalla
-    G.HUD.draw(ctx, game, camera);
+    // HUD más pequeño en pantallas bajas; en táctil se reduce menos (el HUD táctil tiene menos cosas y el texto debe leerse).
+    const hk = s > 1 ? 1 : G.Touch.active ? Math.max(0.75, Math.min(1, camera.viewH / 440)) : Math.max(0.55, Math.min(1, camera.viewH / 600));
+    G.HUD.k = s * hk;   // px CSS por unidad del HUD (lo usa G.Touch para colocar lo suyo)
+    let hud = ui;
+    if (hk < 1) {
+      hud = Object.create(camera);
+      hud.viewW = camera.viewW / hk; hud.viewH = camera.viewH / hk;
+      hud.worldToScreen = (x, y) => { const p = camera.worldToScreen(x, y); return { x: p.x / hk, y: p.y / hk }; };
+    }
+    ctx.setTransform(dpr * s * hk, 0, 0, dpr * s * hk, 0, 0);
+    G.HUD.draw(ctx, game, hud);
+    ctx.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
     app.drawMissionOverlay(ctx);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     G.Touch.draw(ctx, app, camera);
+    drawRotate();
+  }
+
+  function drawRotate() {
+    if (!portrait()) return;
+    const W = camera.viewW, H = camera.viewH;
+    ctx.fillStyle = 'rgba(2,6,14,0.92)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(W / 2, H / 2 - 40);
+    ctx.rotate(Math.sin(loop.time * 2) * 0.5 - 0.5);   // teléfono que gira
+    ctx.strokeStyle = '#6fe6ff'; ctx.lineWidth = 3;
+    ctx.strokeRect(-22, -38, 44, 76);
+    ctx.fillStyle = '#6fe6ff'; ctx.fillRect(-6, 30, 12, 3);
+    ctx.restore();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e8f0ff'; ctx.font = 'bold 18px Consolas, monospace';
+    ctx.fillText('Gira el dispositivo', W / 2, H / 2 + 50);
+    ctx.fillStyle = '#9fb3d9'; ctx.font = '13px Consolas, monospace';
+    ctx.fillText('Escape from Darkspace se juega en horizontal', W / 2, H / 2 + 76);
   }
 
   const loop = new G.Loop(update, render, () => input.endStep());
