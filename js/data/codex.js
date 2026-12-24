@@ -25,7 +25,7 @@ G.data.codex = {
   matrizSembradora: 'Deja un rastro de minas a su paso y suelta Sembradores. No la persigas a ciegas: escanea (F) antes.',
   matrizSimbionte: 'Lleva una Égida pegada que reduce a la mitad el daño que recibe. Cría Parásitos y Acechadores.',
   legionario1: 'Vástago. Una nave "espejo" con la mitad de los medios de la tuya: imitan nuestros cazas, y sus pilotos no existen.',
-  legionario2: 'Réplica. Copia la mejor nave que tengas, con su casco, su escudo y su sistema, y vuela con dos vants.',
+  legionario2: 'Réplica. Copia la mejor nave que tengas, con sus mejoras, sus armas, sus habilidades y sus vants.',
 };
 
 // Tipos que cuentan para la entrada de otro (las formas mutadas).

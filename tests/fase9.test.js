@@ -26,15 +26,15 @@ const step = (app, n = 1) => { for (let i = 0; i < n; i++) { app.update(1 / 60);
 const press = (app, c) => { pressedOnce.add(c); step(app); };
 const click = (app, label) => {
   const scr = app.screen === 'mission' ? G.Screens.pause : G.Screens[app.screen];
-  const w = scr.layout(app, cam).find((x) => x.label === label);
+  const w = scr.layout(app, app.ui()).find((x) => x.label === label);
   if (!w) return false;
-  input.mouse.x = w.x + w.w / 2; input.mouse.y = w.y + w.h / 2; mousePr[0] = true; step(app); return true;
+  const s = G.UI.scale; input.mouse.x = (w.x + w.w / 2) * s; input.mouse.y = (w.y + w.h / 2) * s; mousePr[0] = true; step(app); return true;
 };
 const talk = (app) => { const g = app.game; for (let i = 0; i < 4000 && g.dialogue.active && g.state === 'playing'; i++) press(app, 'Enter'); };
 const tp = (app, x, y, n = 2) => { const p = app.game.player; p.x = p.prevX = x; p.y = p.prevY = y; p.vx = p.vy = 0; step(app, n); };
 const godMode = (g) => { g.player.hullMax = g.player.hull = 1e9; g.player.shield = 1e9; };
 const launch = (app, id) => { app.sel.mission = id; app.setTab('missions'); return click(app, 'LANZAR'); };
-const newApp = () => { const app = new G.App(input, cam, G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); app.progress.vd.hideWarn = true; return app; };
+const newApp = () => { const app = new G.App(input, cam, G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); return app; };
 const chain = (app, upto) => { for (const m of G.data.campaign) { if (m.kind === 'side' || m.kind === 'survival') continue; if (m.id === upto) break; app.progress.completeMission(m.id); } };
 const finish = (app) => { const g = app.game; for (let i = 0; i < 400 && g.state !== 'won'; i++) { talk(app); step(app, 3); } };
 const leaveWon = (app) => { step(app, 80); press(app, 'Enter'); };
@@ -144,16 +144,9 @@ console.log('--- Legionario III (Heraldo) ---');
   const { app, g } = sim();
   g.level = 1;
   const h = g.spawnEnemy('legionario3', g.player.x + 700, g.player.y);
-  const A = G.data.ships.aurora;
-  check('130 % de la mejor nave: casco y escudo ×1,3', Math.abs(h.maxHp - A.hull * 1.3) < 1e-6 && Math.abs(h.shieldMax - A.shield * 1.3) < 1e-6, `${h.maxHp} + ${h.shieldMax}`);
-  check('Teletransporte, escudo Q, misiles y 3 vants', h.legionCfg.teleport && h.legionCfg.shield && h.legionCfg.missiles && g.enemies.filter((e) => e.defId === 'dronLegion' && e.owner === h).length === 3);
-  step(app, 60 * 12);
-  check('Lanza misiles autoguiados', g.missiles.list.length > 0 || h.lg.missileCd > 0);
-  h.shieldHp = 0; h.hp = h.maxHp * 0.3; step(app, 3);
-  const reps = g.enemies.filter((e) => e.defId === 'legionario2' && e.alive);
-  check('Con menos del 40 % hace aparecer 2 Réplicas', reps.length === 2);
-  step(app, 120);
-  check('Solo lo hace una vez', g.enemies.filter((e) => e.defId === 'legionario2').length === 2);
+  check('Copia la mejor nave del jugador', Math.abs(h.maxHp - G.data.ships[g.mirrorShip].hull) < 1e-6);
+  h.hp = h.maxHp * 0.3; step(app, 60);
+  check('Regenera casco en combate', h.hp > h.maxHp * 0.3);
 }
 
 // ------------------------------------------------------------------ Progenitoras
@@ -347,22 +340,18 @@ console.log('--- Misión 17: Corazón Oscuro (final) ---');
   b = g.enemies.find((e) => e.defId === 'corazonOscuro');
   check('Reintento: la Reina vuelve con ~55 % de vida, oscuridad y la flota', b && Math.abs(core().hp / core().maxHp - 0.55) < 0.05 && g.dark && g.allies.filter((a) => a.kind === 'wing').length === 4 && g.mission.index >= cpIndex, `${(core().hp / core().maxHp * 100).toFixed(0)} %`);
 
-  // Fase 3: absorbe criaturas, cordones y torpedo
+  // Fase 3: absorbe criaturas, cordones y asalto final
   core().hp = core().maxHp * 0.2; step(app, 5); talk(app); step(app, 5);
-  check('Fase 3 (Colapso): vuelve la luz, aparecen los cordones y hay 1 torpedo', b.bs.phase === 3 && !g.dark && parts(b, 'plate').some((r) => r.cfg.phase === 3) && g.torpedoAmmo === 1);
+  check('Fase 3 (Colapso): vuelve la luz, aparecen los cordones', b.bs.phase === 3 && !g.dark && parts(b, 'plate').some((r) => r.cfg.phase === 3));
   const hpBefore = core().hp;
   for (let i = 0; i < 6; i++) g.spawnEnemy('strain', b.x + 150 + i * 20, b.y + 100);
   step(app, 60 * 6);
   check('Absorbe a sus criaturas para curar el núcleo', core().hp > hpBefore, `${hpBefore.toFixed(0)}→${core().hp.toFixed(0)}`);
   for (const r of parts(b, 'plate')) r.unit.die(g, true); step(app, 3);
   const c = core(), h1 = c.hp; c.takeDamage(500, g);
-  check('Sin guardias el núcleo está abierto pero solo cede al torpedo', c.open && c.immune && c.hp === h1);
-  // Torpedo
-  const dir = Math.atan2(c.y - g.player.y, c.x - g.player.x);
-  g.player.x = g.player.prevX = c.x - Math.cos(dir) * 500; g.player.y = g.player.prevY = c.y - Math.sin(dir) * 500; g.player.vx = g.player.vy = 0;
-  input.mouse.worldX = c.x; input.mouse.worldY = c.y; step(app, 40);
-  press(app, 'Space'); step(app, 150);
-  check('El último Torpedo de Túnel destruye el núcleo y la Reina cae', !b.alive && g.torpedoAmmo === 0);
+  check('Sin guardias el núcleo encaja daño', c.open && !c.immune && c.hp < h1);
+  c.takeDamage(1e9, g); step(app, 5);
+  check('Al destruir su corazón, la Reina cae', !b.alive);
   talk(app); finish(app);
   check('Misión 17 cumplida', g.state === 'won');
   step(app, 80); press(app, 'Enter');

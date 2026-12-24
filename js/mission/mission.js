@@ -288,7 +288,7 @@ G.MissionSteps = {
         if (d.dmgMult !== undefined) e.dmgScale *= d.dmgMult;
         if (d.credits !== undefined) e.credits = d.credits;
         if (d.holo) { e.holo = true; e.credits = 0; }
-        if (d.bossOpts) e.bsOpts = d.bossOpts;   // ajustes del jefe: { passive, torpedoOnly }
+        if (d.bossOpts) e.bsOpts = d.bossOpts;   // ajustes del jefe: { passive }
         if (d.tag) e.tag = d.tag;
         if (d.dormant) { e.awake = false; e.wakeRadius = d.wake || 700; }
         if (d.targetAlly) e.target = g.ally(d.targetAlly);
@@ -319,23 +319,25 @@ G.MissionSteps = {
     },
   },
 
-  // Igual que killAll, con barra de jefe arriba (nombre y vida del enemigo con la etiqueta). { tag, name }
+  // Igual que killAll, con barra de jefe arriba (nombre y vida del enemigo con la etiqueta). { tag, name, text }
+  // Con `time` es una contrarreloj: si el jefe sigue vivo al agotarse, la misión fracasa (`failText`).
   boss: {
-    start(s, m, g) { g.bossBar = { tag: s.def.tag, name: s.def.name }; },
+    start(s, m, g) { g.bossBar = { tag: s.def.tag, name: s.def.name }; s.clock = s.def.time || 0; },
     update(s, m, g, dt) {
       G.MissionSteps.killAll.update(s, m, g, dt);
+      if (s.def.time) s.clock -= dt;
       if (s.seen && s.left === 0) g.bossBar = null;
-      // Con `torpedoSupply`, si se ha gastado el torpedo sin acertar se repone uno tras 20 s (final del juego).
-      if (s.def.torpedoSupply && g.torpedoAmmo <= 0 && s.left > 0 && !g.allies.some((a) => a.alive && a.kind === 'torpedo')) {
-        s.sup = (s.sup || 0) + dt;
-        if (s.sup > 20) { s.sup = 0; g.torpedoAmmo = 1; g.toast('Torpedo de Túnel repuesto (Espacio)', '#ffe38f'); }
-      }
     },
     done(s) { return s.seen && s.left === 0; },
+    failed(s) { return s.def.time && s.clock <= 0 && !(s.seen && s.left === 0) ? s.def.failText || 'Se acabó el tiempo' : null; },
     objective(s) {
       const n = s.near, B = n && n.bs && n.def.boss;
-      const o = { text: 'Destruye a ' + (s.def.name || 'el objetivo'), x: n ? n.x : null, y: n ? n.y : null };
+      const o = { text: s.def.text || 'Destruye a ' + (s.def.name || 'el objetivo'), x: n ? n.x : null, y: n ? n.y : null };
       if (B && B.hatch && !n.bs.hatched) o.timer = Math.max(0, B.hatch.at - n.bs.t);   // Progenitora Beta: cuenta atrás de la eclosión
+      if (s.def.time) {
+        o.timer = Math.max(0, s.clock);
+        o.info = `energía ${Math.floor(100 * (1 - o.timer / s.def.time))} %` + (B && B.coreRule === 'window' ? ` · núcleo ${n.bs.open ? 'ABIERTO' : 'cerrado'}` : '');
+      }
       return o;
     },
   },
@@ -358,40 +360,6 @@ G.MissionSteps = {
     objective(s) {
       const b = s.list && s.list[0];
       return { text: s.def.text || 'Combate al jefe', x: b ? b.x : null, y: b ? b.y : null };
-    },
-  },
-
-  // Contrarreloj del nivel 6: llegar al jefe y lanzar el Torpedo de Túnel (tecla de misiles) a su núcleo cuando lo abre.
-  // La cuenta atrás es la energía del Leviatán: si se llena, falla. Los torpedos no son infinitos.
-  // { tag, name, time = 270, ammo = 3, failText }
-  torpedoRun: {
-    start(s, m, g) {
-      s.left = s.def.time || 270; s.total = s.left; s.n = 0;
-      g.torpedoAmmo = s.def.ammo || 3;
-      g.player.missilesLocked = true;   // el torpedo ocupa el lugar de los misiles
-      g.bossBar = { tag: s.def.tag, name: s.def.name || 'Jefe' };
-    },
-    update(s, m, g, dt) {
-      s.left -= dt;
-      const b = g.enemies.find((e) => e.alive && e.tag === s.def.tag);
-      if (b) { s.boss = b; s.seen = true; }
-    },
-    done(s, m, g) {
-      const over = s.seen && !g.enemies.some((e) => e.alive && e.tag === s.def.tag);
-      if (over) { g.player.missilesLocked = false; g.bossBar = null; }
-      return over;
-    },
-    failed(s, m, g) {
-      if (s.left <= 0) return s.def.failText || 'La energía del jefe llegó al máximo';
-      if (s.seen && g.torpedoAmmo <= 0 && !g.allies.some((a) => a.alive && a.kind === 'torpedo') &&
-          g.enemies.some((e) => e.alive && e.tag === s.def.tag)) return 'Sin torpedos: el núcleo sigue intacto';
-      return null;
-    },
-    objective(s, m, g) {
-      const b = s.boss, open = b && b.bs && b.bs.open;
-      return { text: 'Llega al ' + (s.def.name || 'jefe') + ' y dispara el Torpedo (Espacio) a su núcleo abierto',
-        x: b ? b.x : null, y: b ? b.y : null, timer: Math.max(0, s.left),
-        info: `torpedos ${g.torpedoAmmo} · energía ${Math.floor(100 * (1 - s.left / s.total))} % · núcleo ${open ? 'ABIERTO' : 'cerrado'}` };
     },
   },
 
@@ -600,12 +568,11 @@ G.MissionSteps = {
   },
 
   // Garantiza que haya un jefe con esa etiqueta (si se reintenta desde un punto de control, no hay enemigos guardados).
-  // { enemy, tag, at | poi, startHp = 1, fleet = 0 (escuadrón humano), dark, torpedo = 0, name }
+  // { enemy, tag, at | poi, startHp = 1, fleet = 0 (escuadrón humano), dark, name }
   ensureBoss: {
     start(s, m, g) {
       const d = s.def;
       if (d.dark !== undefined) g.dark = d.dark;
-      if (d.torpedo) { g.torpedoAmmo = Math.max(g.torpedoAmmo, d.torpedo); g.player.missilesLocked = true; }
       if (!g.enemies.some((e) => e.alive && e.tag === d.tag)) {
         const p = m.pos(d.at || { poi: d.poi });
         const e = g.spawnEnemy(d.enemy, p.x, p.y);

@@ -125,6 +125,7 @@ G.Touch = {
     col('scan', 'SCAN', K.code('scan'), 0);
     if (sys.teleport) col('teleport', 'SALTO', K.code('teleport'), ship.cd.teleport > 0 ? 1 : 0);
     if (sys.activeShield) col('shield', 'ESCUDO', K.code('shield'), ship.cd.shield > 0 ? 1 : 0);
+    if (sys.ram || sys.nova || sys.tesla || sys.vortex) col('special', sys.ram ? 'BALA' : sys.nova ? 'NOVA' : sys.tesla ? 'TESLA' : 'POZO', K.code('shield'), ship.cd.special > 0 ? 1 : 0);
     if (g.asil && g.asil.unlocked) col('asil', 'ASIL', K.code('asil'), g.asil.cd > 0 && !g.asil.present ? 1 : 0);
     return B;
   },

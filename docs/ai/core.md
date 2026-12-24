@@ -12,7 +12,7 @@ Teclas de prueba F8/F9 del hangar: provisionales (quitar en Fase 10).
 
 ## Notas (Fase 10)
 - `js/core/audio.js` (`G.Audio`): `play(nombre, intervalo, volumen)` y `at(nombre, x, y, intervalo)`; añade un efecto nuevo en `G.Audio.fx`. No-op sin `AudioContext`.
-- `G.dev` (en `utils.js`): herramientas de prueba solo con `?dev`. Las pruebas de Node que usan teclas de depuración ponen `G.dev = true`.
+- `G.dev` (en `utils.js`): herramientas de prueba solo con `?dev`. El código solo de desarrollo va entre `// #dev` y `// #/dev` (cada marcador en su línea); `tools/build.js` lo elimina al generar `release/`, y las líneas `// #release <código>` se activan solo allí. Las pruebas de Node que usan teclas de depuración ponen `G.dev = true`.
 - `App.leaveResult()` decide entre hangar y créditos finales (`G.Screens.credits`) tras la misión 17.
 
 ## Teclas reasignables (`js/core/keys.js`, `G.Keys`)

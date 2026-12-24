@@ -24,15 +24,15 @@ const step = (app, n = 1) => { for (let i = 0; i < n; i++) { app.update(1 / 60);
 const press = (app, c) => { pressedOnce.add(c); step(app); };
 const click = (app, label) => {
   const scr = app.screen === 'mission' ? G.Screens.pause : G.Screens[app.screen];
-  const w = scr.layout(app, cam).find((x) => x.label === label);
+  const w = scr.layout(app, app.ui()).find((x) => x.label === label);
   if (!w) return false;
-  input.mouse.x = w.x + w.w / 2; input.mouse.y = w.y + w.h / 2; mousePr[0] = true; step(app); return true;
+  const s = G.UI.scale; input.mouse.x = (w.x + w.w / 2) * s; input.mouse.y = (w.y + w.h / 2) * s; mousePr[0] = true; step(app); return true;
 };
 const talk = (app) => { const g = app.game; for (let i = 0; i < 4000 && g.dialogue.active && g.state === 'playing'; i++) press(app, 'Enter'); };
 const tp = (app, x, y, n = 2) => { const p = app.game.player; p.x = p.prevX = x; p.y = p.prevY = y; p.vx = p.vy = 0; step(app, n); };
 const godMode = (g) => { g.player.hullMax = g.player.hull = 1e9; g.player.shield = 1e9; };
 const launch = (app, id) => { app.sel.mission = id; app.setTab('missions'); return click(app, 'LANZAR'); };
-const newApp = () => { const app = new G.App(input, cam, G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); app.progress.vd.hideWarn = true; return app; };
+const newApp = () => { const app = new G.App(input, cam, G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); return app; };
 const done = (app, ...ids) => { for (const id of ids) app.progress.completeMission(id); };
 const alive = (g, type) => g.enemies.filter((e) => e.alive && e.defId === type);
 
@@ -98,7 +98,7 @@ console.log('--- Legionarios (DISENO 3.4) ---');
   const app = newApp(); launch(app, 'sim'); const g = app.game; godMode(g); g.level = 1; g.map.asteroids.length = 0;
   g.stopWaves(); g.enemies.length = 0;
   const l1 = g.spawnEnemy('legionario1', g.player.x + 500, g.player.y);
-  check('Vástago: 70 de casco y velocidad 250', l1.maxHp === 70 && l1.def.speed === 250);
+  check('Vástago: 140 de casco y velocidad 250', l1.maxHp === 140 && l1.def.speed === 250);
   let near = 0, shots = 0, lastN = g.projectiles.count;
   for (let i = 0; i < 60 * 12; i++) { step(app); if (G.vec.dist(l1.x, l1.y, g.player.x, g.player.y) < 700) near++; if (g.projectiles.count > lastN) shots++; lastN = g.projectiles.count; }
   check('Vástago se mantiene a distancia y dispara', near > 600 && shots > 5, `cerca ${near}/720, disparos ${shots}`);
@@ -112,18 +112,17 @@ console.log('--- Legionarios (DISENO 3.4) ---');
   const l2 = g2.spawnEnemy('legionario2', g2.player.x + 500, g2.player.y);
   const B = G.data.ships.bastion;
   check('Réplica iguala casco, escudo y velocidad de la nave', Math.abs(l2.maxHp - B.hull) < 1e-6 && l2.shieldMax === B.shield &&
-    Math.abs(l2.def.speed * l2.baseMove - B.maxSpeed) < 1e-6, `hp ${l2.maxHp} escudo ${l2.shieldMax}`);
-  check('Y usa uno de sus sistemas (boost: el Bastión no teletransporta)', l2.legionCfg.boost === true && !l2.legionCfg.teleport);
-  check('Lleva 2 vants', g2.enemies.filter((e) => e.defId === 'dronLegion' && e.owner === l2).length === 2);
+    Math.abs(l2.def.speed - B.maxSpeed) < 1e-6, `hp ${l2.maxHp} escudo ${l2.shieldMax}`);
+  check('Copia sus sistemas (misiles y escudo activo; ni boost ni teletransporte)', l2.legionCfg.missiles && l2.legionCfg.shield && !l2.legionCfg.boost && !l2.legionCfg.teleport);
+  check('El Bastión no tiene vants', !g2.enemies.some((e) => e.defId === 'dronLegion' && e.owner === l2));
   const hpA = l2.hp; l2.takeDamage(40, g2);
   check('El escudo pasivo absorbe primero', l2.hp === hpA && l2.shieldHp === B.shield - 40);
   step(app, 2);
   l2.shieldHp = 0; l2.shieldDelay = 99; l2.takeDamage(20, g2); l2.takeDamage(20, g2);
   check('Más de 30 de daño en 1 s activa el escudo Q', l2.lg && l2.lg.shieldT > 0);
   const h = l2.hp; l2.takeDamage(100, g2);
-  check('Con el escudo Q solo pasa el 15 %', Math.abs((h - l2.hp) - 15) < 1e-6);
+  check('Con el escudo Q es inmune', l2.hp === h);
   l2.die(g2, true); step(app, 3);
-  check('Sin su dueño, los vants caen', g2.enemies.filter((e) => e.defId === 'dronLegion' && e.alive).length === 0);
 
   // Con el Umbral como mejor nave, usa el teletransporte para escapar del cuerpo a cuerpo.
   app.progress.data.ships = ['vigia', 'umbral'];
@@ -179,7 +178,7 @@ console.log('--- Misión 4: Rastro Axion I ---');
   finish(app);
   check('Misión 4 cumplida', g.state === 'won');
   step(app, 80); press(app, 'Enter');
-  check('Recompensa 1800 + 400 del secundario', app.result.reward.credits === 1800 && app.progress.data.fragments.colmena === 3);
+  check('Recompensa 1800 + 400 del secundario', app.result.reward.credits === 1800 && app.progress.plans('ship:colmena') === 3);
   check('Los 3 fragmentos desbloquean la Colmena (a la venta)', app.progress.shipState('colmena') === 'buyable');
 }
 
@@ -213,7 +212,7 @@ console.log('--- Misión 5: Rastro Axion II ---');
   finish(app);
   check('Misión 5 cumplida', g.state === 'won');
   step(app, 80); press(app, 'Enter');
-  check('Recompensa 2200 y Torpedo de Túnel', app.result.reward.credits === 2200 && app.progress.data.flags.torpedo === true);
+  check('Recompensa 2200', app.result.reward.credits === 2200);
 }
 
 console.log('--- D2: Ecos ---');
@@ -309,6 +308,7 @@ console.log('--- Misión 8: Red de Faros ---');
 console.log('--- Fragmentos: Colmena y Bastión ---');
 {
   const app = newApp();
+  app.progress.data.completed.push('m04');
   const out = app.progress.bankSortie({ credits: 0, kills: 0, inventory: { planoBastion: 3, planoColmena: 3 }, killsByType: {} });
   check('3 fragmentos de cada plano desbloquean las naves', app.progress.shipState('colmena') === 'buyable' && app.progress.shipState('bastion') === 'buyable');
 }

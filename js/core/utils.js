@@ -1,12 +1,19 @@
 // Utilidades generales. Namespace global G.
 window.G = window.G || {};
 
+// #dev
 // Herramientas de prueba (teclas de depuración 1-8, Z/X/G/K y F4, panel F3, F8/F9 del hangar y la línea "Pruebas" de la
 // ayuda): desactivadas salvo con `?dev` en la dirección o localStorage 'darkspace.dev' = '1'. Las pruebas sin navegador
-// las activan con `G.dev = true`.
+// las activan con `G.dev = true`. El código entre `// #dev` y `// #/dev` no llega a la versión final (tools/build.js).
 G.dev = (() => {
   try { return /[?&]dev\b/.test(location.search) || localStorage.getItem('darkspace.dev') === '1'; } catch (e) { return false; }
 })();
+// Recursos ilimitados del modo desarrollador (planos y PI): solo en el navegador con ?dev. Las pruebas de Node ponen
+// G.dev = true pero no esto, así que siguen comprobando la economía real.
+G.devUnlimited = G.dev;
+// #/dev
+// #release G.dev = false;
+// #release G.devUnlimited = false;
 
 G.util = {
   clamp(v, min, max) { return v < min ? min : v > max ? max : v; },

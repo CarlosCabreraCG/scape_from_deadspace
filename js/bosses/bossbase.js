@@ -5,6 +5,7 @@
 //   · placa   (role 'plate')  : blindaje destruible; protege al núcleo.
 //   · núcleo  (role 'core')   : el único punto vulnerable del cuerpo. La vida del jefe es la suma de sus núcleos.
 //   · torreta (role 'turret') : enemigos menores (IA de torreta) pegados al casco.
+//   · caparazón (role 'shell'): anillo de rocas destruibles alrededor de cada núcleo (def.boss.shell.count); no vuelven.
 // El cuerpo (def.noHit) no recibe disparos: los proyectiles lo atraviesan y llegan a las partes.
 //
 // Reglas del núcleo (def.boss.coreRule):
@@ -16,7 +17,7 @@
 // ataca un 50 % más rápido). Los ataques están en update(): haz frontal, esporas, oleadas de Strains, Vórtices y pulso
 // disruptor (Leviatán); minas gravitatorias, grito y carga (Behemot).
 // Una misión puede cambiar el comportamiento con `bossOpts` en el paso spawn: { passive: true } (solo torretas y
-// ventanas del núcleo) y { torpedoOnly: true } (el núcleo solo cae con el Torpedo de Túnel).
+// ventanas del núcleo).
 G.Boss = {
   init(e, game) {
     e.bs = {
@@ -27,6 +28,7 @@ G.Boss = {
     const B = e.def.boss;
     if (B.window) e.bs.cycleT = B.window.closed * 0.6;
     for (const cfg of B.parts) if (!cfg.phase) this.spawnPart(e, game, cfg, null);   // las partes con `phase` aparecen al llegar a esa fase
+    if (B.shell) for (const r of e.bs.parts.filter((q) => q.cfg.role === 'core')) this.spawnShell(e, game, r, B.shell.count);
   },
 
   spawnPart(e, game, cfg, rec) {
@@ -34,6 +36,23 @@ G.Boss = {
     k.parent = e; k.offX = cfg.dx; k.offY = cfg.dy;
     if (rec) { rec.unit = k; rec.deadAt = null; } else e.bs.parts.push({ cfg, unit: k, deadAt: null });
     return k;
+  },
+
+  // Anillo de caparazón: rocas casi tocándose entre sí y algo separadas del núcleo.
+  spawnShell(e, game, core, count) {
+    const d = core.unit.radius * 2 + 16, radius = d * Math.sin(Math.PI / count) - 2;
+    core.unit.shells = [];
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const k = this.spawnPart(e, game, { type: 'caparazon', role: 'shell', dx: core.cfg.dx + Math.cos(a) * d, dy: core.cfg.dy + Math.sin(a) * d }, null);
+      k.radius = radius;
+      core.unit.shells.push(k);
+    }
+  },
+
+  // ¿El mismo tramo (o punto) que toca el núcleo toca antes su caparazón? Evita que un impacto se cuele a través.
+  covered(core, x0, y0, x1, y1, r) {
+    return !!core.shells && core.shells.some((k) => k.alive && G.util.segCircle(x0, y0, x1, y1, k.x, k.y, k.radius + r));
   },
 
   opts(e) { return e.bsOpts ? Object.assign({}, e.def.boss, e.bsOpts) : e.def.boss; },
@@ -84,12 +103,6 @@ G.Boss = {
 
     this.updateCores(e, dt, game, B);
 
-    // Las torretas intentan derribar el torpedo si hay uno en vuelo cerca.
-    const torp = game.allies.find((a) => a.alive && a.kind === 'torpedo');
-    for (const r of this.live(e, 'turret')) {
-      r.unit.target = torp && G.vec.dist(r.unit.x, r.unit.y, torp.x, torp.y) < 1100 ? torp : null;
-    }
-
     this.move(e, dt, game, B);
     if (B.passive || !p.alive) return;
     if (B.kind === 'behemot') this.attackBehemot(e, dt, game, B);
@@ -108,7 +121,7 @@ G.Boss = {
         if (bs.open) { G.Audio.play('chime', 1); game.toast('¡Núcleo expuesto!', '#ffe38f'); game.particles.emit(e.x, e.y, 0, 0, 0.5, e.radius, '#ffe38f', 'ring', 0); }
       }
       const mult = Math.max(0.35, 1 - 0.11 * this.live(e, 'plate').length);
-      for (const r of cores) { r.unit.open = bs.open; r.unit.immune = !bs.open || !!B.torpedoOnly; r.unit.damageMult = mult; }
+      for (const r of cores) { r.unit.open = bs.open; r.unit.immune = !bs.open; r.unit.damageMult = mult; }
       return;
     }
     // 'plates'
@@ -117,7 +130,6 @@ G.Boss = {
       const guards = bs.parts.filter((q) => q.cfg.role === 'plate' && q.cfg.guard === r.cfg.index && q.unit.alive);
       r.unit.immune = guards.length > 0;
       r.unit.open = !r.unit.immune;
-      if (B.finalTorpedo && bs.phase >= 3) r.unit.immune = true;   // fase final: solo el Torpedo de Túnel (que mata si open)
     }
     for (const r of bs.parts) {
       if (r.cfg.role !== 'plate' || r.unit.alive) continue;

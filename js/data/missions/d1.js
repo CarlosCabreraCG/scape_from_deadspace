@@ -54,6 +54,8 @@ G.data.missionDefs.d1 = {
     { type: 'reachArea', poi: 'bismo', r: 260, label: 'BISMO (Módulo de Estudios Biológicos)' },
     // 2) BISMO: Okafor extrae las muestras. Farlon se presenta (durante el vuelo al campo de tiro) y habla del hangar y de los vants.
     { type: 'dialogue', id: 'bismo', text: 'Escucha a la doctora Okafor' },
+    // Balizas de investigación junto a BISMO (ocultas: hay que escanear).
+    { type: 'pickup', kind: 'research', value: 4, hidden: true, at: [{ x: 7150, y: 2500 }, { x: 7850, y: 2450 }, { x: 7300, y: 1850 }] },
     { type: 'call', fn: (g) => g.toast('Hangar: allí puedes adquirir naves', '#ffe38f') },
     { type: 'dialogue', id: 'farlon', wait: false },
     // 3) Campo de tiro. Ronda 1: dianas móviles. Ronda 2: drones persecutores que imitan a Strains y Espinas (obra de Farlon).
@@ -90,6 +92,8 @@ G.data.missionDefs.d1 = {
       ['liza', 'Capitán Lendin... gracias por sacarnos de allí.'],
       ['marco', 'Doctora, ¿eso que se pegó a nuestros cascos puede seguir... activo?'],
       ['okafor', 'Eso quiero averiguar. Denme unos minutos con las muestras.'],
+      ['okafor', 'Una cosa más, Capitán. Mis balizas de investigación están dispersas por el sector: son cajas pequeñas, sin señal propia.'],
+      ['okafor', 'Si las recupera podré completar mis investigaciones, y con eso mejoraremos sus naves. Escanee con F para localizarlas.'],
     ],
     farlon: [
       ['farlon', 'Perdona la intromisión, Capitán. Soy Farlon, ingeniero de Freya II. Mientras la doctora trabaja, hablemos de su nave.'],

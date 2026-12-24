@@ -236,7 +236,9 @@ G.AI = {
     const d = e.def, o = e.owner, p = game.player, U = G.util;
     if (!o || !o.alive) { e.die(game, false); return; }
     e.orbitA = (e.orbitA || 0) + dt * 1.6;
-    const gx = o.x + Math.cos(e.orbitA + e.orbitOff) * 70, gy = o.y + Math.sin(e.orbitA + e.orbitOff) * 70;
+    // Los vants copiados de una nave (d.hunt) rodean al jugador cuando su dueño está cerca, como los del jugador.
+    const hunt = d.hunt && p.alive && G.vec.dist(o.x, o.y, p.x, p.y) < 650, c = hunt ? p : o, r = hunt ? d.hunt : 70;
+    const gx = c.x + Math.cos(e.orbitA + e.orbitOff) * r, gy = c.y + Math.sin(e.orbitA + e.orbitOff) * r;
     const gd = G.vec.dist(e.x, e.y, gx, gy) || 1;
     G.AI.steer(e, (gx - e.x) / gd, (gy - e.y) / gd, Math.min(d.speed, gd * 4), d.accel, dt);
     if (p.alive) {
@@ -245,17 +247,16 @@ G.AI = {
     }
   },
 
-  // Legionario (DISENO 3.4): nave "espejo". Se mueve de lado alrededor del jugador (kiteShooter) y usa las
-  // habilidades de las naves humanas: esquiva lateral, teletransporte para escapar del cuerpo a cuerpo, boost
-  // y escudo Q cuando recibe mucho daño de golpe (ver legionHit). def.legion = { dodge, teleport, boost, shield }.
+  // Legionario (DISENO 3.4). El Vástago se mueve de lado (kiteShooter), esquiva y lanza Strains; los espejo
+  // (e.mirror: Réplica y Heraldo) usan las armas y habilidades de la nave copiada (G.Mirror.update).
   legion(e, dt, game) {
     const d = e.def, L = e.legionCfg || d.legion, p = game.player, U = G.util;
-    const lg = e.lg || (e.lg = { dodgeCd: U.rand(1, 2.5), tpCd: 2, boostCd: 3, boostT: 0, shieldCd: 0, shieldT: 0, missileCd: 3, summoned: false, hits: [] });
-    for (const k of ['dodgeCd', 'tpCd', 'boostCd', 'boostT', 'shieldCd', 'shieldT', 'missileCd']) if (lg[k] > 0) lg[k] -= dt;
+    const lg = e.lg || (e.lg = { dodgeCd: U.rand(1, 2.5), tpCd: 2, boostCd: 3, boostT: 0, shieldCd: 0, shieldT: 0, immuneT: 0, hits: [] });
+    for (const k of ['dodgeCd', 'tpCd', 'boostCd', 'boostT', 'shieldCd', 'shieldT', 'immuneT']) if (lg[k] > 0) lg[k] -= dt;
+    if (e.mirror) return G.Mirror.update(e, dt, game, lg);
+
     const dist = p.alive ? G.vec.dist(e.x, e.y, p.x, p.y) : 9999;
     const dx = (p.x - e.x) / (dist || 1), dy = (p.y - e.y) / (dist || 1);
-
-    e.moveMult = e.baseMove * (lg.boostT > 0 ? 1.8 : 1);
     G.AI.kiteShooter(e, dt, game);
 
     if (!p.alive) return;
@@ -263,53 +264,52 @@ G.AI = {
     if (L.dodge && lg.dodgeCd <= 0 && dist < 700) {
       const side = Math.random() < 0.5 ? -1 : 1;
       e.vx += -dy * side * 320; e.vy += dx * side * 320;
-      lg.dodgeCd = U.rand(2, 3.5);
+      const every = L.dodgeEvery || [2, 3.5];
+      lg.dodgeCd = U.rand(every[0], every[1]);
       game.particles.burst(e.x, e.y, 6, 40, 160, 0.25, 2, d.color, 'spark');
     }
-    // Teletransporte: escapa si el jugador se pega demasiado.
-    if (L.teleport && lg.tpCd <= 0 && dist < 150) {
-      for (let k = 0; k < 8; k++) {
-        const a = Math.atan2(-dy, -dx) + U.rand(-1.2, 1.2), tx = e.x + Math.cos(a) * 420, ty = e.y + Math.sin(a) * 420;
-        if (!game.map || game.map.isFree(tx, ty, e.radius + 6)) {
-          game.particles.emit(e.x, e.y, 0, 0, 0.3, e.radius * 2, d.color, 'ring', 0);
-          e.x = tx; e.y = ty; e.vx = e.vy = 0;
-          game.particles.emit(e.x, e.y, 0, 0, 0.3, e.radius * 2, d.color, 'ring', 0);
-          break;
-        }
+    // Strains como misiles.
+    if (L.strains) {
+      if (lg.strainCd === undefined) lg.strainCd = L.strains.first;
+      lg.strainCd -= dt;
+      if (lg.strainCd <= 0 && dist < L.strains.range) {
+        lg.strainCd = L.strains.interval;
+        G.AI.launchStrains(e, game, L.strains);
       }
-      lg.tpCd = 6;
-    }
-    // Boost: para cerrar distancia cuando el jugador se aleja.
-    if (L.boost && lg.boostCd <= 0 && dist > 650) { lg.boostT = 1.5; lg.boostCd = 7; }
-    // Misiles autoguiados (Heraldo): dos cada 7 s.
-    if (L.missiles && lg.missileCd <= 0 && dist < 1000) {
-      lg.missileCd = 7;
-      for (const side of [-1, 1]) game.missiles.spawn(e.x, e.y, e.angle + 0.35 * side, null, G.data.weapons.missile, G.TEAM_ENEMY, 0.5 * e.dmgScale);
-    }
-    // Con poca vida llama a dos Réplicas (una sola vez).
-    if (L.summon && !lg.summoned && e.hp < e.maxHp * L.summon) {
-      lg.summoned = true;
-      for (let i = 0; i < 2; i++) {
-        const a = Math.random() * Math.PI * 2, k = game.spawnEnemy('legionario2', e.x + Math.cos(a) * 160, e.y + Math.sin(a) * 160);
-        if (e.tag) k.tag = e.tag + 'Hijo';
-      }
-      game.toast('¡El Heraldo llama a dos Réplicas!', '#ff7ab0');
-      game.particles.emit(e.x, e.y, 0, 0, 0.6, 140, '#ff7ab0', 'ring', 0);
     }
   },
 
-  // Entrada de daño de un legionario: con más de 30 de daño en menos de 1 s activa su escudo Q (2,5 s, daño ×0,15).
-  // Devuelve el daño que pasa.
+  // Lanza Strains desde los costados en plena embestida (modo precipitador, con error de puntería).
+  launchStrains(e, game, S) {
+    const p = game.player, U = G.util;
+    let alive = game.enemies.filter((k) => k.alive && k.owner === e && k.defId === 'strain').length;
+    for (let i = 0; i < S.count && alive < S.max; i++, alive++) {
+      const side = i % 2 ? 1 : -1, a = e.angle + side * Math.PI / 2;
+      const k = game.spawnEnemy('strain', e.x + Math.cos(a) * (e.radius + 12), e.y + Math.sin(a) * (e.radius + 12));
+      const O = k.osc;
+      k.owner = e; k.credits = 0;
+      k.mode = 2; k.rushLeft = O.rushes[1]; k.rushT = O.hold;
+      k.speed = O.rushSpeed * 0.7;
+      k.angle = k.heading = Math.atan2(p.y - k.y, p.x - k.x) + side * U.rand(O.aimMin, O.aimMax);
+      game.particles.emit(k.x, k.y, 0, 0, 0.15, 10, k.def.color, 'flash', 0);
+    }
+  },
+
+  // Entrada de daño de un legionario. Con escudo activable (copiado de la nave): más de 30 de daño en menos de 1 s lo
+  // enciende (inmune mientras dura y empuja al jugador). Devuelve el daño que pasa.
   legionHit(e, amount, game) {
     const L = e.legionCfg || e.def.legion, lg = e.lg;
     if (!lg) return amount;
-    if (lg.shieldT > 0) return amount * 0.15;
+    if (lg.shieldT > 0 || lg.immuneT > 0) return 0;
+    if (e.mirror && Math.random() < e.mirror.ship.deflectChance) return 0;   // copia la pasiva del Vórtice
     if (L.shield) {
-      const now = game.time;
+      const now = game.time, A = G.data.abilities.activeShield;
       lg.hits.push({ t: now, a: amount });
       while (lg.hits.length && lg.hits[0].t < now - 1) lg.hits.shift();
       if (lg.shieldCd <= 0 && lg.hits.reduce((s, h) => s + h.a, 0) > 30) {
-        lg.shieldT = 2.5; lg.shieldCd = 9; lg.hits.length = 0;
+        lg.shieldT = A.duration; lg.shieldCd = A.cooldown * e.mirror.ship.cdMult; lg.hits.length = 0;
+        const p = game.player, dist = G.vec.dist(e.x, e.y, p.x, p.y) || 1;
+        if (dist < A.pushRadius) { p.vx += (p.x - e.x) / dist * 300; p.vy += (p.y - e.y) / dist * 300; }
         game.particles.emit(e.x, e.y, 0, 0, 0.4, e.radius * 3, '#a0e6ff', 'ring', 0);
       }
     }

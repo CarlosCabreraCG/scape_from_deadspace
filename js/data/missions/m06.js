@@ -1,8 +1,7 @@
 // Misión 6 — Contra el reloj (DISENO.md 6, Acto II). Un Leviatán acumula energía para disparar contra la base.
-// Hay que recorrer ~9000 px en 4:30 min esquivando enemigos y campos de minas, y disparar el Torpedo de Túnel
-// (tecla de misiles, Espacio) al núcleo del Leviatán mientras lo tiene abierto (ventanas de 4 s cada 12 s).
-// Las torretas del Leviatán intentan derribar el torpedo. La cuenta atrás es su barra de energía.
-// Decisión: el jugador dispone de 3 torpedos (con uno solo, un fallo de puntería sería irrecuperable).
+// Hay que recorrer ~9000 px esquivando enemigos y campos de minas, y destruir el Leviatán a disparos y misiles:
+// su núcleo solo es vulnerable mientras lo tiene abierto (ventanas de 4 s cada 12 s).
+// La cuenta atrás (5:00) es su barra de energía.
 G.data = G.data || {};
 G.data.maps = G.data.maps || {};
 G.data.missionDefs = G.data.missionDefs || {};
@@ -38,17 +37,17 @@ G.data.missionDefs.m06 = {
     { type: 'spawn', enemy: 'marcador', at: { x: 7000, y: 3600 }, dormant: true, wake: 900, tag: 'guardia' },
     { type: 'spawn', enemy: 'strain', count: 8, at: { x: 8200, y: 2800 }, dormant: true, wake: 900, tag: 'guardia' },
     { type: 'spawn', enemy: 'sembrador', at: { x: 9000, y: 2400 }, dormant: true, wake: 900, tag: 'guardia' },
-    { type: 'spawn', enemy: 'leviatan', at: { poi: 'leviatan' }, tag: 'leviatan', bossOpts: { passive: true, torpedoOnly: true }, say: 'intro' },
-    { type: 'torpedoRun', tag: 'leviatan', name: 'Leviatán', time: 270, ammo: 3, checkpoint: true,
+    { type: 'spawn', enemy: 'leviatan', at: { poi: 'leviatan' }, tag: 'leviatan', bossOpts: { passive: true }, say: 'intro', checkpoint: true },
+    { type: 'boss', tag: 'leviatan', name: 'Leviatán', time: 300, text: 'Destruye el Leviatán antes de que dispare',
       failText: 'El Leviatán ha disparado contra la base' },
     { type: 'dialogue', id: 'outro', scene: true },
   ],
   dialogues: {
     intro: [
-      ['ofelia', 'Piloto, el Leviatán ha empezado a cargar energía. Calculamos cuatro minutos y medio antes de que dispare contra Halcón-3.'],
-      ['okafor', 'Aquí está el Torpedo de Túnel: viaja por el espacio de Axion, pero a baja velocidad. Se lanza con la tecla de misiles (Espacio).'],
-      ['okafor', 'Su núcleo solo se abre cuatro segundos de cada doce. Las torretas intentarán derribar el torpedo: acércate mucho antes de lanzarlo.'],
-      ['ofelia', 'Tienes tres torpedos. No falles. Y esquiva las minas: no son nuestras.'],
+      ['ofelia', 'Piloto, el Leviatán ha empezado a cargar energía. Calculamos cinco minutos antes de que dispare contra Halcón-3.'],
+      ['okafor', 'Rompe alguna de las rocas que rodean su núcleo y ataca por ese flanco, con cañones, misiles y todo lo que tengas.'],
+      ['okafor', 'El núcleo solo se abre cuatro segundos de cada doce. Cada placa que destruyas hará que encaje más daño.'],
+      ['ofelia', 'No pares hasta que no quede nada. Y esquiva las minas: no son nuestras.'],
     ],
     outro: [
       ['sistema', 'Núcleo del Leviatán destruido. Descarga de energía cancelada.'],

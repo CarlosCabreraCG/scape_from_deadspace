@@ -5,6 +5,80 @@ G.Progress = class {
   constructor(storage) {
     this.storage = storage || G.Save.memoryStorage();
     this.data = G.Save.load(this.storage);
+    this.migrate();
+  }
+
+  // Guardados anteriores a los planos (tenían `fragments`): pasan a `plans` y conservan sus vants.
+  migrate() {
+    const d = this.data;
+    if (!d.fragments) return;
+    for (const [id, n] of Object.entries(d.fragments)) if (n > 0 && !d.ships.includes(id)) d.plans['ship:' + id] = n;
+    if (d.ships.includes('colmena')) d.drones.owned.avispa = 3;
+    else if (d.ships.includes('aurora')) d.drones.owned.avispa = 2;
+    delete d.fragments;
+  }
+
+  // ---------- Planos ----------
+  // Con G.devUnlimited (modo desarrollador) hay planos ilimitados y no se gastan; el guardado no cambia.
+  plans(key) { return G.devUnlimited ? Infinity : this.ownPlans(key); }
+  ownPlans(key) { return this.data.plans[key] || 0; }   // los que de verdad hay en el guardado
+  usePlans(key, n) { if (n > 0 && !G.devUnlimited) this.data.plans[key] = this.ownPlans(key) - n; }
+
+  // Planos que todavía sirven y sus pesos en el nivel dado: lo que puede aparecer en el mapa.
+  planPool(level) {
+    const out = [];
+    for (const key in G.data.plans.pool) {
+      const [kind, id] = key.split(':'), have = this.ownPlans(key);
+      if (kind === 'ship' ? this.owns(id) || have >= G.data.plans.ships[id].need : have >= G.data.plans.maxStock) continue;
+      const weight = G.data.planWeight(key, level, have);
+      if (weight > 0) out.push({ key, weight });
+    }
+    return out;
+  }
+
+  // ---------- Vants ----------
+  droneOwned(type) { return this.data.drones.owned[type] !== undefined; }
+  droneCount(type) { return 1 + (this.data.drones.owned[type] || 0); }
+  droneLoadout() { const type = this.data.drones.equipped; return { type, count: this.droneCount(type) }; }
+
+  // Precio de fabricar un tipo de vant (con sus planos).
+  droneQuote(type) {
+    const T = G.data.droneTypes[type];
+    return G.data.quote(T.buy, T.plans, this.plans('drone:' + type), 'penalty');
+  }
+
+  // Precio de añadir un vant más de ese tipo, o null si no lo tienes o ya están los 5.
+  droneUpgradeQuote(type) {
+    if (!this.droneOwned(type) || this.droneCount(type) >= G.data.droneMax) return null;
+    const T = G.data.droneTypes[type], m = G.data.droneCostMult[this.droneCount(type) - 1];
+    return G.data.quote({ credits: T.upgrade.credits * m, research: T.upgrade.research * m }, T.upgradePlans, this.plans('drone:' + type), 'discount');
+  }
+
+  buyDrone(type) {
+    const q = this.droneQuote(type);
+    if (this.droneOwned(type) || q.blocked || !this.canAfford(q)) return false;
+    this.pay(q);
+    this.usePlans('drone:' + type, q.used);
+    this.data.drones.owned[type] = 0;
+    this.save();
+    return true;
+  }
+
+  upgradeDrone(type) {
+    const q = this.droneUpgradeQuote(type);
+    if (!q || q.blocked || !this.canAfford(q)) return false;
+    this.pay(q);
+    this.usePlans('drone:' + type, q.used);
+    this.data.drones.owned[type]++;
+    this.save();
+    return true;
+  }
+
+  equipDrone(type) {
+    if (!this.droneOwned(type)) return false;
+    this.data.drones.equipped = type;
+    this.save();
+    return true;
   }
 
   save() { return G.Save.write(this.storage, this.data); }
@@ -15,6 +89,18 @@ G.Progress = class {
   }
 
   get credits() { return this.data.credits; }
+  get research() { return G.devUnlimited ? Infinity : this.ownResearch; }   // ilimitados en modo desarrollador
+  get ownResearch() { return this.data.research || 0; }
+  researchText() { return G.devUnlimited ? '∞' : String(this.research); }
+
+  // Las dos monedas: c = { credits, research }.
+  canAfford(c) { return this.credits >= c.credits && this.research >= c.research; }
+  pay(c) { this.data.credits -= c.credits; if (!G.devUnlimited) this.data.research = this.ownResearch - c.research; }
+  missing(c) { return G.data.costText({ credits: Math.max(0, c.credits - this.credits), research: Math.max(0, c.research - this.research) }); }
+  shipCost(id) {
+    const s = G.data.ships[id];
+    return G.data.quote({ credits: s.price, research: s.research }, G.data.plans.ships[id], this.plans('ship:' + id), 'penalty');
+  }
 
   // ---------- Naves ----------
   owns(id) { return this.data.ships.includes(id); }
@@ -26,16 +112,12 @@ G.Progress = class {
     const u = G.data.ships[id].unlock;
     // Nave de las fichas coleccionables (G.data.world.tokenReward): se abre al tener todas.
     if (G.data.world.tokenReward === id && this.tokenCount() < G.data.tokenTotal()) return `Fichas coleccionables: ${this.tokenCount()}/${G.data.tokenTotal()}`;
-    if (!u) return null;
-    if (u.mission && !this.isDone(u.mission)) {
+    if (u && u.mission && !this.isDone(u.mission)) {
       const m = G.data.missionById(u.mission);
       return `Completa la misión ${m.label}: ${m.title}`;
     }
-    if (u.fragments) {
-      const n = this.data.fragments[id] || 0;
-      if (n < u.fragments) return `Fragmentos de plano: ${n}/${u.fragments}`;
-    }
-    return null;
+    const q = this.shipCost(id);
+    return q.blocked ? `Planos obligatorios: ${q.used}/${q.need}` : null;
   }
 
   // owned · buyable (desbloqueada, sin comprar) · locked
@@ -45,12 +127,14 @@ G.Progress = class {
   }
 
   canBuyShip(id) {
-    return this.shipState(id) === 'buyable' && this.credits >= G.data.ships[id].price;
+    return this.shipState(id) === 'buyable' && this.canAfford(this.shipCost(id));
   }
 
   buyShip(id) {
     if (!this.canBuyShip(id)) return false;
-    this.data.credits -= G.data.ships[id].price;
+    const q = this.shipCost(id);
+    this.pay(q);
+    this.usePlans('ship:' + id, q.used);
     this.data.ships.push(id);
     this.save();
     return true;
@@ -65,77 +149,36 @@ G.Progress = class {
 
   // ---------- Mejoras ----------
   upgradesOf(id) {
-    return Object.assign({ weapons: 0, hull: 0, engines: 0, systems: 0 }, this.data.upgrades[id]);
+    const raw = this.data.upgrades[id];
+    const u = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, systems: 0 }, raw);
+    // Guardados antiguos: los misiles y vants extra iban dentro de Sistemas.
+    if (raw && raw.arsenal === undefined && G.data.upgradeAvailable(id, 'arsenal')) u.arsenal = raw.systems || 0;
+    return u;
   }
 
-  // Coste del siguiente nivel, o null si la línea está al máximo.
+  // Precio del siguiente nivel (G.data.quote), o null si está al máximo o la nave no admite la línea.
   upgradeCost(id, line) {
     const lvl = this.upgradesOf(id)[line];
-    if (lvl >= G.data.upgrades.maxLevel) return null;
-    return G.data.upgradeCost(id, lvl + 1);
+    if (lvl >= G.data.upgrades.maxLevel || !G.data.upgradeAvailable(id, line)) return null;
+    const rules = G.data.plans.upgrades[line];
+    return G.data.quote(G.data.upgradeCost(id, line, lvl + 1), rules && rules[lvl], this.plans('upg:' + line), 'discount');
   }
 
   canUpgrade(id, line) {
     const c = this.upgradeCost(id, line);
-    return this.owns(id) && c !== null && this.credits >= c;
+    return this.owns(id) && c !== null && !c.blocked && this.canAfford(c);
   }
 
   buyUpgrade(id, line) {
     if (!this.canUpgrade(id, line)) return false;
-    this.data.credits -= this.upgradeCost(id, line);
+    const q = this.upgradeCost(id, line);
+    this.pay(q);
+    this.usePlans('upg:' + line, q.used);
     const u = this.upgradesOf(id);
     u[line]++;
     this.data.upgrades[id] = u;
     this.save();
     return true;
-  }
-
-  // ---------- Vants ----------
-  get vd() {
-    const v = this.data.vants = this.data.vants || {};
-    v.owned = v.owned || {}; v.equip = v.equip || {};
-    return v;
-  }
-  vantsUnlocked() { return this.isDone(G.data.vants.unlockMission); }
-  vantLevels(type) { return Object.assign({ count: 0, power: 0 }, this.vd.owned[type]); }
-  ownsVant(type) { return !!this.vd.owned[type]; }
-  canBuyVant(type) { return this.vantsUnlocked() && !this.ownsVant(type) && this.credits >= G.data.vants.types[type].price; }
-  buyVant(type) {
-    if (!this.canBuyVant(type)) return false;
-    this.data.credits -= G.data.vants.types[type].price;
-    this.vd.owned[type] = { count: 0, power: 0 };
-    this.save();
-    return true;
-  }
-  vantUpgradeCost(type, line) {
-    const lvl = this.vantLevels(type)[line], V = G.data.vants;
-    return lvl >= V.maxLevel ? null : Math.round(V.types[type].price * V.costMult[lvl]);
-  }
-  canUpgradeVant(type, line) {
-    const c = this.vantUpgradeCost(type, line);
-    return this.ownsVant(type) && c !== null && this.credits >= c;
-  }
-  buyVantUpgrade(type, line) {
-    if (!this.canUpgradeVant(type, line)) return false;
-    this.data.credits -= this.vantUpgradeCost(type, line);
-    this.vd.owned[type][line] = this.vantLevels(type)[line] + 1;
-    this.save();
-    return true;
-  }
-  // Vant equipado en una nave (o null). Si ya no se posee, cuenta como sin equipar.
-  vantOf(shipId) { const t = this.vd.equip[shipId]; return t && this.ownsVant(t) ? t : null; }
-  equipVant(shipId, type) {
-    if (type && !this.ownsVant(type)) return false;
-    if (type) this.vd.equip[shipId] = type; else delete this.vd.equip[shipId];
-    this.save();
-    return true;
-  }
-  // Configuración que recibe la nave al empezar una salida: { type, count, power } o null.
-  vantConfig(shipId) {
-    const t = this.vantOf(shipId);
-    if (!t) return null;
-    const L = this.vantLevels(t);
-    return { type: t, countLvl: L.count, powerLvl: L.power };
   }
 
   // ---------- Misiones ----------
@@ -158,6 +201,12 @@ G.Progress = class {
     return (R.credits || 0) + (R.perLevel || 0) * Math.max(0, this.simLevel() - 3);
   }
 
+  rewardResearch(m) {
+    const R = m.rewards || {}, D = G.data.research;
+    if (R.research !== undefined) return R.research;
+    return m.kind === 'side' ? D.side : D.mainBase + D.perLevel * (typeof m.level === 'number' ? m.level : this.simLevel());
+  }
+
   // La llamará el motor de misiones (Fase 6) al ganar una misión.
   // Las recompensas se dan la primera vez; las misiones `repeatable` (secundarias, Fase 7) las dan siempre.
   // Devuelve { credits, first, unlocked: [ids de naves que pasan a poder comprarse] } o null si no se puede.
@@ -167,7 +216,9 @@ G.Progress = class {
     const R = m.rewards || {}, first = !this.isDone(id);
     const lockedBefore = G.data.shipOrder.filter((s) => this.shipState(s) === 'locked');
     const credits = first || m.repeatable ? this.rewardCredits(m) : 0;
+    const research = first || m.repeatable ? this.rewardResearch(m) : 0;
     this.data.credits += credits;
+    this.data.research = this.ownResearch + research;
     if (first) {
       this.data.completed.push(id);
       if (R.freeUpgrade) {
@@ -178,7 +229,7 @@ G.Progress = class {
     }
     const unlocked = lockedBefore.filter((s) => this.shipState(s) !== 'locked');
     this.save();
-    return { credits, first, unlocked };
+    return { credits, research, first, unlocked };
   }
 
   // Nivel del simulador: el de la misión principal más avanzada completada.
@@ -195,8 +246,10 @@ G.Progress = class {
   // Pasa al guardado lo conseguido en una salida: { credits, kills, inventory, killsByType }.
   // Devuelve un resumen para la pantalla de resultados.
   bankSortie(s) {
-    const out = { credits: Math.max(0, Math.floor(s.credits || 0)), kills: s.kills || 0, fragments: [], newCodex: [] };
+    const out = { credits: Math.max(0, Math.floor(s.credits || 0)), kills: s.kills || 0, plans: [], newCodex: [] };
     this.data.credits += out.credits;
+    out.research = Math.max(0, Math.floor(s.research || 0));
+    this.data.research = this.ownResearch + out.research;
 
     // Fichas coleccionables (anillo exterior): ids únicos; con todas se desbloqueará la nave `G.data.world.tokenReward`.
     out.tokens = 0;
@@ -211,13 +264,19 @@ G.Progress = class {
       if (log && n > 0 && !this.data.logs[log]) { this.data.logs[log] = true; out.logs.push(log); }
     }
 
+    // Planos: los sueltos del mapa (s.plans) y los de misión (objetos de G.data.fragmentItems).
+    const found = Object.assign({}, s.plans);
     for (const [item, n] of Object.entries(s.inventory || {})) {
       const ship = G.data.fragmentItems[item];
-      if (!ship || !(n > 0)) continue;
-      const max = G.data.ships[ship].unlock.fragments;
-      const before = this.data.fragments[ship] || 0;
-      this.data.fragments[ship] = Math.min(max, before + n);
-      if (this.data.fragments[ship] > before) out.fragments.push({ ship, have: this.data.fragments[ship], of: max });
+      if (ship && n > 0) found['ship:' + ship] = (found['ship:' + ship] || 0) + n;
+    }
+    for (const [key, n] of Object.entries(found)) {
+      const [kind, id] = key.split(':');
+      const max = kind === 'ship' ? (this.owns(id) ? 0 : G.data.plans.ships[id].need) : G.data.plans.maxStock;
+      const before = this.ownPlans(key), have = Math.max(before, Math.min(max, before + n));
+      if (have === before) continue;
+      this.data.plans[key] = have;
+      out.plans.push({ key, have, of: kind === 'ship' ? max : 0 });
     }
 
     for (const [defId, n] of Object.entries(s.killsByType || {})) {
@@ -234,8 +293,8 @@ G.Progress = class {
   }
 
   // Récord local del modo Supervivencia: gana el que más tiempo aguante. Devuelve true si es un récord nuevo.
-  recordSurvival(time, wave) {
-    const r = this.data.records.survival;
+  recordSurvival(time, wave, key = 'survival') {
+    const r = this.data.records[key] || (this.data.records[key] = { time: 0, wave: 0 });
     const best = time > r.time;
     if (best) { r.time = Math.floor(time); r.wave = wave; }
     else if (wave > r.wave) r.wave = wave;

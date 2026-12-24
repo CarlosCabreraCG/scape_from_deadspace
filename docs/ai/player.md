@@ -14,8 +14,16 @@ Pregunta antes de mirar: `js/game.js` (bucle `update`), `js/world/projectiles.js
 
 ## Notas (Fase 9)
 - `js/player/asil.js`: `G.AsilControl` (tecla C, enfriamiento, domo `ship.dome`, señuelo). La nave de Asil es un aliado `kind: 'asil'` (ver `docs/ai/mission.md`).
-- `ship.cargoMult` (hielo), `ship.missilesLocked` / `weaponsLocked` (misiones 6 y 17).
+- `ship.cargoMult` (hielo), `ship.weaponsLocked` (anillos de pilotaje).
 
+
+## Notas (segunda línea: Tesla, Incinerador, Meteoro)
+- `sys.tesla / nova / ram`: `G.Abilities.special` (tecla `shield`, `ship.cd.special`), datos en `abilities.{tesla,nova,ram}`.
+- `ramT` + `ramHull/ramShield`: barras extra que `takeDamage` gasta primero. Con `ramT > 0` `Game` usa `Abilities.ramContacts` y `map.collidePlayer` rompe asteroides.
+- `sys.link` (Tesla): sin cañones; `PlayerWeapons.fireLink` / `chain`. `enemy.link` reparte daño en `Enemy.takeDamage(…, shared)`. Datos en `weapons.link`.
+- `sys.vortex`: `Abilities.updateVortex` (`ship.vortex`), datos en `abilities.vortex`. `def.deflect` → `ship.deflectChance` (en `projectiles.js`).
+- Torretas: `ship.turrets[]` (`sys.turret.perArsenal`). Silueta propia: `def.outline`.
+- El Legionario espejo copia especiales y torretas (`js/enemies/mirror.js`); su «mejor nave» es la de mayor `price`.
 
 ## Notas (mini-impulso)
 - `sys.dash` (Vigía): `ship.dashCharges/dashMax/dashT`, `G.Abilities.dash`, datos en `abilities.dash`. Usa la acción de teclas `boost`. `ship.safe` = sin daño (fin de misión).
@@ -24,10 +32,5 @@ Pregunta antes de mirar: `js/game.js` (bucle `update`), `js/world/projectiles.js
 - `sys.dash` puede ser `true` (cargas de `abilities.dash.charges`, Vigía 5) o `{ charges }` (Lanza 6). Misil: `weapons.missile.interval` 0,75 y `reload` 3,6.
 
 ## Notas (Céfiro, Centinela, mini-impulsos)
-- `sys.missiles` puede ser objeto: `{ wave, ammo, perUp, volleyUp }`. `wave` (Céfiro) = ráfaga de `weapons.waveMissile` (sin guiado, onda `waveAmp/waveFreq`; `missiles.spawn(..., extra)` con `{base, phase, t}`). `volleyUp` (Lanza) = `ship.missileVolley` = min(3, 1 + Sistemas) misiles guiados por disparo, una carga cada uno.
+- `sys.missiles` puede ser objeto: `{ wave, ammo, perUp, volleyUp }`. `wave` (Céfiro) = ráfaga de `weapons.waveMissile` (sin guiado, onda `waveAmp/waveFreq`; `missiles.spawn(..., extra)` con `{base, phase, t}`). `volleyUp` (Lanza) = `ship.missileVolley` = min(3, 1 + Arsenal) misiles guiados por disparo, una carga cada uno.
 - `def.cannon = { dmg, range }` multiplica los cañones (Céfiro). `sys.dash.boost` = segundos de boost de velocidad al usar el mini-impulso. Todas las naves tienen `dash`.
-
-## Notas (vants equipables)
-- `js/data/vants.js` (`G.data.vants`: tipos `escudo`, `combate`, `resistencia`, costes, niveles Cantidad/Potencia). Se habilitan al completar `d1` (BISMO).
-- Guardado: `data.vants = { owned: { tipo: {count, power} }, equip: { naveId: tipo }, hideWarn }`; API en `G.Progress` (`vantsUnlocked`, `buyVant`, `buyVantUpgrade`, `equipVant`, `vantOf`, `vantConfig`). `startSortie` pasa `game.vant`; `PlayerShip(…, vant)` crea `G.Drones` con `type`. Efectos en `drones.js` (`passives`, `healLogic`, `kamikaze`). Sin vant equipado, Colmena/Aurora conservan sus vants genéricos.
-- UI: MEJORAS tiene dos subpestañas (naves / vants); NAVES tiene la casilla "vants" por nave + selector emergente; `app.tryLaunch` muestra el aviso antes de lanzar (`app.vantWarn`, `goEquipVants`). Tests: `tests/vants.test.js` (los `newApp` de otras pruebas ponen `vd.hideWarn = true`).

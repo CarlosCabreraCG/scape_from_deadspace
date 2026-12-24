@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diseño de naves</title>
+<style>
+  :root { --bg:#14151b; --card:#5c606b; --frame:#2b2d35; --tile:#0b0716; --text:#f2f3f7; --muted:#c3c7d2; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, sans-serif; padding:24px 16px 48px; }
+  h1 { margin:0 0 4px; font-size:22px; } .lead { margin:0 0 20px; color:var(--muted); max-width:70ch; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:16px; max-width:1200px; }
+  .card { margin:0; background:linear-gradient(#6a6e79,#4b4f59); border:3px solid #111; border-radius:14px; padding:10px; box-shadow:0 3px 0 #000; }
+  .tile { background:radial-gradient(ellipse at 50% 40%, #1d1433, var(--tile)); border:3px solid #111; border-radius:10px; aspect-ratio:100/84; display:grid; place-items:center; }
+  .tile img { width:100%; height:100%; }
+  h2 { margin:8px 2px 4px; font-size:17px; text-shadow:0 2px 0 #000; }
+  .sw { display:flex; gap:6px; align-items:center; margin:0 2px 6px; } .sw span { width:16px; height:16px; border:2px solid #111; border-radius:4px; }
+  .sw code { font-size:12px; color:var(--muted); }
+  p { margin:0 2px; font-size:13px; color:#e6e8ee; }
+  .small { display:flex; gap:12px; align-items:center; margin:28px 0 8px; flex-wrap:wrap; }
+  .small img { width:84px; height:70px; background:#000; border-radius:6px; }
+</style></head><body>
+<h1>Escape from Darkspace — rediseño de naves</h1>
+<p class="lead">Vista cenital, proa hacia la derecha (como en el juego). Contorno negro grueso, metal oscuro sombreado y paneles de acento en colores vivos, llamas brillantes. Generado por <code>generar.js</code>.</p>
+<section class="grid">
+  <figure class="card">
+    <div class="tile"><img src="svg/vigia.svg" alt="Vigía"></div>
+    <figcaption>
+      <h2>Vigía</h2>
+      <div class="sw"><span style="background:#8fd3ff" title="color en juego"></span><span style="background:#38b6ff" title="acento"></span><span style="background:#0e6bb8" title="sombra"></span><code>#38b6ff</code></div>
+      <p>Dardo de entrenamiento: silueta limpia, un solo motor y un cañón central. Lee bien a tamaño pequeño.</p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <div class="tile"><img src="svg/lanza.svg" alt="Lanza"></div>
+    <figcaption>
+      <h2>Lanza</h2>
+      <div class="sw"><span style="background:#b4ff8f" title="color en juego"></span><span style="background:#6cf03c" title="acento"></span><span style="background:#2f9a12" title="sombra"></span><code>#6cf03c</code></div>
+      <p>Caza de línea con proa de lanza muy larga, canards delanteros y vainas de misiles bajo cada ala.</p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <div class="tile"><img src="svg/cefiro.svg" alt="Céfiro"></div>
+    <figcaption>
+      <h2>Céfiro</h2>
+      <div class="sw"><span style="background:#ffe38f" title="color en juego"></span><span style="background:#ffd21f" title="acento"></span><span style="background:#d48a00" title="sombra"></span><code>#ffd21f</code></div>
+      <p>La más rápida: deltas muy barridos que sobrepasan la popa, dos góndolas de motor enormes y fuselaje fino.</p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <div class="tile"><img src="svg/centinela.svg" alt="Centinela"></div>
+    <figcaption>
+      <h2>Centinela</h2>
+      <div class="sw"><span style="background:#ffb08f" title="color en juego"></span><span style="background:#ff7a3d" title="acento"></span><span style="background:#b8400c" title="sombra"></span><code>#ff7a3d</code></div>
+      <p>Tanque volante: casco ancho de placas rectas, hombreras blindadas con cañones gruesos y torreta dorsal giratoria.</p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <div class="tile"><img src="svg/umbral.svg" alt="Umbral"></div>
+    <figcaption>
+      <h2>Umbral</h2>
+      <div class="sw"><span style="background:#c99bff" title="color en juego"></span><span style="background:#a45bff" title="acento"></span><span style="background:#5d1fb8" title="sombra"></span><code>#a45bff</code></div>
+      <p>Prototipo de salto: proa bifurcada que encierra el anillo Axion brillante; llama violeta para distinguirla.</p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <div class="tile"><img src="svg/colmena.svg" alt="Colmena"></div>
+    <figcaption>
+      <h2>Colmena</h2>
+      <div class="sw"><span style="background:#8fffe0" title="color en juego"></span><span style="background:#22e6b8" title="acento"></span><span style="background:#0a9673" title="sombra"></span><code>#22e6b8</code></div>
+      <p>Nodriza: góndolas laterales con hangares hexagonales iluminados (vants) y brazo de reparación en la cola.</p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <div class="tile"><img src="svg/bastion.svg" alt="Bastión"></div>
+    <figcaption>
+      <h2>Bastión</h2>
+      <div class="sw"><span style="background:#ff8fa8" title="color en juego"></span><span style="background:#ff2e63" title="acento"></span><span style="background:#a3002e" title="sombra"></span><code>#ff2e63</code></div>
+      <p>Fortaleza: alas-escudo enormes en capas, tres cañones, rampas de misiles y emisores de escudo cian en las puntas.</p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <div class="tile"><img src="svg/aurora.svg" alt="Aurora"></div>
+    <figcaption>
+      <h2>Aurora</h2>
+      <div class="sw"><span style="background:#f0f4ff" title="color en juego"></span><span style="background:#e9f0ff" title="acento"></span><span style="background:#9aa8c8" title="sombra"></span><code>#e9f0ff</code></div>
+      <p>Regalo de Asil: casco blanco nacarado con curvas orgánicas, alas en media luna hacia delante y vetas cian alienígenas.</p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <div class="tile"><img src="svg/tesla.svg" alt="Tesla"></div>
+    <figcaption>
+      <h2>Tesla</h2>
+      <div class="sw"><span style="background:#66f0ff" title="color en juego"></span><span style="background:#1fdcff" title="acento"></span><span style="background:#0080a8" title="sombra"></span><code>#1fdcff</code></div>
+      <p>Dos púas-bobina paralelas con arco eléctrico entre las puntas (su disparo de enlace) y anillos de bobinado.</p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <div class="tile"><img src="svg/incinerador.svg" alt="Incinerador"></div>
+    <figcaption>
+      <h2>Incinerador</h2>
+      <div class="sw"><span style="background:#ff8a3c" title="color en juego"></span><span style="background:#ff5a14" title="acento"></span><span style="background:#a82c00" title="sombra"></span><code>#ff5a14</code></div>
+      <p>Casco redondeado y robusto con rejillas al rojo vivo, núcleo de nova visible y cuatro monturas de torreta.</p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <div class="tile"><img src="svg/meteoro.svg" alt="Meteoro"></div>
+    <figcaption>
+      <h2>Meteoro</h2>
+      <div class="sw"><span style="background:#d9a066" title="color en juego"></span><span style="background:#f0962a" title="acento"></span><span style="background:#8f4e0a" title="sombra"></span><code>#f0962a</code></div>
+      <p>Cuña de embestida: proa-arado de bronce remachada, casco masivo y bastidores con tres misiles por lado.</p>
+    </figcaption>
+  </figure>
+  <figure class="card">
+    <div class="tile"><img src="svg/vortice.svg" alt="Vórtice"></div>
+    <figcaption>
+      <h2>Vórtice</h2>
+      <div class="sw"><span style="background:#b58cff" title="color en juego"></span><span style="background:#9a52ff" title="acento"></span><span style="background:#4c14b0" title="sombra"></span><code>#9a52ff</code></div>
+      <p>Regalo de Asil: hojas largas en flecha invertida (alien), fuselaje-aguja y esfera de gravedad tras la cabina.</p>
+    </figcaption>
+  </figure>
+</section>
+<h2 style="margin-top:32px">Prueba de lectura a tamaño de juego</h2>
+<div class="small"><img src="svg/vigia.svg" alt="Vigía" title="Vigía"><img src="svg/lanza.svg" alt="Lanza" title="Lanza"><img src="svg/cefiro.svg" alt="Céfiro" title="Céfiro"><img src="svg/centinela.svg" alt="Centinela" title="Centinela"><img src="svg/umbral.svg" alt="Umbral" title="Umbral"><img src="svg/colmena.svg" alt="Colmena" title="Colmena"><img src="svg/bastion.svg" alt="Bastión" title="Bastión"><img src="svg/aurora.svg" alt="Aurora" title="Aurora"><img src="svg/tesla.svg" alt="Tesla" title="Tesla"><img src="svg/incinerador.svg" alt="Incinerador" title="Incinerador"><img src="svg/meteoro.svg" alt="Meteoro" title="Meteoro"><img src="svg/vortice.svg" alt="Vórtice" title="Vórtice"></div>
+</body></html>

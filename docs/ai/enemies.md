@@ -15,7 +15,7 @@ Diseño (solo si hace falta, por sección con Grep): `DISENO.md` §3.
 ## Notas (Fase 7)
 - Un enemigo puede ir **pegado** a otro: `e.parent` + `offX/offY` (torretas, Égida acoplada). Se declara en `def.children` de la nodriza y lo crea `Game.spawnEnemy`.
 - `def.ability2` = segunda habilidad (estado en `e.ab2`, se ejecuta con `Enemy.runAbility`). `spawner.groups` = varios tipos de cría.
-- Legionarios: `G.AI.legion`/`legionHit` en `ai.js`; la copia de nave la hace `Game.setupLegion`. Los campos dinámicos del enemigo se **declaran en el constructor de `base.js`** (rendimiento).
+- Legionarios: `G.AI.legion`/`legionHit` en `ai.js`; la copia de nave (mejoras, armas, habilidades, vants) está en `mirror.js` (`G.Mirror`, para `legion.mirror`; `dmgFactor` ajusta su daño, `regen` cura en combate). `def.legion.strains = { interval, first, count, max, range }` (Vástago) lanza Strains como misiles ya en modo precipitador (`G.AI.launchStrains`); `dodgeEvery` ajusta la esquiva. Los campos dinámicos del enemigo se **declaran en el constructor de `base.js`** (rendimiento).
 
 
 ## Notas (embestida)

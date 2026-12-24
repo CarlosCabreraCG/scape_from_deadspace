@@ -17,9 +17,6 @@ G.App = class {
     G.Keys.load(this.progress.options.keys);           // controles guardados
     this.sel = { mission: 'sim', ship: this.progress.data.currentShip, upgradeShip: null, codex: G.data.enemyOrder[0] };
     this.scroll = { missions: 0, ships: 0, codex: 0 };
-    this.vantWarn = null;      // aviso "nave sin vants" antes de lanzar { id }
-    this.vantPopup = null;     // selector de vants { ship }
-    this.vantHighlight = 0;    // s que queda resaltada la casilla de vants en NAVES
     this.confirm = null;       // confirmación de dos pasos { id, t }
     this.rebind = null;        // acción cuya tecla se está reasignando (pestaña CONTROLES)
     this.notice = null;        // aviso breve en los menús { text, color, t }
@@ -57,9 +54,10 @@ G.App = class {
 
   // Nave de muestra (stats con mejoras y dibujo) para el hangar.
   previewShip(id, upgrades) {
-    const key = id + JSON.stringify(upgrades || {});
+    const load = this.progress.droneLoadout();
+    const key = id + JSON.stringify(upgrades || {}) + JSON.stringify(load);
     let s = this.previews.get(key);
-    if (!s) { s = new G.PlayerShip(id, 0, 0, upgrades); this.previews.set(key, s); }
+    if (!s) { s = new G.PlayerShip(id, 0, 0, upgrades, load); this.previews.set(key, s); }
     return s;
   }
 
@@ -70,33 +68,26 @@ G.App = class {
     return !!G.data.missionDefs[id] && this.progress.missionState(id) !== 'locked';
   }
 
-  // Lanza desde el hangar: si la nave no lleva vants (y ya están habilitados) antes avisa.
-  tryLaunch(id) {
-    const pr = this.progress;
-    if (this.canLaunch(id) && pr.vantsUnlocked() && !pr.vantOf(pr.data.currentShip) && !pr.vd.hideWarn) { this.vantWarn = { id }; return false; }
-    return this.startSortie(id);
-  }
-
-  // "De acuerdo" del aviso: lleva a NAVES con la nave actual y resalta la casilla de vants.
-  goEquipVants() {
-    this.vantWarn = null;
-    this.sel.ship = this.progress.data.currentShip;
-    this.setTab('ships');
-    this.vantHighlight = 8;
-  }
-
-  startSortie(id) {
-    if (!this.canLaunch(id)) return false;
+  startSortie(id, opts = {}) {
+    const dev = !!(opts.dev && G.dev && (G.data.missionDefs[id] || {}).devLaunch);   // desarrollador: aunque esté bloqueada
+    if (!dev && !this.canLaunch(id)) return false;
     const pr = this.progress, g = this.game, opt = pr.options;
     const m = G.data.missionById(id), def = id === 'sim' ? G.data.simulator : G.data.missionDefs[id];
     g.shipId = pr.data.currentShip;
     // Mejor nave de la flota del jugador (la copian los legionarios espejo): la más avanzada según el orden de la tienda.
-    g.mirrorShip = pr.data.ships.reduce((best, id) => (G.data.shipOrder.indexOf(id) > G.data.shipOrder.indexOf(best) ? id : best), 'vigia');
+    g.mirrorShip = pr.data.ships.reduce((best, id) => (G.data.ships[id].price > G.data.ships[best].price ? id : best), 'vigia');
+    g.mirrorUpgrades = pr.upgradesOf(g.mirrorShip);
     g.upgrades = pr.upgradesOf(g.shipId);
-    g.vant = pr.vantConfig(g.shipId);
+    g.droneLoadout = pr.droneLoadout();
+    g.mirrorDrones = null;
+    g.legionDev = dev;
+    g.legionWave = 0;
+    g.ownedDrones = {};   // tipo -> cantidad (para las variaciones de los legionarios)
+    for (const t of G.data.droneOrder) if (pr.droneOwned(t)) g.ownedDrones[t] = pr.droneCount(t);
     g.ownedTokens = (pr.data.tokens || []).slice();   // fichas ya conseguidas (no vuelven a aparecer)
     g.level = id === 'sim' || m.level === 'progress' ? pr.simLevel() : m.level;   // las secundarias escalan con el progreso
     g.progressLevel = pr.simLevel();
+    g.planPool = pr.planPool(g.level);
     g.asilUnlocked = !!pr.data.flags.asil;   // la invocación (C) se desbloquea con la misión D3
     g.mapId = def.map || 'sandbox';
     g.waveSetId = def.waveSet || null;   // las misiones arrancan sus oleadas desde el guion
@@ -115,15 +106,15 @@ G.App = class {
   // Lo conseguido en el intento actual.
   collect() {
     const g = this.game;
-    return { credits: g.credits, kills: g.kills, time: g.time,
+    return { credits: g.credits, research: g.research, plans: Object.assign({}, g.plans), kills: g.kills, time: g.time,
       inventory: Object.assign({}, g.inventory), killsByType: Object.assign({}, g.killsByType), tokenIds: g.tokenIds.slice() };
   }
 
   static mergeSortie(a, b) {
     if (!a) return b;
     const sum = (x, y) => { const o = Object.assign({}, x); for (const k in y) o[k] = (o[k] || 0) + y[k]; return o; };
-    return { credits: a.credits + b.credits, kills: a.kills + b.kills, time: a.time + b.time,
-      inventory: sum(a.inventory, b.inventory), killsByType: sum(a.killsByType, b.killsByType),
+    return { credits: a.credits + b.credits, research: (a.research || 0) + (b.research || 0), kills: a.kills + b.kills, time: a.time + b.time,
+      plans: sum(a.plans || {}, b.plans || {}), inventory: sum(a.inventory, b.inventory), killsByType: sum(a.killsByType, b.killsByType),
       tokenIds: (a.tokenIds || []).concat(b.tokenIds || []) };
   }
 
@@ -135,7 +126,8 @@ G.App = class {
     const g = this.game, s = G.App.mergeSortie(this.carry, this.collect());
     this.carry = null;
     this.progress.data.options.showHint = g.showHint; // H durante la partida
-    const banked = this.progress.bankSortie(s);
+    // La prueba de desarrollador no cambia el guardado.
+    const banked = g.legionDev ? { credits: 0, research: 0, kills: s.kills, plans: [], newCodex: [] } : this.progress.bankSortie(s);
     const secDefs = (g.missionDef && g.missionDef.secondary) || [];
     this.result = Object.assign({
       reason, missionId: this.missionId, time: s.time, reward,
@@ -144,7 +136,11 @@ G.App = class {
     }, banked);
     if (this.missionId === 'sv') {   // Supervivencia: récord local de tiempo aguantado
       const wave = Math.max(0, g.spawner.number - 1);
-      this.result.record = { time: s.time, wave, best: this.progress.recordSurvival(s.time, wave) };
+      this.result.record = { key: 'survival', time: s.time, wave, best: this.progress.recordSurvival(s.time, wave) };
+    }
+    if (this.missionId === 's6' && !g.legionDev) {
+      const wave = Math.max(0, g.legionWave - 1);
+      this.result.record = { key: 'legion', time: s.time, wave, best: this.progress.recordSurvival(s.time, wave, 'legion') };
     }
     this.hasSave = true;
     this.setScreen('result');
@@ -166,7 +162,6 @@ G.App = class {
   // ---------- Bucle ----------
   update(dt) {
     this.time += dt;
-    if (this.vantHighlight > 0) this.vantHighlight -= dt;
     if (this.notice && (this.notice.t -= dt) <= 0) this.notice = null;
     if (this.confirm && (this.confirm.t -= dt) <= 0) this.confirm = null;
     if (this.screen === 'mission') { this.updateMission(dt); return; }
@@ -174,18 +169,7 @@ G.App = class {
     this.camera.snapTo(this.time * 30, this.time * 9); // el fondo estrellado se desplaza despacio
     const scr = G.Screens[this.screen];
     if (scr.update) scr.update(this, dt);
-    if (G.Screens[this.screen] === scr) { const v = this.menuView(); G.UI.click(scr.layout(this, v.cam), v.input); }
-  }
-
-  // Vista virtual para menús: en pantallas pequeñas (móvil) se diseña para ~960x640 y se escala todo (dibujo y ratón).
-  menuView() {
-    const c = this.camera, k = Math.min(1, c.viewH / 640, c.viewW / 960), i = this.input;
-    if (k >= 1) return { k: 1, cam: c, input: i };
-    const cam = Object.create(c);
-    cam.viewW = c.viewW / k; cam.viewH = c.viewH / k;
-    const input = Object.create(i);
-    input.mouse = Object.assign({}, i.mouse, { x: i.mouse.x / k, y: i.mouse.y / k });
-    return { k, cam, input };
+    if (G.Screens[this.screen] === scr) G.UI.click(scr.layout(this, this.ui()), this.input);
   }
 
   updateMission(dt) {
@@ -199,27 +183,22 @@ G.App = class {
       // Enter: Game.update reintenta desde el último punto de control; antes se guarda lo conseguido en este intento.
       if (input.pressed('Enter')) this.carry = G.App.mergeSortie(this.carry, this.collect());
     }
-    if (g.state === 'paused') { const v = this.menuView(); if (G.UI.click(G.Screens.pause.layout(this, v.cam), v.input)) return; }
+    if (g.state === 'paused' && G.UI.click(G.Screens.pause.layout(this, this.ui()), input)) return;
     g.update(dt);
   }
 
-  // Encima del mundo y del HUD durante la partida.
+  // Vista de la interfaz (G.UI.view): misma cámara, en coordenadas escaladas para pantallas grandes.
+  ui() { return G.UI.view(this.camera); }
+
+  // Encima del mundo y del HUD durante la partida (ctx ya escalado con G.UI.scale).
   drawMissionOverlay(ctx) {
-    if (this.game.state === 'paused') this.drawScaled(ctx, G.Screens.pause);
+    if (this.game.state === 'paused') G.UI.draw(ctx, G.Screens.pause.layout(this, this.ui()), this.input);
   }
 
-  drawScaled(ctx, scr) {
-    const v = this.menuView();
-    ctx.save();
-    ctx.scale(v.k, v.k);
-    G.UI.draw(ctx, scr.layout(this, v.cam), v.input);
-    ctx.restore();
-  }
-
-  // Pantallas de menú (el fondo estrellado ya está dibujado).
+  // Pantallas de menú (el fondo estrellado ya está dibujado; ctx ya escalado con G.UI.scale).
   drawMenu(ctx) {
-    const cam = this.camera;
-    this.drawScaled(ctx, G.Screens[this.screen]);
+    const cam = this.ui();
+    G.UI.draw(ctx, G.Screens[this.screen].layout(this, cam), this.input);
     const n = this.notice;
     if (!n) return;
     ctx.save();

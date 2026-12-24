@@ -1,4 +1,6 @@
 # Módulo: misiones (`js/mission/`, `js/data/missions/`)
+
+> S6 «Duelo con legionarios»: paso `legionArena` (`js/mission/steps_legion.js`), datos en `G.data.legionArena` (`side.js`). Con `?dev`, `startSortie(id, { dev: true })` usa las mejores naves y no guarda nada.
 | Archivo | Contenido |
 |---|---|
 | `mission.js` | `G.Mission` + `G.MissionSteps` (tipos de paso, cada uno documentado en el encabezado del archivo): `goto`, `snapshot/restore` (puntos de control), objetivos secundarios |
@@ -18,7 +20,7 @@ Pregunta antes de mirar: `js/game.js`, `js/app.js`, `js/enemies/`, `docs`/`DISEN
 
 ## Notas (Fase 9)
 - Pasos: `scanTerminal`, `deliver`, `asilMode`, `asilCall`, `ensureBoss` (jefe + flota + oscuridad con punto de control), `waitBoss`. Definición de misión: `asil: 'always'|'locked'`, `dark: true`.
-- Aliados: `asil`, `wing`, `torpedo`. Misiones del Acto III/IV en `act3.js` y `act4.js` (+ la Supervivencia `sv`).
+- Aliados: `asil`, `wing`. Misiones del Acto III/IV en `act3.js` y `act4.js` (+ la Supervivencia `sv`).
 
 
 ## Notas (nivel 1 reescrito)

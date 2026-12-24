@@ -24,7 +24,10 @@ G.Enemy = class {
     this.parent = null; // enemigo al que va pegado (torretas y Égida de las nodrizas); muere con él
     this.shieldHp = 0;  // escudo pasivo (legionarios espejo); se regenera tras unos segundos sin daño
     this.shieldMax = 0; this.shieldDelay = 0;
-    this.baseMove = 1;  // multiplicador de velocidad fijo (legionarios que copian una nave)
+    this.shieldRegen = 0; // escudo/s (0 = 12 % del máximo)
+    this.resist = 0;    // resistencia del casco (legionarios espejo)
+    this.mirror = null; // copia de la nave del jugador (G.Mirror)
+    this.shells = null; // caparazón que rodea a un núcleo de jefe
     // Campos que otros módulos rellenan después: declararlos aquí mantiene todos los enemigos con la misma forma
     // (si no, el motor los trata como objetos distintos y el acceso a sus propiedades se vuelve lento).
     this.kidGroup = -1;     // grupo de la nodriza que lo generó
@@ -53,9 +56,9 @@ G.Enemy = class {
     this.rock = null;       // asteroide en el que está escondido (Strain latente); null = a la vista
     // Jefes (js/bosses/bossbase.js): el cuerpo es un enemigo "fantasma" (def.noHit) y las partes van pegadas (parent).
     this.bs = null;         // estado del jefe (fases, ataques, partes)
-    this.bsOpts = null;     // ajustes de la misión sobre el jefe ({ passive, torpedoOnly })
+    this.bsOpts = null;     // ajustes de la misión sobre el jefe ({ passive })
     this.immune = false;    // las partes protegidas (núcleos cerrados) ignoran el daño
-    this.open = false;      // núcleo abierto (vulnerable al torpedo)
+    this.open = false;      // núcleo abierto (vulnerable)
     this.damageMult = 1;    // multiplicador de daño recibido (placas que protegen al núcleo)
     this.awake = !this.def.dormant; // los dormidos (Matriz del nivel 2) despiertan al recibir daño o al acercarse el jugador
     this.target = null; // objetivo de misión en lugar del jugador (ver G.AI.targetOf)
@@ -159,7 +162,7 @@ G.Enemy = class {
     if (this.def.ability2 && this.alive) this.runAbility(this.def.ability2, 'ab2', dt, game);
     if (this.shieldMax > 0) {
       if (this.shieldDelay > 0) this.shieldDelay -= dt;
-      else this.shieldHp = Math.min(this.shieldMax, this.shieldHp + this.shieldMax * 0.12 * dt);
+      else this.shieldHp = Math.min(this.shieldMax, this.shieldHp + (this.shieldRegen || this.shieldMax * 0.12) * dt);
     }
     if (!this.alive) return;
     this.x += this.vx * dt;
@@ -181,9 +184,13 @@ G.Enemy = class {
     this[slot] = this.ab; this.ab = keep;
   }
 
-  takeDamage(amount, game) {
+  takeDamage(amount, game, shared) {
     if (!this.alive || this.ghost) return;
     if (this.immune) { this.flash = 0.04; return; }
+    const K = this.link;   // enlazado por Tesla: parte del daño pasa a los demás (una sola vez)
+    if (!shared && K && game.time < K.until) {
+      for (const o of K.group) if (o !== this && o.alive) o.takeDamage(amount * K.share, game, true);
+    }
     amount *= this.damageMult;
     if (this.def.legion) amount = G.AI.legionHit(this, amount, game);
     if (this.shieldHp > 0) {            // escudo pasivo: absorbe primero
@@ -191,6 +198,7 @@ G.Enemy = class {
       this.shieldHp -= abs; amount -= abs; this.shieldDelay = 3;
       if (amount <= 0) { this.flash = 0.05; return; }
     }
+    if (this.resist) amount *= 1 - this.resist;
     if (this.protectedBy && this.protectedBy.alive) amount *= 1 - this.protectedBy.def.aura.reduction;
     if (this.ab.openT > 0 && this.def.spawner) amount *= this.def.spawner.openDmg; // nodriza con las aberturas abiertas
     this.awake = true;

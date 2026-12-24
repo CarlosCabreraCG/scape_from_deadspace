@@ -24,13 +24,13 @@ const step = (app, n = 1) => { for (let i = 0; i < n; i++) { app.update(1 / 60);
 const press = (app, c) => { pressedOnce.add(c); step(app); };
 const click = (app, label) => {
   const scr = app.screen === 'mission' ? G.Screens.pause : G.Screens[app.screen];
-  const w = scr.layout(app, cam).find((x) => x.label === label || (x.label && x.label.startsWith(label)));
+  const w = scr.layout(app, app.ui()).find((x) => x.label === label || (x.label && x.label.startsWith(label)));
   if (!w) return false;
-  input.mouse.x = w.x + w.w / 2; input.mouse.y = w.y + w.h / 2; mousePr[0] = true; step(app); return true;
+  const s = G.UI.scale; input.mouse.x = (w.x + w.w / 2) * s; input.mouse.y = (w.y + w.h / 2) * s; mousePr[0] = true; step(app); return true;
 };
 const godMode = (g) => { g.player.hullMax = g.player.hull = 1e9; g.player.shield = 1e9; };
 const launch = (app, id) => { app.sel.mission = id; app.setTab('missions'); return click(app, 'LANZAR'); };
-const newApp = (storage) => { const app = new G.App(input, cam, storage || G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); app.progress.vd.hideWarn = true; return app; };
+const newApp = (storage) => { const app = new G.App(input, cam, storage || G.Save.memoryStorage()); click(app, 'PARTIDA NUEVA'); return app; };
 
 // ------------------------------------------------------------------ Herramientas de prueba
 console.log('--- Herramientas de prueba (solo con ?dev) ---');
@@ -152,7 +152,7 @@ console.log('--- Campaña completa ---');
   const bad = G.data.campaign.filter((m) => !app.canLaunch(m.id)).map((m) => m.id);
   check('Las 20 misiones principales, las secundarias y la Supervivencia se pueden lanzar', bad.length === 0, bad.join(','));
   check('Hay 17 misiones principales y 3 de descanso', G.data.campaign.filter((m) => m.kind === 'main').length === 17 && G.data.campaign.filter((m) => m.kind === 'rest').length === 3);
-  app.progress.data.fragments = { colmena: 3, bastion: 3 };
+  app.progress.data.plans['ship:colmena'] = 3;
   check('Todas las naves están en la tienda', G.data.shipOrder.every((s) => app.progress.shipState(s) !== 'locked'));
   check('Todos los enemigos y jefes tienen entrada de códice y forma', G.data.codexOrder.every((id) => G.data.codex[id] && G.data.enemies[id] && G.EnemyShapes[G.data.enemies[id].shape]));
   check('Todas las partes de jefe existen', Object.values(G.data.enemies).filter((d) => d.boss).every((d) => d.boss.parts.every((q) => G.data.enemies[q.type] && G.EnemyShapes[G.data.enemies[q.type].shape])));

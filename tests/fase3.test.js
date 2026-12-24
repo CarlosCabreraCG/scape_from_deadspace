@@ -110,6 +110,7 @@ p.hull = 0.6 * p.hullMax - 1; step(60 * 5);
 check('En combate: tope del 60 %', Math.abs(p.hull - 0.6 * p.hullMax) < 0.01, `hull=${p.hull.toFixed(1)}/${p.hullMax}`);
 
 console.log('--- Vants ---');
+game.droneLoadout = { type: 'avispa', count: 4 };
 p = fresh('colmena'); aim(0, -500); step(60);
 const dr = p.drones;
 check('Empieza con 4 vants orbitando', dr.count === 4 && dr.list.every((d) => d.state === 'orbit'));

@@ -68,6 +68,7 @@ G.data.missionDefs.m04 = {
   ],
   dialogues: {
     intro: [
+      ['okafor', 'Desde ahora, atento a los planos: con ellos fabricaremos naves, mejoras y vants por mucho menos. Algunos diseños no existen sin ellos.'],
       ['ofelia', 'Los módulos Axion de Halley-9 se dispersaron por todo el sector. Quiero tres piezas, las que encuentres.'],
       ['vidal', 'Las piezas emiten una señal muy débil. El escaneo solo le dirá hacia dónde mirar: tendrá que acercarse y escanear otra vez.'],
       ['sistema', 'Aviso: patrones nuevos. Un emisor de Vórtice y un Marcador detectados en el sector.'],

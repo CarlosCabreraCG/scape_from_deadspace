@@ -35,7 +35,7 @@ Object.assign(G.EnemyShapes, {
     }
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,122,58,0.35)'; ctx.lineWidth = 4;
-    for (const [x, y] of [[r * 0.5, 0], [-r * 0.1, -r * 0.45], [-r * 0.1, r * 0.45]]) { ctx.beginPath(); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2); ctx.stroke(); }
+    for (const [x, y] of [[r * 0.59, 0], [-r * 0.24, -r * 0.53], [-r * 0.24, r * 0.53]]) { ctx.beginPath(); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2); ctx.stroke(); }
     ctx.strokeStyle = col; ctx.lineWidth = 8;
     ctx.beginPath(); ctx.moveTo(-r * 0.85, 0); ctx.lineTo(-r * 1.2 - Math.sin(t * 3) * 10, 0); ctx.stroke();
   },
@@ -49,6 +49,17 @@ Object.assign(G.EnemyShapes, {
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(-r * 0.6, 0); ctx.lineTo(r * 0.6, 0); ctx.moveTo(-r * 0.3, -r * 0.5); ctx.lineTo(r * 0.3, r * 0.5); ctx.stroke();
+  },
+
+  // Caparazón: roca irregular.
+  caparazon(ctx, e, col) {
+    const r = e.radius;
+    ctx.fillStyle = '#2b2438'; ctx.strokeStyle = col; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, k = i % 3 ? 1 : 0.9; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r * k, Math.sin(a) * r * k); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-r * 0.5, -r * 0.2); ctx.lineTo(0, r * 0.1); ctx.lineTo(r * 0.2, r * 0.55); ctx.moveTo(0, r * 0.1); ctx.lineTo(r * 0.55, -r * 0.35); ctx.stroke();
   },
 
   // Núcleo: orbe que late; se ilumina cuando está expuesto.
