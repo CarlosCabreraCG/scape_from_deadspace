@@ -13,7 +13,7 @@ G.data.weapons = {
     color: '#7fe9ff',
   },
 
-  // Misil autoguiado: daño directo + daño de área a los demás enemigos del radio.
+  // Misil guiado (línea de mejora 'arsenal'): daño directo + daño de área a los demás enemigos del radio.
   missile: {
     name: 'Misil',
     dmg: 45, aoeDmg: 40, aoeR: 70,
@@ -27,14 +27,24 @@ G.data.weapons = {
     color: '#ffb45e',
   },
 
-  // Misil en onda del Céfiro: pequeño, sin guiado; cada ráfaga lanza `count` y describen una onda al avanzar.
+  // Misiles en grupo (línea 'swarm'): pequeños, sin guiado, avanzan en onda; cada ráfaga lanza `count`.
+  // Menos daño de área que el guiado.
   waveMissile: {
-    name: 'Misil en onda', count: 4, interval: 0.9, spread: 0.12,
+    name: 'Misil en grupo', count: 4, interval: 0.9, spread: 0.12,
     dmg: 22, aoeDmg: 14, aoeR: 40,
     speed: 520, maxSpeed: 560, accel: 100, turnRate: 0, range: 1300,
     radius: 3.5, retargetRadius: 0, homing: false,
     waveAmp: 0.55, waveFreq: 9,   // desviación máxima (rad) y frecuencia de la onda
     color: '#ffd27a',
+  },
+
+  // Rayo (Umbral, línea 'ray'): instantáneo, al enemigo más cercano al puntero. Daña todo lo que toque un rectángulo
+  // de la nave al objetivo, algo más ancho que el dibujo: `dmg` al objetivo y `areaDmg` a los demás.
+  ray: {
+    name: 'Rayo', dmg: 90, areaDmg: 35, range: 900, cooldown: 3,
+    width: 6, hitHalfWidth: 10,   // ancho dibujado y semiancho de la zona de daño (px)
+    show: 0.12,                   // s que se ve
+    color: '#d9b8ff',
   },
 
   // Torreta automática: apunta sola al enemigo más cercano.
@@ -102,6 +112,7 @@ G.data.abilities = {
   },
   drones: {
     hp: 30, radius: 6,
+    deployTime: 6,      // s en reponer un vant destruido
     orbitRadius: 70, orbitSpeed: 120,   // px, grados/s
     speed: 420, accel: 1400,
     attackRadius: 160,  // distancia a la que rodean a su objetivo

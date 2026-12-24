@@ -20,6 +20,8 @@ G.data.plans = {
     shield:  [{ need: 1 }, { need: 1 }, { need: 2 }],
     systems: [{ need: 1 }, { need: 1 }, { need: 2 }],
     arsenal: [{ need: 1 }, { need: 1 }, { need: 2, required: true }],
+    swarm:   [{ need: 1 }, { need: 1 }, { need: 2 }],
+    ray:     [{ need: 1 }, { need: 1 }, { need: 2 }],
   },
 
   // Aparición en los mapas. gates[n] = nivel mínimo para que salga cuando ya se tienen n planos de ese tipo.
@@ -36,6 +38,8 @@ G.data.plans = {
     'upg:hull':        { gates: [4], rare: 3, common: 4 },
     'upg:shield':      { gates: [5], rare: 2, common: 4 },
     'upg:arsenal':     { gates: [4], rare: 2, common: 4 },
+    'upg:swarm':       { gates: [4], rare: 1, common: 3 },
+    'upg:ray':         { gates: [5], rare: 1, common: 3 },
     'upg:systems':     { gates: [6], rare: 1, common: 3 },
     'drone:avispa':    { gates: [4], rare: 2, common: 3 },
     'drone:guardian':  { gates: [5], rare: 1, common: 3 },
@@ -43,17 +47,36 @@ G.data.plans = {
   },
 };
 
-// Tipos de vant. Se empieza con 1 al tenerlo y las mejoras suben hasta droneMax. `buy.plans`: como en las naves.
-G.data.droneMax = 5;
-G.data.droneCostMult = [1, 2, 3.5, 5];       // coste del 2.º, 3.er, 4.º y 5.º vant = upgrade × esto
+// Tipos de vant. Todas las naves tienen un slot de vants (y `shipSlots - 1` vacíos, para otras cosas) a partir de
+// completar la misión droneUnlockMission. Se empieza con 1 vant y las mejoras son: número (hasta droneMax), daño y una
+// propia de cada tipo (`spec`), ambas con droneLineMax niveles. `buy.plans`: como en las naves.
+G.data.shipSlots = 3;
+G.data.droneUnlockMission = 'd1';
+G.data.droneMax = 6;
+G.data.droneCostMult = [1, 2, 3.5, 5, 7];    // coste del 2.º … 6.º vant = upgrade × esto
+G.data.droneLineMax = 3;                     // niveles de daño y de la mejora propia (coste = upgrade × upgrades.costMult)
+G.data.droneDmgLine = { name: 'Daño', stat: 'dmg', step: 0.2 };   // +20 % por nivel
 G.data.droneOrder = ['avispa', 'guardian', 'artillero'];
 G.data.droneTypes = {
-  avispa:    { name: 'Avispa', color: '#8fffe0', hp: 30, dmg: 5, rate: 3, desc: 'El vant de Farlon: equilibrado.',
+  avispa:    { name: 'Avispa', color: '#8fffe0', hp: 30, dmg: 5, rate: 3, desc: 'El vant de Farlon: equilibrado.', spec: { name: 'Cadencia', stat: 'rate', step: 0.15 },
                buy: { credits: 0, research: 0 }, upgrade: { credits: 800, research: 10 }, upgradePlans: { need: 1 } },
-  guardian:  { name: 'Guardián', color: '#7fb2ff', hp: 90, dmg: 3, rate: 3, desc: 'Casco grueso: para muchos más disparos, pega poco.',
+  guardian:  { name: 'Guardián', color: '#7fb2ff', hp: 90, dmg: 3, rate: 3, desc: 'Casco grueso: para muchos más disparos, pega poco.', spec: { name: 'Blindaje', stat: 'hp', step: 0.25 },
                buy: { credits: 3000, research: 40 }, plans: { need: 2 }, upgrade: { credits: 1000, research: 14 }, upgradePlans: { need: 1 } },
-  artillero: { name: 'Artillero', color: '#ffb45e', hp: 30, dmg: 16, rate: 1.2, desc: 'Disparo pesado y lento. Solo se fabrica con sus planos.',
+  artillero: { name: 'Artillero', color: '#ffb45e', hp: 30, dmg: 16, rate: 1.2, desc: 'Disparo pesado y lento. Solo se fabrica con sus planos.', spec: { name: 'Alcance', stat: 'range', step: 0.15 },
                buy: { credits: 5000, research: 60 }, plans: { need: 3, required: true }, upgrade: { credits: 1400, research: 20 }, upgradePlans: { need: 1 } },
+};
+
+// Mejora `line` ('dmg' | 'spec') de un tipo de vant.
+G.data.droneLine = (type, line) => (line === 'dmg' ? G.data.droneDmgLine : G.data.droneTypes[type].spec);
+
+// Ficha de un vant con sus niveles { dmg, spec }. `range` multiplica el alcance de G.data.weapons.drone.
+G.data.droneStats = function (type, levels) {
+  const out = Object.assign({ range: 1 }, G.data.droneTypes[type]);
+  for (const line of ['dmg', 'spec']) {
+    const L = G.data.droneLine(type, line);
+    out[L.stat] = Math.round(out[L.stat] * (1 + L.step * ((levels && levels[line]) || 0)) * 100) / 100;
+  }
+  return out;
 };
 
 G.data.planName = function (key) {

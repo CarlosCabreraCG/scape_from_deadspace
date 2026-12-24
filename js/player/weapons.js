@@ -20,9 +20,11 @@ G.PlayerWeapons = {
     }
   },
 
-  // Misiles: recarga continua y disparo con Espacio (mantener).
+  // Misiles: recarga continua y disparo con Espacio (mantener). Con los dos tipos, cada disparo lanza ambos y gasta
+  // las cargas como si fuera solo el guiado.
   updateMissiles(ship, dt, game) {
-    if (!ship.sys.missiles) return;
+    const sys = ship.sys;
+    if (!sys.missiles && !sys.swarm) return;
     const W = G.data.weapons.missile;
     if (ship.missileAmmo < ship.missileAmmoMax) {
       ship.missileReloadT += dt;
@@ -32,40 +34,75 @@ G.PlayerWeapons = {
     }
     if (!game.input.down(G.Keys.code('missile')) || ship.cd.missile > 0 || ship.missileAmmo <= 0 || ship.emp) return;
 
-    if (ship.missileWave) { this.fireWaveMissiles(ship, game); return; }
-    // Objetivo: el enemigo más cercano al cursor (dentro del alcance desde la nave).
+    let used = 1;
+    if (sys.missiles) used = this.fireHomingMissiles(ship, game);
+    if (sys.swarm) this.fireSwarmMissiles(ship, game);
+    ship.missileAmmo -= used;
+    ship.cd.missile = sys.missiles ? W.interval : G.data.weapons.waveMissile.interval;
+  },
+
+  // Enemigo alcanzable más cercano al cursor (dentro de `range` desde la nave), o null.
+  aimedEnemy(ship, game, range) {
     const mx = game.input.mouse.worldX, my = game.input.mouse.worldY;
     let target = null, best = Infinity;
     for (const e of game.enemies) {
-      if (!e.alive || e.attached || e.def.noHit || G.vec.dist(ship.x, ship.y, e.x, e.y) > W.range) continue;
+      if (!e.alive || e.attached || e.def.noHit || G.vec.dist(ship.x, ship.y, e.x, e.y) > range) continue;
       const d = G.vec.dist(mx, my, e.x, e.y);
       if (d < best) { best = d; target = e; }
     }
-    // Lanza alternando lado izquierdo / derecho; con la mejora de Sistemas lanza 2 o 3 a la vez (cada uno gasta una carga).
+    return target;
+  },
+
+  // Guiados: alternan lado; la Lanza mejorada lanza 2 o 3 a la vez (cada uno gasta una carga). Devuelve las cargas gastadas.
+  fireHomingMissiles(ship, game) {
+    const W = G.data.weapons.missile, target = this.aimedEnemy(ship, game, W.range);
     const n = Math.min(ship.missileVolley, ship.missileAmmo);
     const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle);
     for (let k = 0; k < n; k++) {
       ship.missileSide = -(ship.missileSide || 1);
       const off = 9 * ship.missileSide;
       const x = ship.x + ca * 4 - sa * off, y = ship.y + sa * 4 + ca * off;
-      game.missiles.spawn(x, y, ship.angle + (0.25 + 0.12 * k) * ship.missileSide, target, W, G.TEAM_PLAYER, ship.dmgMult);
+      game.missiles.spawn(x, y, ship.angle + (0.25 + 0.12 * k) * ship.missileSide, target, W, G.TEAM_PLAYER, ship.dmgMult,
+        { aoeDmg: W.aoeDmg * ship.dmgMult * ship.missileAoe });
     }
-    ship.missileAmmo -= n;
-    ship.cd.missile = W.interval;
+    return n;
   },
 
-  // Céfiro: ráfaga de misiles pequeños sin guiado que serpentean en onda (una carga por ráfaga).
-  fireWaveMissiles(ship, game) {
-    const W = G.data.weapons.waveMissile, n = W.count;
+  // En grupo: ráfaga de misiles pequeños sin guiado que serpentean en onda.
+  fireSwarmMissiles(ship, game) {
+    const W = G.data.weapons.waveMissile, n = ship.swarmCount;
     const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle);
     for (let k = 0; k < n; k++) {
       const side = k % 2 ? 1 : -1, off = 8 * side;
       const x = ship.x + ca * 6 - sa * off, y = ship.y + sa * 6 + ca * off;
       const a = ship.angle + (k - (n - 1) / 2) * W.spread;
-      game.missiles.spawn(x, y, a, null, W, G.TEAM_PLAYER, ship.dmgMult, { base: a, phase: k * 0.9, t: 0 });
+      game.missiles.spawn(x, y, a, null, W, G.TEAM_PLAYER, ship.dmgMult,
+        { base: a, phase: k * 0.9, t: 0, aoeDmg: W.aoeDmg * ship.dmgMult * ship.swarmAoe });
     }
-    ship.missileAmmo--;
-    ship.cd.missile = W.interval;
+  },
+
+  // Rayo (Umbral): con Espacio, golpea al instante al enemigo más cercano al cursor y a todo lo que cruce el rectángulo
+  // que va de la nave hasta él.
+  updateRay(ship, game) {
+    if (!ship.sys.ray || ship.cd.ray > 0 || ship.emp || !game.input.down(G.Keys.code('missile'))) return;
+    const W = G.data.weapons.ray, target = this.aimedEnemy(ship, game, W.range);
+    if (!target) return;
+    const x0 = ship.x, y0 = ship.y, x1 = target.x, y1 = target.y;
+    const len = G.vec.dist(x0, y0, x1, y1) || 1, ux = (x1 - x0) / len, uy = (y1 - y0) / len;
+    const hit = game.enemies.filter((e) => {
+      if (!e.alive || e.attached || e.def.noHit) return false;
+      if (e !== target) {
+        const dx = e.x - x0, dy = e.y - y0, along = dx * ux + dy * uy, side = Math.abs(dx * uy - dy * ux);
+        if (along < -e.radius || along > len + e.radius || side > W.hitHalfWidth + e.radius) return false;
+      }
+      return !(e.shells && G.Boss.covered(e, x0, y0, e.x, e.y, W.hitHalfWidth));
+    });
+    const mult = ship.dmgMult * ship.rayMult;
+    for (const e of hit) e.takeDamage((e === target ? W.dmg : W.areaDmg) * mult, game);
+    ship.ray = { x0, y0, x1, y1, until: game.time + W.show, game };
+    ship.cd.ray = W.cooldown * ship.cdMult;
+    G.Audio.play('laser', 0.05);
+    game.camera.shake(0.08);
   },
 
   // Disparo de enlace: un proyectil lento de cadencia que, al impactar, encadena (ver chain).
@@ -102,6 +139,17 @@ G.PlayerWeapons = {
 
   // Efectos en coordenadas del mundo: líneas del enlace y pozo de gravedad.
   drawEffects(ctx, ship) {
+    const ray = ship.ray;
+    if (ray && ray.game.time < ray.until) {
+      const W = G.data.weapons.ray;
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const [color, width] of [[W.color, W.width], ['#ffffff', W.width / 3]]) {
+        ctx.strokeStyle = color; ctx.lineWidth = width;
+        ctx.beginPath(); ctx.moveTo(ray.x0, ray.y0); ctx.lineTo(ray.x1, ray.y1); ctx.stroke();
+      }
+      ctx.restore();
+    }
     const K = ship.links;
     if (K && K.game.time < K.until) {
       const alive = K.group.filter((e) => e.alive);
@@ -135,7 +183,7 @@ G.PlayerWeapons = {
   // Posición de la torreta i de n respecto al centro, en el marco de la nave.
   turretOffset(i, n) {
     if (n <= 1) return { x: 0, y: 0 };
-    const O = [[0, -9], [0, 9], [-8, 0], [7, 0]][i] || [0, 0];
+    const O = [[0, -9], [0, 9], [-8, 0], [7, 0], [-7, -11], [-7, 11]][i] || [0, 0];
     return { x: O[0], y: O[1] };
   },
 

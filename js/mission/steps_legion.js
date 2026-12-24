@@ -10,8 +10,8 @@
     if (g.legionDev) {
       const ship = pick(D.shipOrder.slice().sort((a, b) => D.ships[b].price - D.ships[a].price).slice(0, D.legionArena.devTop));
       const upgrades = {};
-      for (const line of D.upgrades.order) upgrades[line] = D.upgradeAvailable(ship, line) ? D.upgrades.maxLevel : 0;
-      return { ship, upgrades, drones: { type: pick(D.droneOrder), count: D.droneMax } };
+      for (const line of D.upgrades.order) upgrades[line] = D.upgradeAvailable(ship, line) ? D.upgradeMax(line) : 0;
+      return { ship, upgrades, drones: { type: pick(D.droneOrder), count: D.droneMax, dmg: D.droneLineMax, spec: D.droneLineMax } };
     }
     // Jugador: su nave equipada; cada mejora entre 0 y la comprada, y uno de sus vants con una cantidad al azar.
     const upgrades = {};

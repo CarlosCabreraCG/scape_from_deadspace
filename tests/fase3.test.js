@@ -144,7 +144,7 @@ const d0 = p.drones.list[0];
 const nx = d0.x + d0.vx / 60, ny = d0.y + d0.vy / 60;
 game.projectiles.spawn(nx - 8, ny, 0, 450, 8, 100, 5, '#fff', G.TEAM_ENEMY);
 step(1);
-check('Un vant intercepta un disparo enemigo', d0.hp === 22, `hp=${d0.hp}`);
+check('Un vant intercepta un disparo enemigo', d0.hp === d0.maxHp - 8, `hp=${d0.hp}`);
 p.drones.damage(d0, 100, game); step(1);
 check('Vant destruido desaparece', p.drones.count === 3);
 step(60 * 6 + 5);

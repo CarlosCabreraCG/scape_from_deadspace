@@ -4,7 +4,7 @@ G.PlayerShip = class {
   // upgrades: niveles comprados { weapons, hull, engines, systems } (DISENO.md 2.4). Opcional.
   constructor(shipId, x = 0, y = 0, upgrades = null, loadout = null) {
     const def = G.data.ships[shipId], C = G.data.shipCommon, L = G.data.upgrades.lines;
-    const up = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, systems: 0 }, upgrades);
+    const up = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, swarm: 0, ray: 0, turrets: 0, hive: 0, systems: 0 }, upgrades);
     this.upgrades = up;
     this.id = shipId;
     this.def = def;
@@ -37,12 +37,13 @@ G.PlayerShip = class {
     this.shieldDelay = 0;
 
     // Sistemas
-    this.cd = { boost: 0, teleport: 0, shield: 0, missile: 0, special: 0 };
+    this.cd = { boost: 0, teleport: 0, shield: 0, missile: 0, ray: 0, special: 0 };
     this.ramT = 0;               // modo bala (Meteoro) en curso, con sus barras extra
     this.ramHull = this.ramHullMax = this.ramShield = this.ramShieldMax = 0;
     this.teslaT = 0;             // escudo proyectado (Tesla) en curso
     this.vortex = null;          // pozo de gravedad lanzado (Vórtice)
     this.links = null;           // último enlace disparado (solo para dibujarlo)
+    this.ray = null;             // último rayo disparado (solo para dibujarlo)
     this.deflectChance = (def.deflect || 0) + (def.deflectPerShield || 0) * up.shield;
     this.boostT = 0;
     this.dashMax = this.sys.dash ? (this.sys.dash.charges || G.data.abilities.dash.charges) : 0;   // mini-impulso (Vigía 5, Lanza 6)
@@ -52,19 +53,29 @@ G.PlayerShip = class {
     this.shieldQT = 0;           // escudo activable en curso
     this.immuneT = 0;            // inmunidad total (teletransporte)
     this.safe = false;           // fin de misión: inmune sin efecto visual
+    // Misiles guiados (`missiles`) y en grupo (`swarm`): comparten cargas y cada tipo tiene su línea de mejora.
     const ms = typeof this.sys.missiles === 'object' ? this.sys.missiles : {};
-    this.missileAmmoMax = this.sys.missiles ? (ms.ammo || def.missileAmmo || G.data.weapons.missile.ammo) + (ms.perUp || L.arsenal.missiles) * up.arsenal : 0;
-    this.missileWave = !!ms.wave;                                            // Céfiro: ráfaga de misiles en onda
+    const sw = typeof this.sys.swarm === 'object' ? this.sys.swarm : {};
+    this.missileAmmoMax = this.sys.missiles ? (def.missileAmmo || G.data.weapons.missile.ammo) + L.arsenal.missiles * up.arsenal
+      : this.sys.swarm ? (sw.ammo || G.data.weapons.missile.ammo) + (sw.perUp || 0) * up.swarm : 0;
     this.missileVolley = ms.volleyUp ? Math.min(3, 1 + up.arsenal) : 1;      // Lanza: 1, 2 y 3 misiles guiados por disparo
+    this.missileAoe = 1 + L.arsenal.aoe * up.arsenal;
+    this.swarmAoe = 1 + L.swarm.aoe * up.swarm;
+    this.swarmCount = this.sys.swarm ? G.data.weapons.waveMissile.count + L.swarm.count * up.swarm : 0;
     this.missileAmmo = this.missileAmmoMax;
     this.missileReloadT = 0;
-    // Torretas automáticas: 1, más las que dé Arsenal (Incinerador, hasta 4).
-    const tur = this.sys.turret, nTur = tur ? 1 + (tur.perArsenal || 0) * up.arsenal : 0;
+    this.rayMult = 1 + L.ray.dmg * up.ray;
+    this.hiveBonus = this.sys.hive ? L.hive.base + L.hive.step * up.hive : 0;   // vants de la Colmena
+    // Torretas automáticas: las de base (1; Colmena 2), más las de Arsenal (Incinerador) o las de la línea Torretas.
+    const tur = this.sys.turret;
+    const nTur = tur ? (tur.base || 1) + (tur.perArsenal || 0) * up.arsenal + (tur.upgrade || 0) * up.turrets : 0;
     this.turrets = Array.from({ length: nTur }, () => ({ angle: this.angle, cd: 0 }));
     this.repairing = false;
-    this.drones = this.sys.drones
-      ? new G.Drones(this, { type: loadout ? loadout.type : 'avispa', max: loadout ? loadout.count : 1, deployTime: this.sys.drones.deployTime })
+    // Slot de vants: `loadout` = { type, count, dmg, spec } o null si aún no hay vants.
+    this.drones = loadout
+      ? new G.Drones(this, { type: loadout.type, max: loadout.count, levels: loadout, deployTime: G.data.abilities.drones.deployTime })
       : null;
+    this.dronesGranted = false;
 
     // Estados alterados
     this.status = { slowT: 0, slowMult: 1, disabledT: 0, empT: 0, pullT: 0, pullX: 0, pullY: 0, pullSpeed: 0 };
@@ -83,10 +94,11 @@ G.PlayerShip = class {
     this.alive = true;
   }
 
-  // Vants prestados (simulador de la misión D1) para una nave que no los tiene.
+  // Vants prestados (simulador de la misión D1) a una nave que aún no los tiene.
   grantDrones(n) {
     if (this.drones) return;
-    this.drones = new G.Drones(this, { type: 'avispa', max: n, deployTime: 6 });
+    this.drones = new G.Drones(this, { type: 'avispa', max: n, deployTime: G.data.abilities.drones.deployTime });
+    this.dronesGranted = true;
   }
 
   get disabled() { return this.status.disabledT > 0; }   // escudo, torreta y vants fuera de servicio
@@ -196,7 +208,10 @@ G.PlayerShip = class {
     } else if (this.fireCd < 0) {
       this.fireCd = 0;
     }
-    if (!this.weaponsLocked) G.PlayerWeapons.updateMissiles(this, dt, game);
+    if (!this.weaponsLocked) {
+      G.PlayerWeapons.updateMissiles(this, dt, game);
+      G.PlayerWeapons.updateRay(this, game);
+    }
     if (this.sys.turret && !this.disabled) G.PlayerWeapons.updateTurret(this, dt, game);
 
     // --- Escudo pasivo (no regenera inhabilitado) ---
@@ -399,7 +414,7 @@ G.PlayerShip = class {
     ctx.stroke();
 
     // Lanzamisiles laterales
-    if (this.sys.missiles) {
+    if (this.sys.missiles || this.sys.swarm) {
       ctx.fillStyle = '#ffb45e';
       ctx.fillRect(-4, -10, 6, 2.5);
       ctx.fillRect(-4, 7.5, 6, 2.5);

@@ -107,6 +107,26 @@ const shot = () => { p.hull = p.hullMax; p.shield = p.shieldMax; game.projectile
 const bounced = shot(); Math.random = () => 0.9; const taken = !shot(); Math.random = rnd;
 check('Repele un disparo según el azar', bounced && taken);
 
+console.log('--- Misiles dobles, rayo y Colmena ---');
+p = fresh('bastion'); aim(0, -500);
+press('Space'); keys.add('Space'); step(1); keys.delete('Space');
+check('El Bastión lanza guiado y grupo a la vez gastando una sola carga', game.missiles.count === 5 && p.missileAmmo === p.missileAmmoMax - 1,
+  `misiles=${game.missiles.count} cargas=${p.missileAmmo}/${p.missileAmmoMax}`);
+const b2 = new G.PlayerShip('bastion', 0, 0, { swarm: 2 });
+check('Cada tipo se mejora por separado', b2.swarmCount === 6 && b2.swarmAoe === 1.5 && b2.missileAoe === 1 && b2.missileAmmoMax === 8);
+p = fresh('umbral'); aim(0, -500);
+const rayT = still(game.spawnEnemy('strain', p.x, p.y - 500)), mid = still(game.spawnEnemy('strain', p.x + 12, p.y - 250)),
+  out = still(game.spawnEnemy('strain', p.x + 120, p.y - 250));
+for (const e of [rayT, mid, out]) e.maxHp = e.hp = 1000;
+keys.add('Space'); step(1); keys.delete('Space');
+check('El rayo da de lleno al objetivo, menos a lo que cruza y nada a lo de fuera', rayT.hp === 910 && mid.hp === 965 && out.hp === 1000,
+  `hp=${rayT.hp},${mid.hp},${out.hp}`);
+const col = (up) => new G.PlayerShip('colmena', 0, 0, up, { type: 'avispa', count: 1 });
+check('Colmena: 2 torretas, hasta 6', col().turrets.length === 2 && col({ turrets: 4 }).turrets.length === 6);
+check('Colmena: vants +20 % (hasta +100 %) y reposición en la mitad de tiempo',
+  col().drones.kind.hp === 36 && col().drones.kind.dmg === 6 && col({ hive: 4 }).drones.kind.hp === 60 && col().drones.deployTime === 3);
+check('Sin Colmena no hay bonus', new G.PlayerShip('vigia', 0, 0, null, { type: 'avispa', count: 1 }).drones.kind.hp === 30);
+
 console.log('--- Legionario espejo ---');
 for (const [id, up] of [['tesla', null], ['incinerador', { arsenal: 3 }], ['meteoro', null], ['vortice', null]]) {
   p = fresh('vigia'); game.mirrorShip = id; game.mirrorUpgrades = up;

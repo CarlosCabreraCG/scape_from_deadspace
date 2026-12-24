@@ -4,6 +4,9 @@ G.Save = {
   KEY: 'escapeFromDarkspace.save',
   VERSION: 1,
 
+  // El modo desarrollador guarda aparte: probar mejoras no toca la partida real.
+  key() { return G.devUnlimited ? this.KEY + '.dev' : this.KEY; },
+
   // Almacén en memoria: lo usan las pruebas y el navegador si localStorage no está disponible.
   memoryStorage() {
     const m = new Map();
@@ -27,7 +30,7 @@ G.Save = {
   },
 
   exists(storage) {
-    try { return !!storage.getItem(this.KEY); } catch (e) { return false; }
+    try { return !!(storage.getItem(this.key()) || storage.getItem(this.KEY)); } catch (e) { return false; }
   },
 
   // Carga el guardado y rellena lo que falte con los valores de una partida nueva.
@@ -35,7 +38,10 @@ G.Save = {
   load(storage) {
     const base = G.data.newSave();
     let raw = null;
-    try { raw = storage.getItem(this.KEY); } catch (e) { /* sin acceso */ }
+    try { raw = storage.getItem(this.key()); } catch (e) { /* sin acceso */ }
+    // #dev
+    if (!raw && G.devUnlimited) return this.devSeed(storage, base);
+    // #/dev
     if (!raw) return base;
     try {
       const d = JSON.parse(raw);
@@ -46,10 +52,27 @@ G.Save = {
     }
   },
 
+  // #dev
+  // Primer guardado de desarrollador: conserva el avance de la campaña de la partida real, pero sin naves compradas,
+  // mejoras, vants ni planos (todo a 0).
+  devSeed(storage, base) {
+    try {
+      const d = JSON.parse(storage.getItem(this.KEY));
+      if (!d || typeof d !== 'object' || Array.isArray(d)) return base;
+      const out = this.merge(base, d), zero = G.data.newSave();
+      for (const k of ['ships', 'currentShip', 'upgrades', 'drones', 'plans']) out[k] = zero[k];
+      delete out.fragments;
+      return out;
+    } catch (e) {
+      return base;
+    }
+  },
+  // #/dev
+
   write(storage, data) {
     data.version = this.VERSION;
     try {
-      storage.setItem(this.KEY, JSON.stringify(data));
+      storage.setItem(this.key(), JSON.stringify(data));
       return true;
     } catch (e) {
       return false;
@@ -57,7 +80,7 @@ G.Save = {
   },
 
   clear(storage) {
-    try { storage.removeItem(this.KEY); } catch (e) { /* nada */ }
+    try { storage.removeItem(this.key()); } catch (e) { /* nada */ }
   },
 
   // Mezcla recursiva: los valores guardados sustituyen a los de base si son del mismo tipo;

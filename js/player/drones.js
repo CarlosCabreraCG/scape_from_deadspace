@@ -7,8 +7,12 @@ G.Drones = class {
     this.ship = ship;
     this.max = cfg.max;
     this.type = cfg.type || 'avispa';
-    this.kind = G.data.droneTypes[this.type];   // casco, daño, cadencia y color
-    this.deployTime = cfg.deployTime;
+    this.kind = G.data.droneStats(this.type, cfg.levels);   // casco, daño, cadencia, alcance y color (con mejoras)
+    // Enjambre (Colmena): más vida y daño, y reposición en la mitad de tiempo.
+    const bonus = ship.hiveBonus || 0;
+    this.kind.hp = Math.round(this.kind.hp * (1 + bonus));
+    this.kind.dmg = this.kind.dmg * (1 + bonus);
+    this.deployTime = cfg.deployTime * (ship.sys.hive ? 0.5 : 1);
     this.timer = 0;
     this.auto = false;
     this.phase = 0;
@@ -107,7 +111,7 @@ G.Drones = class {
         d.circleA += 1.4 * dt;
         this.steer(d, t.x + Math.cos(d.circleA) * A.attackRadius, t.y + Math.sin(d.circleA) * A.attackRadius, A.speed, A.accel, dt);
         d.angle = Math.atan2(t.y - d.y, t.x - d.x);
-        if (G.vec.dist(d.x, d.y, t.x, t.y) < G.data.weapons.drone.range) this.fire(d, t, game);
+        if (G.vec.dist(d.x, d.y, t.x, t.y) < G.data.weapons.drone.range * this.kind.range) this.fire(d, t, game);
       } else {
         // Órbita: seguimiento firme de su hueco alrededor de la nave.
         const a = this.phase + (i * Math.PI * 2) / n;
@@ -152,7 +156,7 @@ G.Drones = class {
     if (d.fireCd > 0) return;
     const W = G.data.weapons.drone;
     const a = Math.atan2(t.y - d.y, t.x - d.x);
-    game.projectiles.spawn(d.x, d.y, a, W.projSpeed, this.kind.dmg * this.ship.dmgMult, W.range, W.radius, this.kind.color, G.TEAM_PLAYER, W.length);
+    game.projectiles.spawn(d.x, d.y, a, W.projSpeed, this.kind.dmg * this.ship.dmgMult, W.range * this.kind.range, W.radius, this.kind.color, G.TEAM_PLAYER, W.length);
     d.fireCd = 1 / this.kind.rate;
   }
 

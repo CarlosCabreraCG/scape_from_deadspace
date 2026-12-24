@@ -15,7 +15,7 @@ G.Mirror = {
     e.legionCfg.teleport = !!sys.teleport;
     e.legionCfg.boost = !!sys.boost;
     e.legionCfg.shield = !!sys.activeShield;
-    e.legionCfg.missiles = !!sys.missiles;
+    e.legionCfg.missiles = !!(sys.missiles || sys.swarm);
     e.mirror = {
       ship, dmg: ship.dmgMult * L.dmgFactor * game.enemyDmgMult,
       cycle: 0, fireCd: 0.6, ammo: ship.missileAmmoMax, reload: 0, missileCd: 2, missileSide: 1,
@@ -120,13 +120,22 @@ G.Mirror = {
   },
 
   missiles(e, dt, game, dist) {
-    const m = e.mirror, W = G.data.weapons.missile;
+    const m = e.mirror, sys = m.ship.sys, W = G.data.weapons.missile, V = G.data.weapons.waveMissile;
     if (m.missileCd > 0) m.missileCd -= dt;
     if (m.missileCd > 0 || m.ammo <= 0 || dist > e.legionCfg.missileRange) return;
-    m.missileSide = -m.missileSide;
-    game.missiles.spawn(e.x, e.y, e.angle + 0.25 * m.missileSide, null, W, G.TEAM_ENEMY, m.dmg);
+    if (sys.missiles) {
+      m.missileSide = -m.missileSide;
+      game.missiles.spawn(e.x, e.y, e.angle + 0.25 * m.missileSide, null, W, G.TEAM_ENEMY, m.dmg);
+    }
+    if (sys.swarm) {
+      const n = m.ship.swarmCount;
+      for (let k = 0; k < n; k++) {
+        const a = e.angle + (k - (n - 1) / 2) * V.spread;
+        game.missiles.spawn(e.x, e.y, a, null, V, G.TEAM_ENEMY, m.dmg, { base: a, phase: k * 0.9, t: 0 });
+      }
+    }
     m.ammo--;
-    m.missileCd = W.interval;
+    m.missileCd = sys.missiles ? W.interval : V.interval;
   },
 
   turret(e, dt, game, dist) {

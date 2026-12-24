@@ -145,7 +145,7 @@ G.Mission = class {
       poiKinds: g.map.pois.map((q) => [q.id, q.kind, q.label]),
       pickups: g.map.pickups.filter((k) => k.alive).map((k) => ({ kind: k.kind, x: k.x, y: k.y, value: k.value, item: k.item, hidden: k.hidden && !k.revealed, weak: k.weak })),
       player: { x: p.x, y: p.y },
-      drones: p.drones && !p.sys.drones ? p.drones.max : 0,
+      drones: p.dronesGranted ? p.drones.max : 0,
     };
   }
 

@@ -37,9 +37,20 @@ G.Progress = class {
   }
 
   // ---------- Vants ----------
-  droneOwned(type) { return this.data.drones.owned[type] !== undefined; }
+  dronesUnlocked() { return G.devUnlimited || this.isDone(G.data.droneUnlockMission); }
+  droneOwned(type) { return this.dronesUnlocked() && this.data.drones.owned[type] !== undefined; }
   droneCount(type) { return 1 + (this.data.drones.owned[type] || 0); }
-  droneLoadout() { const type = this.data.drones.equipped; return { type, count: this.droneCount(type) }; }
+  droneLevel(type, line) { return ((this.data.drones.levels || {})[type] || {})[line] || 0; }
+  setDroneLevel(type, line, n) {
+    const all = this.data.drones.levels || (this.data.drones.levels = {});
+    (all[type] || (all[type] = {}))[line] = n;
+  }
+  // Lo que lleva el slot de vants de cualquier nave; null si aún no hay vants.
+  droneLoadout() {
+    if (!this.dronesUnlocked()) return null;
+    const type = this.data.drones.equipped;
+    return { type, count: this.droneCount(type), dmg: this.droneLevel(type, 'dmg'), spec: this.droneLevel(type, 'spec') };
+  }
 
   // Precio de fabricar un tipo de vant (con sus planos).
   droneQuote(type) {
@@ -47,7 +58,7 @@ G.Progress = class {
     return G.data.quote(T.buy, T.plans, this.plans('drone:' + type), 'penalty');
   }
 
-  // Precio de añadir un vant más de ese tipo, o null si no lo tienes o ya están los 5.
+  // Precio de añadir un vant más de ese tipo, o null si no lo tienes o ya está al máximo.
   droneUpgradeQuote(type) {
     if (!this.droneOwned(type) || this.droneCount(type) >= G.data.droneMax) return null;
     const T = G.data.droneTypes[type], m = G.data.droneCostMult[this.droneCount(type) - 1];
@@ -56,7 +67,7 @@ G.Progress = class {
 
   buyDrone(type) {
     const q = this.droneQuote(type);
-    if (this.droneOwned(type) || q.blocked || !this.canAfford(q)) return false;
+    if (!this.dronesUnlocked() || this.droneOwned(type) || q.blocked || !this.canAfford(q)) return false;
     this.pay(q);
     this.usePlans('drone:' + type, q.used);
     this.data.drones.owned[type] = 0;
@@ -70,6 +81,24 @@ G.Progress = class {
     this.pay(q);
     this.usePlans('drone:' + type, q.used);
     this.data.drones.owned[type]++;
+    this.save();
+    return true;
+  }
+
+  // Precio del siguiente nivel de daño ('dmg') o de la mejora propia ('spec'), o null.
+  droneLineQuote(type, line) {
+    const lvl = this.droneLevel(type, line);
+    if (!this.droneOwned(type) || lvl >= G.data.droneLineMax) return null;
+    const T = G.data.droneTypes[type], m = G.data.upgrades.costMult[lvl];
+    return G.data.quote({ credits: T.upgrade.credits * m, research: T.upgrade.research * m }, T.upgradePlans, this.plans('drone:' + type), 'discount');
+  }
+
+  upgradeDroneLine(type, line) {
+    const q = this.droneLineQuote(type, line);
+    if (!q || q.blocked || !this.canAfford(q)) return false;
+    this.pay(q);
+    this.usePlans('drone:' + type, q.used);
+    this.setDroneLevel(type, line, this.droneLevel(type, line) + 1);
     this.save();
     return true;
   }
@@ -88,14 +117,19 @@ G.Progress = class {
     this.save();
   }
 
-  get credits() { return this.data.credits; }
+  get credits() { return G.devUnlimited ? Infinity : this.data.credits; }   // ilimitados en modo desarrollador
+  creditsText() { return G.devUnlimited ? '∞' : String(this.data.credits); }
   get research() { return G.devUnlimited ? Infinity : this.ownResearch; }   // ilimitados en modo desarrollador
   get ownResearch() { return this.data.research || 0; }
   researchText() { return G.devUnlimited ? '∞' : String(this.research); }
 
   // Las dos monedas: c = { credits, research }.
   canAfford(c) { return this.credits >= c.credits && this.research >= c.research; }
-  pay(c) { this.data.credits -= c.credits; if (!G.devUnlimited) this.data.research = this.ownResearch - c.research; }
+  pay(c) {
+    if (G.devUnlimited) return;
+    this.data.credits -= c.credits;
+    this.data.research = this.ownResearch - c.research;
+  }
   missing(c) { return G.data.costText({ credits: Math.max(0, c.credits - this.credits), research: Math.max(0, c.research - this.research) }); }
   shipCost(id) {
     const s = G.data.ships[id];
@@ -109,6 +143,7 @@ G.Progress = class {
   tokenCount() { return (this.data.tokens || []).length; }
 
   shipLock(id) {
+    if (G.devUnlimited) return null;   // desarrollador: toda nave se puede adquirir
     const u = G.data.ships[id].unlock;
     // Nave de las fichas coleccionables (G.data.world.tokenReward): se abre al tener todas.
     if (G.data.world.tokenReward === id && this.tokenCount() < G.data.tokenTotal()) return `Fichas coleccionables: ${this.tokenCount()}/${G.data.tokenTotal()}`;
@@ -150,7 +185,9 @@ G.Progress = class {
   // ---------- Mejoras ----------
   upgradesOf(id) {
     const raw = this.data.upgrades[id];
-    const u = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, systems: 0 }, raw);
+    const u = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, swarm: 0, ray: 0, turrets: 0, hive: 0, systems: 0 }, raw);
+    // Guardados anteriores: en las naves que solo llevan misiles en grupo (Céfiro) su mejora era Arsenal.
+    if (raw && raw.swarm === undefined && G.data.upgradeAvailable(id, 'swarm') && !G.data.upgradeAvailable(id, 'arsenal')) u.swarm = raw.arsenal || 0;
     // Guardados antiguos: los misiles y vants extra iban dentro de Sistemas.
     if (raw && raw.arsenal === undefined && G.data.upgradeAvailable(id, 'arsenal')) u.arsenal = raw.systems || 0;
     return u;
@@ -159,7 +196,7 @@ G.Progress = class {
   // Precio del siguiente nivel (G.data.quote), o null si está al máximo o la nave no admite la línea.
   upgradeCost(id, line) {
     const lvl = this.upgradesOf(id)[line];
-    if (lvl >= G.data.upgrades.maxLevel || !G.data.upgradeAvailable(id, line)) return null;
+    if (lvl >= G.data.upgradeMax(line) || !G.data.upgradeAvailable(id, line)) return null;
     const rules = G.data.plans.upgrades[line];
     return G.data.quote(G.data.upgradeCost(id, line, lvl + 1), rules && rules[lvl], this.plans('upg:' + line), 'discount');
   }
@@ -180,6 +217,41 @@ G.Progress = class {
     this.save();
     return true;
   }
+
+  // #dev
+  // Bajar niveles, para probar distintas combinaciones de mejoras (solo modo desarrollador).
+  downgradeUpgrade(id, line) {
+    const u = this.upgradesOf(id);
+    if (u[line] <= 0) return false;
+    u[line]--;
+    this.data.upgrades[id] = u;
+    this.save();
+    return true;
+  }
+
+  // Quita un vant; con uno solo, deja de tener el tipo (salvo el Avispa, el inicial).
+  downgradeDrone(type) {
+    const d = this.data.drones;
+    if (!this.droneOwned(type)) return false;
+    if (d.owned[type] > 0) d.owned[type]--;
+    else {
+      if (type === 'avispa') return false;
+      delete d.owned[type];
+      if (d.levels) delete d.levels[type];
+      if (d.equipped === type) d.equipped = 'avispa';
+    }
+    this.save();
+    return true;
+  }
+
+  downgradeDroneLine(type, line) {
+    const lvl = this.droneLevel(type, line);
+    if (lvl <= 0) return false;
+    this.setDroneLevel(type, line, lvl - 1);
+    this.save();
+    return true;
+  }
+  // #/dev
 
   // ---------- Misiones ----------
   isDone(id) { return this.data.completed.includes(id); }

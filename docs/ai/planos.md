@@ -24,8 +24,13 @@ Para cambiar qué pide algo, edita solo `G.data.plans.ships`, `.upgrades` (una r
   tienes `n`; el peso sube de `rare` a `common` en `ramp` niveles. Nada sale antes del nivel 4.
 
 ## Vants
-`G.data.droneTypes`. Al tener un tipo vuela 1; las mejoras (pestaña VANTS) llegan a `droneMax` (5) sin planos obligatorios.
-El tipo equipado y su cantidad (`progress.droneLoadout()`) valen para toda nave con `systems.drones`.
+`G.data.droneTypes`. Toda nave tiene un slot de vants; se desbloquean al completar `droneUnlockMission` (D1) con 1 Avispa.
+Mejoras por tipo (pestaña VANTS): número (hasta `droneMax` = 6), daño y la propia (`spec`), sin planos obligatorios.
+`progress.droneLoadout()` = `{ type, count, dmg, spec }` o null; `G.data.droneStats(type, niveles)` da los valores.
+
+## Modo desarrollador (`?dev`)
+Créditos, PI y planos ilimitados y naves sin bloqueo; `downgradeUpgrade` / `downgradeDrone` bajan niveles. Usa un guardado
+aparte (`G.Save.key()`), que nace con la campaña de la partida real pero sin naves compradas, mejoras, vants ni planos.
 
 ## Pendiente
 - Solo hay un tipo de misil; si se añade otro, necesita su línea en `upgrades.js` y su clave `upg:`.

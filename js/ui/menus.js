@@ -61,7 +61,7 @@ G.Screens = {};
       const W = [], pr = app.progress, d = pr.data, Dm = this.dims(cam);
       W.push(deco((ctx) => {
         UI.text(ctx, cam.viewW < 900 ? 'HANGAR' : 'HANGAR · ESTACIÓN HALCÓN-3', Dm.m, Dm.titleY, { size: Dm.title, bold: true, color: '#e8f0ff' });
-        UI.text(ctx, cam.viewW < 900 ? `${d.credits} CR · ${pr.researchText()} PI` : `CRÉDITOS ${d.credits}   ·   INVESTIGACIÓN ${pr.researchText()} PI`,
+        UI.text(ctx, cam.viewW < 900 ? `${pr.creditsText()} CR · ${pr.researchText()} PI` : `CRÉDITOS ${pr.creditsText()}   ·   INVESTIGACIÓN ${pr.researchText()} PI`,
           cam.viewW - Dm.m, Dm.titleY - 4, { size: Dm.money, bold: true, color: '#ffd36b', align: 'right' });
         const stock = Object.keys(d.plans).filter((k) => d.plans[k] > 0).map((k) => `${G.data.planName(k)} ×${d.plans[k]}`);
         UI.text(ctx, `Nave: ${G.data.ships[d.currentShip].name}   ·   Planos: ${G.devUnlimited ? 'ilimitados (desarrollador)' : stock.length ? stock.slice(0, 4).join(' · ') + (stock.length > 4 ? ' …' : '') : 'ninguno'}`,
@@ -222,7 +222,7 @@ G.Screens = {};
           UI.clip(ctx, D.x, D.y, D.w, by - D.y - 4);
           let y = UI.paragraph(ctx, def.desc, x, D.y + 38, D.w - 2 * pad - 90, { size: 12, color: '#b0bcd8' }) + 6;
           const stats = this.shipStats(def, ship), lh = 16;
-          const planY = by - 22, rows = Math.max(1, Math.floor((planY - 20 - y) / lh));
+          const planY = by - 54, rows = Math.max(1, Math.floor((planY - 20 - y) / lh));
           const cols = Math.ceil(stats.length / rows), colW = Math.floor((D.w - 2 * pad) / Math.max(1, cols));
           stats.forEach(([k, v], i) => {
             const cx = x + Math.floor(i / rows) * colW, cy = y + (i % rows) * lh;
@@ -272,6 +272,7 @@ G.Screens = {};
         else if (st === 'buyable' && !pr.canAfford(price)) note = `Te faltan ${pr.missing(price)}`;
         if (note) UI.text(ctx, note, x + 260, D.y + D.h - 39, { size: 13, color: '#ffae4a', baseline: 'middle' });
       }));
+      this.shipSlots(app, D, by, pad, c, W);
       const bx = D.x + pad;
       if (st === 'owned') {
         const cur = id === pr.data.currentShip;
@@ -284,6 +285,49 @@ G.Screens = {};
       }
     },
 
+    // Slots de la pestaña NAVES: el primero es el de vants (clic: cambia entre los que tienes); el resto, vacíos.
+    shipSlots(app, D, by, pad, c, W) {
+      const pr = app.progress, n = G.data.shipSlots, gap = 8;
+      // Normal: debajo del dibujo de la nave. Compacta: una fila encima del botón.
+      const sw = c ? Math.floor((D.w - 2 * pad - gap * (n - 1)) / n) : Math.min(118, Math.floor((D.w - pad - 300 - gap * (n - 1)) / n));
+      const x = c ? D.x + pad : D.x + D.w - pad - (n * sw + gap * (n - 1));
+      const y = c ? by - 32 : D.y + 180, h = c ? 26 : 58;
+      const unlocked = pr.dronesUnlocked(), owned = G.data.droneOrder.filter((t) => pr.droneOwned(t));
+      const type = pr.data.drones.equipped, T = G.data.droneTypes[type];
+      if (!c) {
+        const hint = !unlocked ? `SLOTS · vants tras la misión ${G.data.missionById(G.data.droneUnlockMission).label}`
+          : owned.length > 1 ? 'SLOTS · clic para cambiar de vant' : 'SLOTS';
+        W.push(deco((ctx) => UI.text(ctx, hint, x, y - 18, { size: 12, color: '#9fb3d9' })));
+      }
+      for (let i = 0; i < n; i++) {
+        const vant = i === 0;
+        W.push({ x: x + i * (sw + gap), y, w: sw, h, enabled: vant && unlocked,
+          onClick: () => {
+            if (owned.length < 2) { app.setTab('drones'); return; }
+            const next = owned[(owned.indexOf(type) + 1) % owned.length];
+            pr.equipDrone(next); app.notify(`Vant ${G.data.droneTypes[next].name} equipado`, G.data.droneTypes[next].color);
+          },
+          draw: (ctx, w, hover) => {
+            const full = vant && unlocked, cx = w.x + w.w / 2;
+            ctx.save();
+            ctx.fillStyle = full && hover ? 'rgba(110,230,255,0.2)' : 'rgba(8,16,32,0.8)';
+            ctx.fillRect(w.x, w.y, w.w, w.h);
+            ctx.strokeStyle = full ? '#6fe6ff' : 'rgba(255,255,255,0.18)';
+            ctx.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1);
+            UI.clip(ctx, w.x, w.y, w.w, w.h);
+            const title = !vant ? 'VACÍO' : !unlocked ? 'VANTS' : T.name.toUpperCase();
+            const sub = !vant ? '' : !unlocked ? 'BLOQUEADO' : `×${pr.droneCount(type)}`;
+            const color = full ? T.color : '#5a6478';
+            if (c) UI.text(ctx, `${title} ${sub}`, cx, w.y + w.h / 2, { size: 11, bold: full, color, align: 'center', baseline: 'middle' });
+            else {
+              UI.text(ctx, title, cx, w.y + (sub ? 12 : 22), { size: 13, bold: full, color, align: 'center' });
+              if (sub) UI.text(ctx, sub, cx, w.y + 36, { size: sw < 95 ? 9 : 11, color: full ? '#e8f0ff' : '#5a6478', align: 'center' });
+            }
+            ctx.restore();
+          } });
+      }
+    },
+
     // Tabla de estadísticas de una nave (con sus mejoras).
     shipStats(def, ship) {
       const stats = [
@@ -291,7 +335,9 @@ G.Screens = {};
         ['Resistencia', `${Math.round(ship.resist * 100)} %`], ['Velocidad', Math.round(ship.maxSpeed)],
         ['Aceleración', Math.round(ship.accel)], ['Giro', `${def.turnRate}°/s`], def.systems.link ? ['Enlace', `${G.data.weapons.link.count + ship.upgrades.weapons} enemigos`] : ['Cañones', def.cannons],
       ];
-      if (ship.missileAmmoMax) stats.push(['Misiles', ship.missileAmmoMax]);
+      if (ship.missileAmmoMax) stats.push(['Cargas de misil', ship.missileAmmoMax]);
+      if (ship.swarmCount) stats.push(['Misiles por ráfaga', ship.swarmCount]);
+      if (ship.sys.ray) stats.push(['Rayo', Math.round(G.data.weapons.ray.dmg * ship.dmgMult * ship.rayMult)]);
       if (ship.deflectChance) stats.push(['Repele disparos', `${Math.round(ship.deflectChance * 100)} %`]);
       if (ship.turrets.length) stats.push(['Torretas', ship.turrets.length]);
       if (ship.drones) stats.push(['Vants', ship.drones.max]);
@@ -321,27 +367,41 @@ G.Screens = {};
         W.push({ x: A.x + i * step, y: A.y, w: step - 8, h: c ? 26 : 30, size: step < 100 ? 10 : 12, label: G.data.ships[s].name, selected: s === id,
           color: G.data.ships[s].color, onClick: () => { app.sel.upgradeShip = s; } });
       });
-      const ups = pr.upgradesOf(id), ship = app.previewShip(id, ups), L = G.data.upgrades.lines;
-      const head = c ? 32 : 46, gap = c ? 4 : 8, top = A.y + head, n = G.data.upgrades.order.length, bh = Math.min(104, Math.floor((A.h - head) / n) - gap);
+      const ups = pr.upgradesOf(id), ship = app.previewShip(id, ups);
+      const head = c ? 32 : 46, gap = c ? 4 : 8, top = A.y + head, lines = G.data.upgrades.order.filter((l) => G.data.upgradeAvailable(id, l)), n = lines.length, bh = Math.min(104, Math.floor((A.h - head) / n) - gap);
       const effect = {
         weapons: `Daño ×${ship.dmgMult.toFixed(2)}` + (ship.sys.link ? ` · enlaza ${G.data.weapons.link.count + ship.upgrades.weapons}` : ''),
         hull: `Casco ${ship.hullMax} · Resistencia ${Math.round(ship.resist * 100)} %`,
         engines: `Velocidad ${Math.round(ship.maxSpeed)} · Aceleración ${Math.round(ship.accel)}`,
         shield: ship.shieldMax ? `Escudo ${ship.shieldMax} (+${Math.round(ship.shieldRegen * 10) / 10}/s)` : 'sin escudo',
         arsenal: ship.sys.turret && ship.sys.turret.perArsenal ? `Torretas ${ship.turrets.length}`
-          : ship.missileAmmoMax ? `Misiles ${ship.missileAmmoMax}` : 'sin misiles',
+          : `Cargas ${ship.missileAmmoMax} · Daño de área ×${ship.missileAoe.toFixed(2)}`,
+        swarm: `${ship.swarmCount} por ráfaga · Daño de área ×${ship.swarmAoe.toFixed(2)}`,
+        ray: `Daño ${Math.round(G.data.weapons.ray.dmg * ship.dmgMult * ship.rayMult)} (área ${Math.round(G.data.weapons.ray.areaDmg * ship.dmgMult * ship.rayMult)})`,
+        turrets: `Torretas ${ship.turrets.length}`,
+        hive: `Vants +${Math.round(ship.hiveBonus * 100)} % de vida y daño`,
         systems: `Enfriamiento ×${ship.cdMult.toFixed(2)}`,
       };
-      G.data.upgrades.order.forEach((line, i) => {
+      lines.forEach((line, i) => {
+        const T = G.data.upgradeText(id, line), max = G.data.upgradeMax(line);
         const y = top + i * (bh + gap), lvl = ups[line], cost = pr.upgradeCost(id, line);
         const compact = bh < 70;   // ventanas bajas: sin descripción
         const bw = Math.min(250, Math.floor(A.w * 0.34));
+        let minus = 0;   // hueco del botón "−" (solo desarrollador)
+        // #dev
+        if (G.devUnlimited) {
+          minus = 40;
+          const mh = bh < 46 ? bh - 6 : Math.min(42, bh - 8), right = bh < 46 ? bw + 10 : 270;
+          W.push({ x: A.x + A.w - right - minus, y: y + (bh - mh) / 2, w: 34, h: mh, label: '−', color: '#ff7ab0',
+            enabled: pr.owns(id) && lvl > 0, onClick: () => { if (pr.downgradeUpgrade(id, line)) app.notify(`${T.name} nivel ${lvl - 1}`, '#ff7ab0'); } });
+        }
+        // #/dev
         if (bh < 46) {   // muy bajas: todo en una línea
           W.push(deco((ctx) => {
             UI.panel(ctx, A.x, y, A.w, bh);
-            UI.text(ctx, L[line].name.toUpperCase(), A.x + 10, y + bh / 2, { size: 12, bold: true, color: '#e8f0ff', baseline: 'middle' });
-            UI.pips(ctx, A.x + 120, y + bh / 2 - 4, lvl, G.data.upgrades.maxLevel);
-            const tx = A.x + 130 + G.data.upgrades.maxLevel * 18, tw = A.x + A.w - bw - 30 - tx;
+            UI.text(ctx, T.name.toUpperCase(), A.x + 10, y + bh / 2, { size: 12, bold: true, color: '#e8f0ff', baseline: 'middle' });
+            UI.pips(ctx, A.x + 130, y + bh / 2 - 4, lvl, max);
+            const tx = A.x + 140 + max * 18, tw = A.x + A.w - bw - 30 - minus - tx;
             if (tw > 60) {
               const plans = cost && cost.need ? ` · Planos ${cost.used}/${cost.need}` : '';
               ctx.save(); UI.clip(ctx, tx, y, tw, bh);
@@ -352,14 +412,14 @@ G.Screens = {};
           W.push({ x: A.x + A.w - bw - 10, y: y + 3, w: bw, h: bh - 6, color: '#ffd36b', size: 12,
             label: cost ? `MEJORAR · ${G.data.costText(cost)}` : G.data.upgradeAvailable(id, line) ? 'NIVEL MÁXIMO' : 'NO DISPONIBLE',
             enabled: pr.canUpgrade(id, line),
-            onClick: () => { if (pr.buyUpgrade(id, line)) app.notify(`${L[line].name} nivel ${lvl + 1}`, '#5dff8a'); } });
+            onClick: () => { if (pr.buyUpgrade(id, line)) app.notify(`${T.name} nivel ${lvl + 1}`, '#5dff8a'); } });
           return;
         }
         W.push(deco((ctx) => {
           UI.panel(ctx, A.x, y, A.w, bh);
-          UI.text(ctx, L[line].name.toUpperCase(), A.x + 16, y + 8, { size: 15, bold: true, color: '#e8f0ff' });
-          UI.pips(ctx, A.x + 160, y + 12, lvl, G.data.upgrades.maxLevel);
-          if (!compact) UI.paragraph(ctx, L[line].desc, A.x + 16, y + 29, A.w - 330, { size: 12, color: '#b0bcd8' });
+          UI.text(ctx, T.name.toUpperCase(), A.x + 16, y + 8, { size: 15, bold: true, color: '#e8f0ff' });
+          UI.pips(ctx, A.x + 160, y + 12, lvl, max);
+          if (!compact) UI.paragraph(ctx, T.desc, A.x + 16, y + 29, A.w - 330 - minus, { size: 12, color: '#b0bcd8' });
           const plans = cost && cost.need ? `   ·   Planos ${cost.used}/${cost.need} (${cost.required ? 'obligatorios' : 'opcionales'})` : '';
           UI.text(ctx, 'Ahora: ' + effect[line] + plans, A.x + 16, y + bh - 19, { size: 12, color: '#6fe6ff' });
         }));
@@ -367,35 +427,68 @@ G.Screens = {};
         W.push({ x: A.x + A.w - 270, y: y + (bh - bth) / 2, w: 250, h: bth, color: '#ffd36b',
           label: cost ? `MEJORAR · ${G.data.costText(cost)}` : G.data.upgradeAvailable(id, line) ? 'NIVEL MÁXIMO' : 'NO DISPONIBLE',
           enabled: pr.canUpgrade(id, line),
-          onClick: () => { if (pr.buyUpgrade(id, line)) app.notify(`${L[line].name} nivel ${lvl + 1}`, '#5dff8a'); } });
+          onClick: () => { if (pr.buyUpgrade(id, line)) app.notify(`${T.name} nivel ${lvl + 1}`, '#5dff8a'); } });
       });
     },
 
-    // --- Pestaña VANTS: fabricar tipos, equipar uno y añadir unidades (hasta G.data.droneMax) ---
+    // --- Pestaña VANTS: fabricar tipos, equipar uno y mejorarlos (número, daño y la mejora propia del tipo) ---
     drones(app, A, W) {
-      const pr = app.progress, ids = G.data.droneOrder, bh = Math.min(120, Math.floor((A.h - 24) / ids.length) - (A.c ? 4 : 8)), side = bh < 80;
-      W.push(deco((ctx) => UI.text(ctx, 'Los vants equipados vuelan con las naves que los admiten (Colmena y Aurora).', A.x, A.y, { size: 12, color: '#9fb3d9' })));
+      const pr = app.progress, ids = G.data.droneOrder, gap = A.c ? 4 : 8;
+      const bh = Math.min(120, Math.floor((A.h - 24) / ids.length) - gap), roomy = bh >= 56;
+      const unlock = G.data.missionById(G.data.droneUnlockMission);
+      W.push(deco((ctx) => UI.text(ctx, pr.dronesUnlocked() ? 'El vant equipado vuela con cualquier nave (slot de vants).'
+        : `Los vants se consiguen al completar la misión ${unlock.label}: ${unlock.title}.`, A.x, A.y, { size: 12, color: '#9fb3d9' })));
+      const bw = Math.min(230, Math.floor(A.w * 0.26)), bth = Math.min(36, Math.floor((bh - 12) / 2));
+      const bx = A.x + A.w - 2 * bw - 16;
       ids.forEach((id, i) => {
-        const T = G.data.droneTypes[id], y = A.y + 22 + i * (bh + (A.c ? 4 : 8)), owned = pr.droneOwned(id), equipped = pr.data.drones.equipped === id;
+        const T = G.data.droneTypes[id], y = A.y + 22 + i * (bh + gap), owned = pr.droneOwned(id), equipped = owned && pr.data.drones.equipped === id;
+        const stats = G.data.droneStats(id, { dmg: pr.droneLevel(id, 'dmg'), spec: pr.droneLevel(id, 'spec') });
         const q = owned ? pr.droneUpgradeQuote(id) : pr.droneQuote(id);
         W.push(deco((ctx) => {
           UI.panel(ctx, A.x, y, A.w, bh);
           UI.text(ctx, T.name.toUpperCase(), A.x + 16, y + 10, { size: 16, bold: true, color: T.color });
-          UI.pips(ctx, A.x + 160, y + 14, owned ? pr.droneCount(id) : 0, G.data.droneMax);
-          ctx.save(); UI.clip(ctx, A.x, y, A.w - (side ? 2 * bw2 + 30 : 280), bh);
-          if (bh >= 56) UI.text(ctx, T.desc, A.x + 16, y + 30, { size: 12, color: '#b0bcd8' });
+          UI.pips(ctx, A.x + 140, y + 14, owned ? pr.droneCount(id) : 0, G.data.droneMax);
+          ctx.save(); UI.clip(ctx, A.x, y, bx - A.x - 8, bh);
+          if (roomy) UI.text(ctx, T.desc, A.x + 16, y + 30, { size: 12, color: '#b0bcd8' });
           const plans = q && q.need ? `   ·   Planos ${q.used}/${q.need} (${q.required ? 'obligatorios' : 'opcionales'})` : '';
-          UI.text(ctx, `Casco ${T.hp} · Daño ${T.dmg} × ${T.rate}/s${plans}`, A.x + 16, y + bh - (bh >= 56 ? 18 : 16), { size: bh >= 56 ? 12 : 11, color: '#6fe6ff' });
+          UI.text(ctx, `Casco ${stats.hp} · Daño ${stats.dmg} × ${stats.rate}/s · Alcance ×${stats.range}${plans}`, A.x + 16, y + bh - (roomy ? 18 : 16),
+            { size: roomy ? 12 : 11, color: '#6fe6ff' });
           ctx.restore();
         }));
-        const bw2 = side ? Math.min(220, Math.floor(A.w * 0.24)) : 250;
-        const bth = side ? Math.min(36, bh - 12) : Math.min(36, Math.floor((bh - 12) / 2)), bx = A.x + A.w - (side ? 2 * bw2 + 26 : 270);
-        W.push({ x: bx, y: side ? y + (bh - bth) / 2 : y + 4, w: side ? bw2 : 250, h: bth, color: '#ffd36b',
-          label: !owned ? `FABRICAR · ${G.data.costText(q)}` : q ? `+1 VANT · ${G.data.costText(q)}` : 'MÁXIMO',
-          enabled: !!q && !q.blocked && pr.canAfford(q),
-          onClick: () => { if (owned ? pr.upgradeDrone(id) : pr.buyDrone(id)) app.notify(`${T.name}: ${pr.droneCount(id)} en vuelo`, T.color); } });
-        W.push({ x: side ? bx + bw2 + 6 : bx, y: side ? y + (bh - bth) / 2 : y + 8 + bth, w: side ? bw2 : 250, h: bth, label: equipped ? 'EQUIPADO' : `EQUIPAR ${T.name.toUpperCase()}`,
-          enabled: owned && !equipped, onClick: () => { pr.equipDrone(id); app.notify(`Vant ${T.name} equipado`, T.color); } });
+        // Cuadrícula de 2 × 2. En modo desarrollador, cada mejora lleva a su izquierda el botón "−".
+        const cell = (col, row, btn, down) => {
+          let x = bx + col * (bw + 8), w = bw;
+          const cy = y + (bh - 2 * bth - 4) / 2 + row * (bth + 4);
+          // #dev
+          if (G.devUnlimited && down) {
+            W.push({ x, y: cy, w: 34, h: bth, label: '−', color: '#ff7ab0', enabled: down.enabled, onClick: down.onClick });
+            x += 38; w -= 38;
+          }
+          // #/dev
+          W.push(Object.assign({ x, y: cy, w, h: bth, color: '#ffd36b', size: 12 }, btn));
+        };
+        let downCount = null;
+        const downLine = {};
+        // #dev
+        downCount = { enabled: owned && (id !== 'avispa' || pr.droneCount(id) > 1), onClick: () => { pr.downgradeDrone(id); } };
+        for (const line of ['dmg', 'spec']) downLine[line] = { enabled: owned && pr.droneLevel(id, line) > 0, onClick: () => { pr.downgradeDroneLine(id, line); } };
+        // #/dev
+        cell(0, 0, {
+          label: !owned ? `FABRICAR · ${G.data.costText(q)}` : q ? `+1 VANT · ${G.data.costText(q)}` : 'NÚMERO MÁXIMO',
+          enabled: pr.dronesUnlocked() && !!q && !q.blocked && pr.canAfford(q),
+          onClick: () => { if (owned ? pr.upgradeDrone(id) : pr.buyDrone(id)) app.notify(`${T.name}: ${pr.droneCount(id)} en vuelo`, T.color); },
+        }, downCount);
+        cell(1, 0, { label: equipped ? 'EQUIPADO' : 'EQUIPAR', color: undefined, enabled: owned && !equipped,
+          onClick: () => { pr.equipDrone(id); app.notify(`Vant ${T.name} equipado`, T.color); } });
+        ['dmg', 'spec'].forEach((line, col) => {
+          const L = G.data.droneLine(id, line), lvl = pr.droneLevel(id, line), cost = pr.droneLineQuote(id, line);
+          const name = `${L.name.toUpperCase()} ${lvl}/${G.data.droneLineMax}`;
+          cell(col, 1, {
+            label: cost ? `${name} · ${G.data.costText(cost)}` : name,
+            enabled: !!cost && !cost.blocked && pr.canAfford(cost),
+            onClick: () => { if (pr.upgradeDroneLine(id, line)) app.notify(`${T.name}: ${L.name} nivel ${lvl + 1}`, T.color); },
+          }, downLine[line]);
+        });
       });
     },
 
@@ -532,7 +625,7 @@ G.Screens = {};
       const lines = [['Tiempo', fmtTime(r.time || 0)], ['Bajas', r.kills], ['Créditos obtenidos (bajas y objetos)', `+${r.credits}`], ['Investigación encontrada', `+${r.research} PI`]];
       if (r.reward) lines.push(['Recompensa de la misión', r.reward.first || r.reward.credits ? `+${r.reward.credits} cr · +${r.reward.research} PI` : 'ya cobrada']);
       if (r.secondary && r.secondary.length) lines.push(['Objetivos secundarios', `${r.secondary.filter((s) => s.done).length}/${r.secondary.length}`]);
-      lines.push(['En total', `${pr.credits} cr · ${pr.researchText()} PI`]);
+      lines.push(['En total', `${pr.creditsText()} cr · ${pr.researchText()} PI`]);
       for (const p of r.plans) lines.push(['Plano', `${G.data.planName(p.key)} ${p.of ? `${p.have}/${p.of}` : `×${p.have}`}`]);
       const notes = [];
       if (r.record) notes.push([`${r.record.best ? '¡Nuevo récord! ' : ''}Aguantaste ${fmtTime(r.record.time)} (${r.record.wave} oleadas). Mejor: ${fmtTime(pr.data.records[r.record.key].time)}`, r.record.best ? '#5dff8a' : '#9fb3d9']);

@@ -12,6 +12,15 @@ Datos relacionados (leer solo si hace falta): `js/data/ships.js`, `weapons.js`, 
 Interfaces con otros módulos: usa `game.projectiles.spawn`, `game.missiles.spawn`, `game.particles`, `game.map.collidePlayer`, `game.enemies`. Entrada vía `game.input` (`G.Input`).
 Pregunta antes de mirar: `js/game.js` (bucle `update`), `js/world/projectiles.js`.
 
+## Vants
+Ya no son un sistema de nave: `new G.PlayerShip(..., loadout)` los crea si hay `loadout` (ver `docs/ai/planos.md`).
+
+## Misiles, rayo y Colmena
+- `sys.missiles` (guiado, línea `arsenal`) y `sys.swarm` (en grupo, línea `swarm`): cargas compartidas; con ambos (Bastión) cada disparo lanza los dos.
+- `sys.ray` (Umbral, línea `ray`): `PlayerWeapons.updateRay`, datos en `weapons.ray`. Los legionarios no lo copian.
+- Colmena: `turret: { base: 2, upgrade: 1 }` (línea `turrets`) y `hive` (línea `hive`, `ship.hiveBonus`, reposición de vants ×0,5).
+- Las líneas de cada nave: `G.data.upgradeAvailable`; tope `upgradeMax`; nombre `upgradeText`.
+
 ## Notas (Fase 9)
 - `js/player/asil.js`: `G.AsilControl` (tecla C, enfriamiento, domo `ship.dome`, señuelo). La nave de Asil es un aliado `kind: 'asil'` (ver `docs/ai/mission.md`).
 - `ship.cargoMult` (hielo), `ship.weaponsLocked` (anillos de pilotaje).

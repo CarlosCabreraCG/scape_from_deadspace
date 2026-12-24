@@ -62,7 +62,7 @@ for (let i = 0; i < 40; i++) {
   run(app, 9); god(g.player);
   for (const e of legion(g)) {
     const S = e.mirror.ship; seen.add(S.id);
-    maxed = maxed && S.upgrades.weapons === 3 && (!S.drones || S.drones.max === 5);
+    maxed = maxed && S.upgrades.weapons === 3 && (!S.drones || S.drones.max === G.data.droneMax);
     e.die(g, true);
   }
 }

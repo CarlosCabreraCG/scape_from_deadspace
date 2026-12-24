@@ -35,15 +35,20 @@ check('…y con 2 planos se compra', pr.buyUpgrade('lanza', 'arsenal'));
 
 console.log('--- Vants ---');
 pr = rich();
-check('Se empieza con un vant Avispa', pr.droneLoadout().type === 'avispa' && pr.droneLoadout().count === 1);
+check('Sin completar D1 no hay vants', pr.droneLoadout() === null && !pr.buyDrone('guardian'));
+pr.data.completed.push('d1');
+check('Tras D1 hay un vant Avispa', pr.droneLoadout().type === 'avispa' && pr.droneLoadout().count === 1);
+check('El daño y la mejora propia suben 3 niveles', [1, 2, 3].every(() => pr.upgradeDroneLine('avispa', 'dmg') && pr.upgradeDroneLine('avispa', 'spec')) &&
+  pr.droneLineQuote('avispa', 'dmg') === null && G.data.droneStats('avispa', pr.droneLoadout()).dmg === 8);
 for (let i = 0; i < 9; i++) pr.upgradeDrone('avispa');
-check('Las mejoras llegan hasta 5', pr.droneCount('avispa') === 5 && pr.droneUpgradeQuote('avispa') === null);
+check('El número llega hasta 6', pr.droneCount('avispa') === 6 && pr.droneUpgradeQuote('avispa') === null);
 check('El Artillero exige planos', !pr.buyDrone('artillero'));
 pr.data.plans['drone:artillero'] = 3;
 check('…con ellos se fabrica, empieza en 1 y sin planos se puede ampliar', pr.buyDrone('artillero') && pr.droneCount('artillero') === 1 && pr.upgradeDrone('artillero'));
 pr.equipDrone('artillero');
 const s = new G.PlayerShip('colmena', 0, 0, null, pr.droneLoadout());
-check('La nave vuela con el tipo equipado', s.drones.count === 2 && s.drones.kind === G.data.droneTypes.artillero);
+check('La nave vuela con el tipo equipado', s.drones.count === 2 && s.drones.kind.name === 'Artillero');
+check('Cualquier nave usa el slot de vants', !!new G.PlayerShip('vigia', 0, 0, null, pr.droneLoadout()).drones);
 
 console.log('--- Apariciones ---');
 pr = rich();

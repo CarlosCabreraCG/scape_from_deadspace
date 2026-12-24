@@ -9,6 +9,10 @@
 Todo se dibuja en canvas con `ctx`; la entrada llega por `G.Input`. Los menús leen/modifican el estado vía `G.App`/`G.Progress` (no guardan estado propio).
 Pregunta antes de mirar: `js/app.js`, `js/meta/progress.js`, `js/data/*` (textos/precios).
 
+## Hangar
+- NAVES: `hangar.shipSlots` (`G.data.shipSlots` slots en toda nave: el primero de vants, el resto vacíos, reservados).
+- Modo desarrollador (`G.devUnlimited`): botones «−» en MEJORAS y VANTS para bajar niveles.
+
 ## Notas (mapa grande)
 - `G.BigMap` (M/Tab) va centrado en el jugador como el minimapa (no es fijo; el juego sigue corriendo) y abarca `world.bigMapCells` cuadros. La línea roja se dibuja difusa con `G.MapIcons.redLine`. El HUD avisa fuera de la línea roja con `game.chunks.outside/oobT/recalling`.
 

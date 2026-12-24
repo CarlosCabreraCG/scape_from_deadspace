@@ -1,5 +1,7 @@
 // Naves del jugador (DISENO.md, sección 4). Solo datos, sin lógica.
 // systems: sistemas especiales de cada nave (ver G.data.abilities y G.data.weapons).
+//   missiles (guiados) · swarm (en grupo): las dos comparten cargas y se disparan a la vez · ray: true (rayo)
+//   hive: true (vants: reposición en la mitad de tiempo y bonus de vida y daño, línea 'hive') · turret: { base, upgrade }
 //   missiles: true · turret: true · boost: { duration } · teleport: true · activeShield: true
 //   ram: true (modo bala) · nova: true (explosión) · tesla: true (escudo proyectado), las tres en la tecla de especial (G.data.abilities)
 //   link: true (en vez de cañones, disparo que encadena enemigos: G.data.weapons.link) · vortex: true (especial) · deflect: probabilidad de repeler
@@ -7,7 +9,7 @@
 //   turret: { perArsenal: n } suma n torretas por nivel de Arsenal · missileAmmo: munición propia · outline: silueta propia
 //   missiles: true | { wave, ammo, perUp, volleyUp } (wave = ráfaga en onda sin guiado; volleyUp = hasta 3 misiles guiados por disparo según Arsenal)
 //   dash: ... | { charges, boost } (boost = s de boost de velocidad al usarlo) · cannon (fuera de systems): { dmg, range } multiplicadores de los cañones
-//   repairBot: true · drones: { deployTime } (tipo y cantidad: G.data.droneTypes) · dash: true | { charges } (mini-impulso con cargas, tecla de boost; `charges` sustituye las de abilities.dash)
+//   repairBot: true (los vants no son un sistema: toda nave tiene su slot, G.data.droneTypes) · dash: true | { charges } (mini-impulso con cargas, tecla de boost; `charges` sustituye las de abilities.dash)
 G.data = G.data || {};
 
 // Tienda (Fase 5):
@@ -24,22 +26,22 @@ G.data.ships = {
                systems: { missiles: { volleyUp: true }, dash: { charges: 6 } }, price: 1500, research: 10, unlock: { mission: 'm01' }, upgradeBase: 300, researchBase: 6,
                desc: 'Caza de línea con lanzamisiles autoguiados y mini-impulsos (uno más que la Vigía).' },
   cefiro:    { name: 'Céfiro',    hull: 85,  shield: 30,  shieldRegen: 8,  resist: 0.00, maxSpeed: 360, accel: 750, turnRate: 720, cannons: 2, color: '#ffe38f',
-               systems: { dash: { charges: 6, boost: 1.2 }, missiles: { wave: true, ammo: 6, perUp: 3 } }, cannon: { dmg: 1.3, range: 1.4 }, price: 2500, research: 25, unlock: { mission: 'm02' }, upgradeBase: 400, researchBase: 8,
-               desc: 'La más rápida. Cada mini-impulso da un golpe de velocidad; ráfagas de misiles pequeños en onda y cañones de mayor alcance y daño.' },
+               systems: { dash: { charges: 6, boost: 1.2 }, swarm: { ammo: 6, perUp: 3 } }, cannon: { dmg: 1.3, range: 1.4 }, price: 2500, research: 25, unlock: { mission: 'm02' }, upgradeBase: 400, researchBase: 8,
+               desc: 'La más rápida. Cada mini-impulso da un golpe de velocidad; ráfagas de misiles en grupo y cañones de mayor alcance y daño.' },
   centinela: { name: 'Centinela', hull: 170, shield: 60,  shieldRegen: 6,  resist: 0.15, maxSpeed: 230, accel: 380, turnRate: 360, cannons: 2, color: '#ffb08f',
                systems: { turret: true, missiles: true, dash: { charges: 4 } }, price: 3500, research: 45, unlock: { mission: 'm03' }, upgradeBase: 550, researchBase: 10,
                desc: 'Blindada y lenta. Dos cañones, misiles y una torreta automática que cubre los flancos.' },
   umbral:    { name: 'Umbral',    hull: 110, shield: 40,  shieldRegen: 8,  resist: 0.05, maxSpeed: 300, accel: 560, turnRate: 600, cannons: 2, color: '#c99bff',
-               systems: { teleport: true, boost: { duration: 1.5 }, dash: { charges: 4 } }, price: 4000, research: 60, unlock: { mission: 'm03' }, upgradeBase: 600, researchBase: 12,
-               desc: 'Prototipo con salto corto basado en las partículas Axion.' },
+               systems: { ray: true, teleport: true, boost: { duration: 1.5 }, dash: { charges: 4 } }, price: 4000, research: 60, unlock: { mission: 'm03' }, upgradeBase: 600, researchBase: 12,
+               desc: 'Prototipo con salto corto y un rayo instantáneo de partículas Axion.' },
   colmena:   { name: 'Colmena',   hull: 140, shield: 50,  shieldRegen: 7,  resist: 0.10, maxSpeed: 260, accel: 460, turnRate: 450, cannons: 1, color: '#8fffe0',
-               systems: { drones: { deployTime: 6 }, repairBot: true, dash: { charges: 4 } }, price: 5500, research: 80, upgradeBase: 800, researchBase: 14,
-               desc: 'Nodriza ligera: vants y un bot de reparación.' },
+               systems: { turret: { base: 2, upgrade: 1 }, hive: true, repairBot: true, dash: { charges: 4 } }, price: 5500, research: 80, upgradeBase: 800, researchBase: 14,
+               desc: 'Nodriza: dos torretas, vants reforzados que se reponen el doble de rápido y bot de reparación.' },
   bastion:   { name: 'Bastión',   hull: 230, shield: 80,  shieldRegen: 8,  resist: 0.25, maxSpeed: 220, accel: 360, turnRate: 360, cannons: 3, color: '#ff8fa8',
-               systems: { missiles: true, activeShield: true, repairBot: true, dash: { charges: 3 } }, price: 7500, research: 110, unlock: { mission: 'm04' }, upgradeBase: 1000, researchBase: 16,
-               desc: 'Fortaleza volante con escudo activable y misiles.' },
+               systems: { missiles: true, swarm: true, activeShield: true, repairBot: true, dash: { charges: 3 } }, price: 7500, research: 110, unlock: { mission: 'm04' }, upgradeBase: 1000, researchBase: 16,
+               desc: 'Fortaleza volante con escudo activable, misiles guiados y en grupo.' },
   aurora:    { name: 'Aurora',    hull: 180, shield: 100, shieldRegen: 12, resist: 0.15, maxSpeed: 320, accel: 620, turnRate: 600, cannons: 3, color: '#f0f4ff',
-               systems: { missiles: true, teleport: true, drones: { deployTime: 6 }, activeShield: true, dash: { charges: 4 } },
+               systems: { missiles: true, teleport: true, activeShield: true, dash: { charges: 4 } },
                price: 12000, research: 180, unlock: { mission: 'm12' }, upgradeBase: 1500, researchBase: 20,
                desc: 'Regalo de Asil: tecnología humana y alienígena combinadas.' },
 
@@ -64,8 +66,8 @@ G.data.ships = {
 
 // Nombres legibles de los sistemas (HUD / tienda).
 G.data.systemNames = {
-  missiles: 'Misiles', turret: 'Torreta', boost: 'Boost', teleport: 'Teletransporte',
-  activeShield: 'Escudo activo', repairBot: 'Bot de reparación', drones: 'Vants', dash: 'Impulso',
+  missiles: 'Misil guiado', swarm: 'Misiles en grupo', ray: 'Rayo', hive: 'Enjambre', turret: 'Torreta', boost: 'Boost', teleport: 'Teletransporte',
+  activeShield: 'Escudo activo', repairBot: 'Bot de reparación', dash: 'Impulso',
   ram: 'Modo bala', nova: 'Explosión', tesla: 'Escudo eléctrico', link: 'Disparo de enlace', vortex: 'Vórtice',
 };
 

@@ -137,7 +137,8 @@ G.HUD = {
     const sc = game.scanner;
     const KL = (a) => (this.touch ? '' : G.Keys.label(G.Keys.code(a)).toUpperCase());   // en táctil, sin teclas
     const list = [cdItem(KL('scan'), 'ESCANEO', sc.cd, sc.cooldown)];
-    if (sys.missiles) {
+    if (sys.ray) list.push(cdItem(KL('missile'), 'RAYO', p.cd.ray, W.ray.cooldown * p.cdMult, { blocked: p.emp }));
+    if (sys.missiles || sys.swarm) {
       const frac = p.missileAmmo > 0 ? 1 : p.missileReloadT / W.missile.reload;
       list.push({ key: KL('missile'), label: `MISIL ${p.missileAmmo}`, frac, secs: null, blocked: p.emp });
     }
@@ -374,7 +375,7 @@ G.HUD = {
   hint(ctx, cam, game) {
     const K = (a) => G.Keys.label(G.Keys.code(a));
     const lines = [
-      `${[K('up'), K('left'), K('down'), K('right')].join('')} mover · Ratón apuntar · Clic izq. disparar · ${K('missile')} misiles · ${K('boost')} boost · ${K('teleport')} salto · ${K('shield')} escudo/especial`,
+      `${[K('up'), K('left'), K('down'), K('right')].join('')} mover · Ratón apuntar · Clic izq. disparar · ${K('missile')} misiles/rayo · ${K('boost')} boost · ${K('teleport')} salto · ${K('shield')} escudo/especial`,
       `${K('drones')} vants auto · ${K('scan')} escanear · ${K('asil')} Asil · ${K('map')}/Tab mapa · Esc pausa · ${K('hint')} ocultar ayuda`,
     ];
     // #dev
