@@ -53,9 +53,9 @@ G.data.missionDefs.d1 = {
     { type: 'dialogue', id: 'intro', wait: false },
     { type: 'reachArea', poi: 'bismo', r: 260, label: 'BISMO (Módulo de Estudios Biológicos)' },
     // 2) BISMO: Okafor extrae las muestras. Farlon se presenta (durante el vuelo al campo de tiro) y habla del hangar y de los vants.
-    { type: 'dialogue', id: 'bismo', text: 'Escucha a la doctora Okafor' },
-    // Balizas de investigación junto a BISMO (ocultas: hay que escanear).
+    // Balizas de investigación junto a BISMO (ocultas: hay que escanear). Salen ANTES del diálogo: escanear (F) mientras Okafor habla ya las revela.
     { type: 'pickup', kind: 'research', value: 4, hidden: true, at: [{ x: 7150, y: 2500 }, { x: 7850, y: 2450 }, { x: 7300, y: 1850 }] },
+    { type: 'dialogue', id: 'bismo', text: 'Escucha a la doctora Okafor' },
     { type: 'call', fn: (g) => g.toast('Hangar: allí puedes adquirir naves', '#ffe38f') },
     { type: 'dialogue', id: 'farlon', wait: false },
     // 3) Campo de tiro. Ronda 1: dianas móviles. Ronda 2: drones persecutores que imitan a Strains y Espinas (obra de Farlon).

@@ -15,7 +15,7 @@ G.data.campaign = [
     desc: 'Encuentra a la patrulla Corvus, desaparecida. Después, huye al punto de salto o aguanta 6 oleadas.',
     rewards: { credits: 800 } },
   { id: 'm02', label: '2',  act: 1, kind: 'main', level: 2,  title: 'Cinturón de Kuiper',
-    desc: 'Consigue muestras biológicas de restos enemigos antes de que lleguen los refuerzos.',
+    desc: 'Las escuadras enviadas por ALDE quedaron incomunicadas. Recorre tres puntos de búsqueda y transmíteles las coordenadas de regreso bajo el acoso de los hostiles.',
     rewards: { credits: 1200 } },
   { id: 'd1',  label: 'D1', act: 1, kind: 'rest', level: 2,  title: 'BISMO y campo de pruebas',
     desc: 'Lleva las muestras a BISMO, prueba tu puntería con las dianas de Farlon y los vants en el simulador.',

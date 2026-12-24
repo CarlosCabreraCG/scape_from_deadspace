@@ -205,11 +205,11 @@ G.MissionSteps = {
     },
   },
 
-  // Encontrar un POI (acercándose o con el escaneo). { poi }
+  // Encontrar un POI (acercándose o con el escaneo). { poi, hint, zone (radio del círculo amarillo alrededor de hint) }
   findPoi: {
     done(s, m, g) { const q = g.map.poi(s.def.poi); return q && q.discovered; },
     // hint: posición aproximada (flecha del HUD) donde conviene escanear.
-    objective(s, m) { const h = s.def.hint ? m.pos(s.def.hint) : null; return { text: 'Escanea la zona (F)', x: h ? h.x : null, y: h ? h.y : null }; },
+    objective(s, m) { const h = s.def.hint ? m.pos(s.def.hint) : null; return { text: 'Escanea la zona (F)', x: h ? h.x : null, y: h ? h.y : null, zone: h ? s.def.zone : undefined }; },
   },
 
   // Quedarse dentro de una zona `time` s (la cuenta se detiene fuera). { x, y | poi, r = 250, time }

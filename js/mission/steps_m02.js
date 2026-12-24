@@ -20,7 +20,8 @@
 
   Object.assign(G.MissionSteps, {
     // Principio del nivel 2: suena el diálogo `dialogue`; al empezar la línea `strainAt` (1 = primera) llegan `strains` Strains y,
-    // al terminar la línea `espinaAt`, las primeras `espinas`. Termina al destruir al último hostil. { dialogue, strainAt, strains, espinaAt, espinas, poi }
+    // al terminar la línea `espinaAt`, las primeras `espinas`. Termina al destruir al último hostil;
+    // deja en m.vars.restos dónde cayó la última Espina (para marcar el escaneo). { dialogue, strainAt, strains, espinaAt, espinas, poi }
     introFight: {
       start(s, m, g) {
         s.until = m.say(s.def.dialogue);
@@ -29,8 +30,9 @@
       },
       update(s, m, g) {
         const fin = g.dialogue.finished - s.base, d = s.def;
+        for (const e of s.esp || []) if (e.alive || !m.vars.restos) m.vars.restos = { x: e.x, y: e.y };
         if (!s.a && fin >= d.strainAt - 1) { s.a = true; g.strains.ambush(d.strains, 800, 1300, 'intro', 0.35); }
-        if (!s.b && fin >= d.espinaAt) { s.b = true; ring(g, 'espina', d.espinas, 900, 1300, 'intro'); g.toast('¡Hostiles extraños!', '#ff9a3c'); }
+        if (!s.b && fin >= d.espinaAt) { s.b = true; s.esp = ring(g, 'espina', d.espinas, 900, 1300, 'intro'); g.toast('¡Hostiles extraños!', '#ff9a3c'); }
       },
       done(s, m, g) { return s.b && alive(g, 'intro') === 0; },
       objective(s, m, g) {
@@ -40,51 +42,45 @@
       },
     },
 
-    // Envío de paquete: como `channel` (permanecer `time` s en la zona; el contador sigue mientras suenan los diálogos) pero con una
-    // secuencia de `events` [{ at, say, wave, waveAt }] que se cumplen EN ORDEN:
-    //  · at: fracción (0–1) del progreso a la que se dispara el evento (solo con el jugador en la zona y sin hostiles cerca si hay `say`).
-    //  · say: diálogo que suena entonces (nadie lee en pleno combate).
-    //  · wave { strains, espinas, min, max }: oleada que sale al terminar el diálogo y al llegar a `waveAt` (fracción; por defecto, al acabar).
-    // Mientras vive la oleada el contador se detiene; tras vencerla hay un descanso en el que el jugador sigue enviando. Hasta cumplir
-    // todas las oleadas el contador no pasa del 90 %. Termina al cumplirse todos los eventos y llegar a `time`. { poi, r, time, tag, events }
+    // Envío de paquete: como `channel` (permanecer `time` s en la zona). Dentro del círculo el contador NUNCA se detiene, ni con hostiles
+    // ni con diálogos. Termina al llegar a `time` y acabar todos los `events`. { poi, r, time, tag, events, flow }
+    //  · events [{ at, say }]: diálogos EN ORDEN; cada uno suena al llegar a la fracción `at` (0–1) y acabar el anterior.
+    //  · flow { talk, quiet }: hostiles que van llegando mientras corre el contador: `talk` con un diálogo en marcha (pocos), `quiet` sin él.
+    //    Cada uno: { every: [s, s], strains: [min, max], espina: probabilidad, max: vivos a la vez }
     channelFight: {
       start(s, m, g) {
         G.MissionSteps.channel.start(s, m, g);
-        s.tag = s.def.tag || 'final'; s.ev = 0; s.ph = 0; s.until = 0;
+        s.tag = s.def.tag || 'envio'; s.ev = 0; s.until = 0; s.playing = false;
+        s.mode = null; s.next = 0;
       },
-      calm(g) { return !g.enemies.some((e) => e.alive && !e.rock && g.distTo(e) < 2200); },
       update(s, m, g, dt) {
-        const d = s.def, evs = d.events || [], T = G.MissionSteps.channelFight;
-        s.inside = g.player.alive && G.vec.dist(g.player.x, g.player.y, s.p.x, s.p.y) < (d.r || 250);
-        const waveAlive = alive(g, s.tag) > 0;
-        const cap = evs.slice(s.ev).some((e) => e.wave) ? d.time * 0.9 : d.time;
-        if (s.inside && !waveAlive && s.progress < cap) s.progress = Math.min(cap, s.progress + dt);
+        const d = s.def, evs = d.events || [];
+        G.MissionSteps.channel.update(s, m, g, dt);
+        s.progress = Math.min(d.time, s.progress);
+        const full = s.progress >= d.time;
+        if (s.playing && g.dialogue.finished >= s.until) { s.playing = false; s.ev++; }
         const ev = evs[s.ev];
-        if (!ev) return;
-        if (s.ph === 0) {
-          s.waiting = s.progress >= (ev.at || 0) * d.time && ev.say && !(s.inside && T.calm(g));
-          if (s.progress >= (ev.at || 0) * d.time && !s.waiting) { if (ev.say) s.until = m.say(ev.say); s.ph = 1; }
+        if (ev && !s.playing && (s.inside || full) && s.progress >= (ev.at || 0) * d.time) { s.until = m.say(ev.say); s.playing = true; }
+        if (d.flow && s.inside && !full) G.MissionSteps.channelFight.flow(s, g, dt);
+      },
+      flow(s, g, dt) {
+        const U = G.util, mode = g.dialogue.active ? 'talk' : 'quiet', F = s.def.flow[mode];
+        if (mode !== s.mode) {
+          s.mode = mode;
+          s.next = mode === 'quiet' ? 1 : U.rand(...F.every) * 0.5;
+          if (mode === 'quiet') g.toast('¡Hostiles aproximándose!', '#ff9a3c');
         }
-        if (s.ph === 1 && g.dialogue.finished >= s.until && s.progress >= (ev.waveAt || 0) * d.time) {
-          if (ev.wave) {
-            const w = ev.wave;
-            ring(g, 'espina', w.espinas || 0, w.min || 800, w.max || 1400, s.tag);
-            g.strains.ambush(w.strains || 0, w.min || 800, w.max || 1400, s.tag, 0.35);
-            g.toast('¡Hostiles aproximándose!', '#ff9a3c');
-            s.ph = 2;
-          } else { s.ev++; s.ph = 0; }
-        } else if (s.ph === 2 && !waveAlive) { s.ev++; s.ph = 0; }
+        s.next -= dt;
+        if (s.next > 0) return;
+        s.next = U.rand(...F.every);
+        const room = F.max - alive(g, s.tag);
+        if (room <= 0) return;
+        g.strains.ambush(Math.min(room, U.randInt(...F.strains)), 800, 1400, s.tag, 0.35, true);
+        if (Math.random() < (F.espina || 0) && alive(g, s.tag) < F.max) ring(g, 'espina', 1, 900, 1400, s.tag);
       },
       done(s) { return s.ev >= (s.def.events || []).length && s.progress >= s.def.time; },
       objective(s, m, g) {
-        const left = alive(g, s.tag);
-        const nearest = (any) => {
-          let best = null, bd = Infinity;
-          for (const e of g.enemies) if (e.alive && !e.rock && (any || e.tag === s.tag)) { const d = g.distTo(e); if (d < bd) { bd = d; best = e; } }
-          return best;
-        };
-        if (left) { const e = nearest(false); return { text: 'Destruye a los hostiles: el envío está interrumpido', x: e ? e.x : null, y: e ? e.y : null, info: `quedan ${left}` }; }
-        if (s.waiting) { const e = nearest(true); return { text: 'Destruye a los hostiles cercanos para continuar el envío', x: e ? e.x : s.p.x, y: e ? e.y : s.p.y }; }
+        if (s.progress >= s.def.time) return { text: 'Paquete de coordenadas enviado', x: null, y: null };
         const o = G.MissionSteps.channel.objective(s, m, g);
         o.text = 'Enviando paquete de coordenadas: permanece en la zona';
         return o;

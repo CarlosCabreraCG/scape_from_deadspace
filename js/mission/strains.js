@@ -120,7 +120,7 @@ G.StrainDirector = class {
   }
 
   // Emboscada: Strains PERSEGUIDORES cerca del jugador (entre min y max px), no en el borde. Persiguen unos segundos y luego oscilan.
-  ambush(count, min = 900, max = 1500, tag = null, chaseFrac = 1) {
+  ambush(count, min = 900, max = 1500, tag = null, chaseFrac = 1, silent = false) {
     const g = this.game, p = g.player, m = g.map, U = G.util;
     let n = 0;
     for (let i = 0; i < count; i++) {
@@ -137,7 +137,7 @@ G.StrainDirector = class {
       }
     }
     this.events++;
-    if (n) g.toast('¡Contactos hostiles muy cerca!', '#ff6a6a');
+    if (n && !silent) g.toast('¡Contactos hostiles muy cerca!', '#ff6a6a');
     return n;
   }
 

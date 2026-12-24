@@ -1,6 +1,7 @@
 // HUD (DISENO.md 7): barras, habilidades, objetivo (con contador, cuenta atrás y secundarios), barra de jefe,
 // avisos, flechas de borde, minimapa, radio, mapa grande, pausa, muerte y final de misión.
 G.HUD = {
+  k: 1,   // px CSS por unidad del HUD (lo fija main.js)
   draw(ctx, game, cam) {
     this._dronePanelVisible = !!game.player.drones;
     this.touch = !!(G.Touch && G.Touch.active);
@@ -8,6 +9,7 @@ G.HUD = {
     this.barW = small < 900 ? 130 : 200;
     this.statsWidth = this.barW + 130;
     G.Minimap.R = Math.round(G.util.clamp(Math.min(cam.viewW, cam.viewH) * 0.125, this.touch ? 46 : 56, 90));
+    G.Minimap.margin = this.touch ? 10 : 16;
     this.hurtVignette(ctx, game, cam);
     this.edgeIndicators(ctx, game, cam);
     this.stats(ctx, game, cam);
@@ -22,20 +24,21 @@ G.HUD = {
     }
     G.Minimap.draw(ctx, game, cam);
     if (game.showHint && !game.dialogue.cur && !(G.Touch && G.Touch.active)) this.hint(ctx, cam, game);
-    game.dialogue.draw(ctx, cam, game.time);
+    if (!this.touch || game.state === 'playing') game.dialogue.draw(ctx, cam, game.time);   // en táctil taparía los botones de pausa y fin
 
     if (game.bigMap) G.BigMap.draw(ctx, game, cam);
-    if (game.state === 'paused') this.overlay(ctx, cam, 'PAUSA', 'Esc para continuar');
+    const t = this.touch;   // en táctil los avisos y botones de G.Touch dicen qué tocar
+    if (game.state === 'paused') this.overlay(ctx, cam, 'PAUSA', t ? '' : 'Esc para continuar');
     const cp = game.mission && game.mission.checkpoint ? ' desde el punto de control' : '';
     if (game.state === 'dead' && game.deadT > 1) {
       this.overlay(ctx, cam, 'NAVE DESTRUIDA',
-        `Bajas: ${game.kills} · Créditos: +${game.credits} · Investigación: +${game.research}   —   Enter reintentar${cp} · Esc volver al hangar`);
+        `Bajas: ${game.kills} · Créditos: +${game.credits} · Investigación: +${game.research}` + (t ? '' : `   —   Enter reintentar${cp} · Esc volver al hangar`));
     }
     if (game.state === 'failed' && game.deadT > 1) {
-      this.overlay(ctx, cam, 'MISIÓN FALLIDA', `${game.endReason}   —   Enter reintentar${cp} · Esc volver al hangar`, '#ff8a6a');
+      this.overlay(ctx, cam, 'MISIÓN FALLIDA', game.endReason + (t ? '' : `   —   Enter reintentar${cp} · Esc volver al hangar`), '#ff8a6a');
     }
     if (game.state === 'won') {
-      this.overlay(ctx, cam, 'MISIÓN CUMPLIDA', game.deadT > 1.2 ? 'Enter para continuar' : '', '#5dff8a');
+      this.overlay(ctx, cam, 'MISIÓN CUMPLIDA', game.deadT > 1.2 && !t ? 'Enter para continuar' : '', '#5dff8a');
     }
   },
 
@@ -88,7 +91,8 @@ G.HUD = {
 
     // Habilidades
     let ax = x;
-    for (const it of this.abilityList(game)) {
+    const abil = this.touch ? [] : this.abilityList(game), tagY = yy + (this.touch ? 40 : 86);   // en táctil van en los botones y joysticks
+    for (const it of abil) {
       this.ability(ctx, ax, yy + 34, it);
       ax += 42;
     }
@@ -102,10 +106,11 @@ G.HUD = {
     if (p.parasites > 0) tags.push([`PARÁSITOS ×${p.parasites}`, '#c6ff3a']);
     if (game.marked) tags.push(['MARCADO', '#ff4040']);
     if (p.repairing) tags.push(['REPARANDO', '#5dff8a']);
-    tags.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, x, yy + 86 + i * 15); });
-    this.statsBottom = yy + 86 + tags.length * 15 + 10;
+    tags.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, x, tagY + i * 15); });
+    this.statsBottom = tagY + tags.length * 15 + 10;
     ctx.restore();
 
+    if (this.touch) return;   // en táctil su estado está en los botones VANT y ASIL
     this.dronePanel(ctx, game, cam);
     this.asilPanel(ctx, game, cam);
   },
@@ -114,7 +119,7 @@ G.HUD = {
   asilPanel(ctx, game, cam) {
     const A = game.asil;
     if (!A || !(A.unlocked || A.mode === 'always' || A.mode === 'locked')) return;
-    const w = 170, h = 40, x = G.Touch.active ? cam.viewW / 2 - w / 2 : cam.viewW - w - 16, y = cam.viewH - h - 16 - (game.player.drones ? 62 : 0);
+    const w = 170, h = 40, x = cam.viewW - w - 16, y = cam.viewH - h - 16 - (game.player.drones ? 62 : 0);
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = 'rgba(159,255,176,0.4)'; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
@@ -122,7 +127,7 @@ G.HUD = {
     ctx.fillStyle = '#9fffb0';
     const frac = A.mode === 'always' ? 1 : A.present ? A.t / G.data.asil.duration : A.cd > 0 ? 1 - A.cd / G.data.asil.cooldown : 1;
     const txt = A.mode === 'locked' ? 'ASIL · no disponible' : A.mode === 'always' ? 'ASIL · presente'
-      : A.present ? `ASIL · ${Math.ceil(A.t)} s` : A.cd > 0 ? `ASIL · ${Math.ceil(A.cd)} s` : this.touch ? 'ASIL lista' : 'ASIL [' + G.Keys.label(G.Keys.code('asil')) + '] lista';
+      : A.present ? `ASIL · ${Math.ceil(A.t)} s` : A.cd > 0 ? `ASIL · ${Math.ceil(A.cd)} s` : 'ASIL [' + G.Keys.label(G.Keys.code('asil')) + '] lista';
     ctx.fillText(txt, x + 10, y + 13);
     ctx.fillStyle = 'rgba(159,255,176,0.2)'; ctx.fillRect(x + 10, y + 26, w - 20, 5);
     ctx.fillStyle = A.mode === 'locked' ? '#5a6478' : '#9fffb0'; ctx.fillRect(x + 10, y + 26, (w - 20) * Math.max(0, Math.min(1, frac)), 5);
@@ -164,7 +169,7 @@ G.HUD = {
   dronePanel(ctx, game, cam) {
     const dr = game.player.drones;
     if (!dr) return;
-    const w = Math.max(170, 110 + dr.max * 15), h = 54, x = G.Touch.active ? cam.viewW / 2 - w / 2 : cam.viewW - w - 16, y = cam.viewH - h - 16;
+    const w = Math.max(170, 110 + dr.max * 15), h = 54, x = cam.viewW - w - 16, y = cam.viewH - h - 16;
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.fillRect(x, y, w, h);
@@ -180,7 +185,7 @@ G.HUD = {
       ctx.fillRect(x + 100 + i * 15, y + 9, 10, 10);
     }
     ctx.fillStyle = dr.auto ? '#5dff8a' : '#9fb3d9';
-    ctx.fillText(`AUTO${this.touch ? '' : ` (${G.Keys.label(G.Keys.code('drones'))})`}: ${dr.auto ? 'ON' : 'OFF'}`, x + 10, y + 34);
+    ctx.fillText(`AUTO (${G.Keys.label(G.Keys.code('drones'))}): ${dr.auto ? 'ON' : 'OFF'}`, x + 10, y + 34);
     if (dr.count < dr.max) {
       ctx.fillStyle = 'rgba(143,255,224,0.6)';
       ctx.fillRect(x + 10, y + h - 7, (w - 20) * (dr.timer / dr.deployTime), 3);
@@ -238,7 +243,7 @@ G.HUD = {
   objective(ctx, game, cam) {
     const o = game.objective;
     if (!o) return 52;
-    let text = o.text;
+    let text = G.Touch.text(o.text);
     if (o.info) text += `  [${o.info}]`;
     if (o.timer != null) text += `  ⏱ ${this.fmtTime(o.timer)}`;
     if (o.x != null) text += `   ${Math.round(game.distTo(o) / 10) * 10} m`;
@@ -350,7 +355,8 @@ G.HUD = {
     const s = cam.worldToScreen(wx, wy);
     if (s.x >= m && s.x <= W - m && s.y >= m && s.y <= H - m) return false;
     const cx = W / 2, cy = H / 2, dx = s.x - cx, dy = s.y - cy;
-    const k = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), (H / 2 - m) / Math.abs(dy || 1e-6));
+    const mx = this.touch ? W * 0.24 : m, my = this.touch ? H * 0.2 : m;   // en táctil, por dentro de los controles
+    const k = Math.min((W / 2 - mx) / Math.abs(dx || 1e-6), (H / 2 - my) / Math.abs(dy || 1e-6));
     const ex = cx + dx * k, ey = cy + dy * k, ang = Math.atan2(dy, dx);
     ctx.save();
     ctx.translate(ex, ey);
@@ -419,6 +425,8 @@ G.HUD = {
     ctx.font = 'bold 34px Consolas, monospace';
     ctx.fillText(title, cam.viewW / 2, cam.viewH / 2 - 16);
     ctx.font = '14px Consolas, monospace';
+    const tw = ctx.measureText(sub).width, max = cam.viewW - 24;
+    if (tw > max) ctx.font = `${Math.max(9, Math.floor(14 * max / tw))}px Consolas, monospace`;   // que quepa en ventanas estrechas
     ctx.fillStyle = '#9fb3d9';
     ctx.fillText(sub, cam.viewW / 2, cam.viewH / 2 + 22);
     ctx.restore();

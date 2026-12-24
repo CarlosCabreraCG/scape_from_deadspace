@@ -17,11 +17,16 @@ Object.assign(G.MissionSteps, {
 
   // Esperar a que el jugador use el escáner (F) al menos una vez desde que empieza el paso.
   // hideBlackBox: al escanear deja de mostrarse la línea "Recogiendo caja negra" del objetivo.
+  // at: nombre de una posición guardada en m.vars ({ x, y }); la marca con flecha y un círculo amarillo de radio `zone`.
+  // Con `say` el diálogo suena SIN bloquear: escanear mientras suena ya cumple el paso.
   scanPulse: {
     start(s, m, g) { s.n0 = m.vars.scanFrom !== undefined ? m.vars.scanFrom : g.scanner.count; delete m.vars.scanFrom; },
     update(s, m, g) { if (s.def.hideBlackBox && g.scanner.count > s.n0) m.vars.bbHide = true; },
     done(s, m, g) { return g.scanner.count > s.n0; },
-    objective() { return { text: 'Escanea toda el área (F)', x: null, y: null }; },
+    objective(s, m) {
+      const p = s.def.at && m.vars[s.def.at];
+      return { text: 'Escanea toda el área (F)', x: p ? p.x : null, y: p ? p.y : null, zone: p ? s.def.zone || 200 : undefined };
+    },
   },
 
   // Strains perseguidores que aparecen cerca del jugador (tras el escaneo del nivel 1). { count, min, max }

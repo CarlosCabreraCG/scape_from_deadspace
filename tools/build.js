@@ -8,7 +8,8 @@
 //  3. En cada archivo elimina los bloques entre `// #dev` y `// #/dev`, y activa las líneas `// #release <código>`.
 //     Así G.dev queda fijo en false y desaparecen las teclas de prueba (1-8, Z/X/G/K, F3, F4, F8/F9),
 //     el panel de depuración, la línea "Pruebas" de la ayuda y el botón "LANZAR (DESARROLLADOR)".
-//  4. Junta todo en release/js/darkspace.js y genera release/index.html (un solo <script>) y release/css/.
+//  4. Junta todo en release/js/darkspace.js y genera release/index.html (un solo <script>), release/css/,
+//     el manifest y los iconos.
 //  5. Comprueba el resultado: sintaxis, que no quede rastro del modo desarrollador, y arranca el juego en Node
 //     (con un canvas falso) para jugar unos segundos del simulador sin errores.
 //
@@ -63,6 +64,9 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'js'), { recursive: true });
 fs.cpSync(path.join(ROOT, 'css'), path.join(OUT, 'css'), { recursive: true });
 fs.writeFileSync(path.join(OUT, BUNDLE), bundle);
+// Instalable en el móvil (pantalla completa, sin la barra del navegador).
+fs.copyFileSync(path.join(ROOT, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
+fs.cpSync(path.join(ROOT, 'icons'), path.join(OUT, 'icons'), { recursive: true });
 
 let first = true;
 const outHtml = html

@@ -18,8 +18,9 @@ Regla de oro: **el diálogo reacciona a la acción del jugador; la acción sigui
 En el Acto I nadie lee con enemigos encima. Por eso:
 - Los diálogos largos van **antes de una oleada** o **después de destruir al enemigo**, nunca en mitad del combate.
 - Patrón: `diálogo → (oleada) → descanso → diálogo → (oleada) → descanso → cierre`.
-- Si el diálogo exige calma, **espéralo**: `channelFight` tiene `calm()` (sin hostiles no escondidos a < 2200 px y jugador en la zona). Si hay enemigos, el objetivo pasa a "Destruye a los hostiles cercanos para continuar…".
+- Si el diálogo exige calma, **espéralo** (`escortRoute` tiene `calm()`: sin hostiles a < 2200 px y jugador en la zona).
 - Excepción deliberada (nivel 1, `contact`): el diálogo y el peligro sí conviven, pero el ritmo está calculado (el Strain llega a `showDist` justo al terminar la línea `arriveAtLine`; los cañones se habilitan en `unlockAtLine`). Es un diálogo **guiado por el evento**, no un diálogo suelto en combate.
+- Excepción (nivel 2, `channelFight`): durante los envíos llegan **pocos Strains mientras hay diálogo** (`flow.talk`) y **más, con moderación, en los silencios** (`flow.quiet`).
 - Niveles posteriores (actos II–IV) podrán subir la presión y mezclar diálogo y combate; hazlo solo cuando el diseño del nivel lo pida y márcalo en el comentario del paso.
 
 ### R3. Las decisiones del jugador cambian la escena
@@ -30,14 +31,16 @@ Diseña ramas **pequeñas** (una condición, un diálogo alternativo) y deja sie
 
 ### R4. Pasos obligatorios explícitos
 Si la historia necesita que el jugador haga algo (escanear, ir a un punto), conviértelo en **paso que bloquea**: `scanPulse` tras destruir a las Espinas, `findPoi` en cada punto, `reachArea`, etc. Con `text:` en el paso o `objective()` el HUD dice qué hacer. No dependas de que el jugador "se dé cuenta".
+- **Todo escaneo obligatorio se marca con flecha y círculo amarillo**: `findPoi` con `hint` + `zone`; `scanPulse` con `at` (posición en `m.vars`) + `zone`.
+- **Un escaneo pedido no espera a que acabe el diálogo**: usa `scanPulse` con `say` (el diálogo suena sin bloquear y la F ya cuenta), o `skipWhen: 'scan'`. Los objetos ocultos deben existir antes de que el diálogo los mencione.
 
 ### R5. La secuencia final cierra con sentido narrativo
 El cierre solo suena cuando la acción **terminó de verdad**. Ejemplo m02 "signal": la escuadra Jaktfalk "retorna a Freya II" (`signalC`) **solo cuando el jugador completó el envío**; antes, el diálogo es de duda/emergencia.
 Secuencia del envío final:
-`signalA` (envío empieza) → oleada 1 → **descanso (sigue enviando)** → `signalB` (Marco/Liza, "¡salgan de allí!") → oleada 2 → **descanso (termina el envío)** → `signalC` (cierre) → escaneo → outro.
+`signalA` (envío empieza) → hostiles → `signalB` (Marco/Liza, "¡salgan de allí!") → hostiles → envío completo → `signalC` (cierre) → escaneo → outro.
 
-### R6. El contador no se castiga por hablar
-En envíos/extracciones el contador **sigue** mientras suenan los diálogos (solo se detiene mientras hay una oleada viva o el jugador sale del círculo). Cuida que los diálogos quepan en el tiempo: `Dialogue.duration(texto, hold)` estima cada línea. Deja siempre un **descanso** tras la última oleada (el contador queda ≤ 90 % hasta cumplir todas las oleadas).
+### R6. El contador no se castiga por hablar ni por combatir
+En envíos/extracciones, mientras el jugador esté en el círculo el contador **sigue siempre**, con diálogos o con hostiles vivos; solo se detiene al salir. Cuida que los diálogos quepan en el tiempo y dejen silencios: `Dialogue.duration(texto, hold)` estima cada línea.
 
 ### R7. Los hostiles tienen razón de ser
 Cada tipo entra con un motivo narrativo y una indicación: primero se enfrenta, luego se **escanea** (para que el jugador entienda), luego se actúa. Strains escondidos en asteroides = el aviso "parece haber hostiles ocultos" ya sonó antes.
@@ -50,7 +53,7 @@ Cada tipo entra con un motivo narrativo y una indicación: primero se enfrenta, 
 4  destruir -> diálogo corto de reacción
 5  ESCANEO obligatorio (scanPulse/findPoi)-> diálogo que explica lo escaneado
 6  siguiente punto (cada uno más lejos / más arriba)
-7  tarea con contador (channel/channelFight) con eventos: diálogo -> oleada -> descanso
+7  tarea con contador (channel/channelFight) con eventos: diálogo (pocos hostiles) -> silencio (más hostiles)
 8  cierre solo al terminar la tarea
 9  escaneo final / outro (scene: true si congela)
 ```
@@ -61,7 +64,7 @@ Cada tipo entra con un motivo narrativo y una indicación: primero se enfrenta, 
 | Diálogo que bloquea | `{ type: 'dialogue', id }` (`wait:false` no bloquea, `skipWhen:'scan'`) |
 | Llegar | `reachArea`, `reachY` |
 | Escanear | `scanPulse`, `findPoi` (+ `hint`), POI `hidden/scanOnly/glow` |
-| Tarea con contador | `channel`; con oleadas y diálogos en orden: `channelFight` (`events: [{ at, say, wave, waveAt }]`) |
+| Tarea con contador | `channel`; con diálogos en orden y hostiles continuos: `channelFight` (`events: [{ at, say }]`, `flow: { talk, quiet }`) |
 | Oleada que hay que vencer | `wave` (etiqueta `tag`) |
 | Intro con enemigos | `introFight` (Strains desde la línea N, Espinas tras la línea M) |
 | Strains escondidos / hordas | `hiddenStrains`, `strainField`, `ambush` |
@@ -83,5 +86,5 @@ Tiempos de línea: tercer elemento `['quién','texto', segundos]`. Cortar un di�
 - [ ] ¿Suena algún diálogo largo con enemigos encima? (solo permitido si el nivel lo declara)
 - [ ] ¿Cada paso obligatorio tiene texto de objetivo claro y no se puede saltar?
 - [ ] ¿El cierre narrativo ocurre después de la acción que lo justifica?
-- [ ] ¿Hay descansos tras cada oleada y el contador no castiga los diálogos?
+- [ ] ¿El contador sigue dentro del círculo pase lo que pase y cada escaneo obligatorio tiene flecha y círculo?
 - [ ] ¿Hay punto de control antes de lo difícil y un test que cubre el flujo?

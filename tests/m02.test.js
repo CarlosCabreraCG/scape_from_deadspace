@@ -61,7 +61,7 @@ check('3 cajas negras ocultas recogibles', game.map.pickups.filter((k) => k.item
 check('Los escombros no se ven sin escáner', ['p1', 'p2', 'p3'].every((id) => game.map.poi(id).hidden && game.map.poi(id).scanOnly && !game.map.poi(id).discovered));
 
 console.log('--- Intro ---');
-p = start(); const P1 = game.map.poi('p1');
+p = start(); let P1 = game.map.poi('p1');
 check('Al empezar no hay enemigos', game.enemies.filter((e) => e.alive && e.osc).length === 0 && !game.strains.enabled);
 check('Hay flecha hacia el primer punto', game.objective && Math.abs(game.objective.x - P1.x) < 1 && /primer punto/.test(game.objective.text), game.objective && game.objective.text);
 until(() => game.dialogue.finished >= 2, 3000);
@@ -72,9 +72,10 @@ check('Todavía no hay Espinas', !game.enemies.some((e) => e.alive && e.defId ==
 until(() => game.enemies.some((e) => e.alive && e.defId === 'espina'), 3000);
 check('La primera Espina llega tras la línea 6', game.dialogue.finished >= 6, `fin=${game.dialogue.finished}`);
 killTag('intro'); step(3);
-check('Al destruir al último hostil suena meetEnemy', cur().type === 'dialogue' && cur().id === 'meetEnemy', cur().type);
-until(() => cur().type === 'scanPulse', 3000);
-check('Se pide escanear (F) como paso obligatorio', cur().type === 'scanPulse' && /Escanea/.test(game.objective.text), game.objective && game.objective.text);
+check('Al destruir al último hostil suena meetEnemy y ya se pide escanear (F)', cur().type === 'scanPulse' && game.dialogue.active && /Escanea/.test(game.objective.text), cur().type);
+{ const r = game.mission.vars.restos, o = game.objective;
+  check('Los restos se marcan con flecha y círculo', !!r && o.x === r.x && o.y === r.y && o.zone > 0); }
+until(() => !game.dialogue.active, 3000);
 step(300);
 check('Sin escanear no se avanza al primer punto', cur().type === 'scanPulse');
 check('El diálogo de la aleación aún no suena', !game.dialogue.active);
@@ -82,11 +83,16 @@ press('KeyF'); step(5);
 check('Tras escanear suena el diálogo de la aleación', cur().type === 'dialogue' && cur().id === 'meetAlloy', cur().type);
 until(() => cur().type === 'reachArea', 3000);
 check('Tras escanear sigue el viaje al primer punto', cur().type === 'reachArea' && cur().poi === 'p1', cur().type);
+{ // otra partida: F en mitad de meetEnemy (se sigue jugando desde aquí)
+  p = start(); until(() => game.enemies.some((e) => e.alive && e.defId === 'espina'), 6000); killTag('intro'); step(3);
+  const talking = game.dialogue.active; press('KeyF'); step(2);
+  check('Escanear en mitad de meetEnemy cumple el objetivo sin esperar', talking && cur().type === 'dialogue' && cur().id === 'meetAlloy', cur().type);
+  until(() => cur().type === 'reachArea', 3000); P1 = game.map.poi('p1'); }
 
 console.log('--- Primer punto ---');
 tp(P1.x + 100, P1.y); god();
 until(() => cur().type === 'findPoi', 3000);
-check('Luego se pide escanear (F)', cur().type === 'findPoi' && /Escanea/.test(game.objective.text));
+check('Luego se pide escanear (F), con círculo y flecha', cur().type === 'findPoi' && /Escanea/.test(game.objective.text) && game.objective.x === P1.x && game.objective.zone > 0);
 check('Ya hay Strains escondidos en asteroides', game.enemies.filter((e) => e.alive && e.rock).length >= 1, `n=${game.enemies.filter((e) => e.alive && e.rock).length}`);
 check('Los Strains escondidos no se ven sin escáner', game.enemies.filter((e) => e.rock).every((e) => !e.isVisible(game)));
 game.scanner.cd = 0; tp(P1.x + 100, P1.y); press('KeyF'); step(60);
@@ -114,8 +120,8 @@ until(() => cur().type === 'channelFight', 100); step(3);
 check('Empieza el envío del paquete (círculo) y suena debris', cur().type === 'channelFight' && game.dialogue.active && game.objective.zone > 0, game.objective.text);
 tp(P2.x + 800, P2.y); step(300);
 check('Fuera del círculo no avanza', game.mission.cur.progress < 0.1);
-tp(P2.x + 50, P2.y); step(60 * 40);
-until(() => cur().type === 'findPoi', 400);
+for (let i = 0; i < 200 && cur().type === 'channelFight'; i++) tp(P2.x + 50, P2.y, 20);
+killTag('envio');
 check('Envío completado -> se pide escanear los escombros', cur().type === 'findPoi' && cur().poi === 'p2');
 check('Aún no hay oleada', !game.enemies.some((e) => e.alive && e.tag === 'ola'));
 tp(P2.x + 50, P2.y); press('KeyF'); step(20);
@@ -140,29 +146,30 @@ const dummy = game.spawnEnemy('espina', P3.x + 600, P3.y); dummy.tag = 'x'; dumm
 tp(P3.x + 50, P3.y); god();
 until(() => cur().type === 'channelFight', 100);
 check('Empieza el envío final', cur().poi === 'p3' && cur().type === 'channelFight');
-{ const n0 = game.dialogue.total;
-  for (let i = 0; i < 10; i++) { tp(P3.x + 50, P3.y, 1); step(30); }
-  check('Con un hostil cerca el diálogo signal espera', game.dialogue.total === n0 && /Destruye a los hostiles cercanos/.test(game.objective.text), game.objective && game.objective.text);
-  dummy.alive = false; step(3); tp(P3.x + 50, P3.y, 2); step(5);
-  check('Sin hostiles cerca suena signal', game.dialogue.total > n0); }
-const n0 = game.dialogue.total - 1;   // signalA ya suena (1 línea)
-const fa = () => game.enemies.filter((e) => e.alive && e.tag === 'final').length;
-let waves = 0, prev = 0, tAtW1 = null, linesAtW1, linesAtW2, finAtW2, progAtW2, noCountInWave = true, pW, lastProg = 0, closeBeforeEnd = false;
-for (let i = 0; i < 4000 && cur().type === 'channelFight'; i++) {
-  tp(P3.x + 50, P3.y, 1); step(29);
-  const n = fa(), pr = game.mission.cur.progress;
-  if (n > 0 && prev === 0) { waves++; if (waves === 1) { linesAtW1 = game.dialogue.total - n0; tAtW1 = pr; } else { linesAtW2 = game.dialogue.total - n0; finAtW2 = game.dialogue.finished - n0; progAtW2 = pr; } pW = pr; }
-  if (n > 0 && pr > pW + 0.01) noCountInWave = false;
-  if (n > 0 && i % 3 === 0) killTag('final');
-  if (waves === 2 && n === 0 && pr < 36) closeBeforeEnd = closeBeforeEnd || game.dialogue.total - n0 >= 6 && pr < 30;
-  prev = n; lastProg = pr;
-}
-check('Primera oleada: solo ha sonado signalA (1 línea) y el contador no pasa de ~' + tAtW1, waves >= 1 && linesAtW1 === 1, `líneas=${linesAtW1}`);
-check('Hay descanso tras la 1.ª oleada antes de signalB y de la 2.ª', waves === 2 && linesAtW2 === 4 && finAtW2 >= 4, `líneas=${linesAtW2} fin=${finAtW2}`);
-check('La 2.ª oleada llega con el contador antes del final (queda descanso)', progAtW2 < 36 * 0.95, `p=${progAtW2}`);
-check('El contador se detiene mientras hay oleada viva', noCountInWave);
-check('signalC (cierre) no suena antes de completar el envío', !closeBeforeEnd);
-check('Se completaron 2 oleadas y los 6 diálogos', waves === 2 && game.dialogue.total - n0 === 6, `waves=${waves} líneas=${game.dialogue.total - n0}`);
+{ const n0 = game.dialogue.total - 1, F = cur().flow;   // signalA ya suena (1 línea)
+  const fa = () => game.enemies.filter((e) => e.alive && e.tag === 'final').length;
+  let stalled = false, maxQuiet = 0, early = false, circle = true, prev = game.mission.cur.progress;
+  for (let i = 0; i < 600 && cur().type === 'channelFight'; i++) {
+    tp(P3.x + 50, P3.y, 20);
+    if (cur().type !== 'channelFight') break;
+    const pr = game.mission.cur.progress;
+    if (pr < 38) { if (pr <= prev) stalled = true; if (game.dialogue.total - n0 > 4) early = true; circle = circle && game.objective.zone > 0; }
+    prev = pr;
+    maxQuiet = Math.max(maxQuiet, fa());
+  }
+  check('El contador no se detiene aunque haya hostiles', !stalled && dummy.alive);
+  check('El círculo se ve durante todo el envío', circle);
+  check('Sin diálogo llegan más hostiles, con un tope moderado', maxQuiet > F.talk.max && maxQuiet <= F.quiet.max, `máx=${maxQuiet}`);
+  check('signalC (cierre) no suena antes de completar el envío', !early);
+  check('Suenan los 6 diálogos', game.dialogue.total - n0 === 6, `líneas=${game.dialogue.total - n0}`); }
+dummy.alive = false;
+{ // con un diálogo en marcha: solo unos pocos Strains
+  const s = { def: G.data.missionDefs.m02.steps.find((q) => q.tag === 'final'), tag: 'charla', mode: null, next: 0 };
+  game.dialogue.play([['sistema', 'x', 999]]);
+  for (let i = 0; i < 3600; i++) G.MissionSteps.channelFight.flow(s, game, 1 / 60);
+  const l = game.enemies.filter((e) => e.alive && e.tag === 'charla');
+  check('Durante un diálogo aparecen pocos Strains y ninguna Espina', l.length > 0 && l.length <= 3 && l.every((e) => e.defId === 'strain'), `n=${l.length}`);
+  killTag('charla'); game.dialogue.clear(); }
 killTag('final'); step(3);
 until(() => cur().type === 'findPoi', 600);
 check('Envío completo -> escanear', cur().type === 'findPoi' && cur().poi === 'p3');

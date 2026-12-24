@@ -29,8 +29,9 @@
   G.Touch.init(input, canvas, app);
   G.game = app.game;
 
-  // Móvil en vertical: el juego es apaisado. Se pide girar el dispositivo y la partida se pausa.
-  const portrait = () => camera.viewH > camera.viewW && camera.viewW < 700;
+  // Móvil en vertical: el juego es apaisado. Se pide girar el dispositivo y la partida se pausa. Solo en móviles: en un PC una ventana
+  // estrecha no se puede "girar".
+  const portrait = () => G.Touch.mobile && camera.viewH > camera.viewW && camera.viewW < 700;
 
   function update(dt) {
     if (portrait() && app.screen === 'mission' && app.game.state === 'playing') app.game.state = 'paused';
@@ -69,7 +70,9 @@
     G.Dark.draw(ctx, game, camera);   // visión limitada del Espacio Oscuro (solo si game.dark)
 
     // Pantalla
-    const hk = s > 1 ? 1 : Math.max(0.55, Math.min(1, camera.viewH / 600));   // HUD más pequeño en móvil
+    // HUD más pequeño en pantallas bajas; en táctil se reduce menos (el HUD táctil tiene menos cosas y el texto debe leerse).
+    const hk = s > 1 ? 1 : G.Touch.active ? Math.max(0.75, Math.min(1, camera.viewH / 440)) : Math.max(0.55, Math.min(1, camera.viewH / 600));
+    G.HUD.k = s * hk;   // px CSS por unidad del HUD (lo usa G.Touch para colocar lo suyo)
     let hud = ui;
     if (hk < 1) {
       hud = Object.create(camera);

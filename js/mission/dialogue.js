@@ -47,7 +47,8 @@ G.Dialogue = class {
   // (el bloque ha terminado cuando finished >= ese número).
   play(lines, opts = {}) {
     for (const l of lines) {
-      const [who, text, hold] = Array.isArray(l) ? l : [l.who, l.text, l.hold];
+      const [who, raw, hold] = Array.isArray(l) ? l : [l.who, l.text, l.hold];
+      const text = G.Touch ? G.Touch.text(raw) : raw;   // en móvil, sin nombres de teclas
       this.queue.push({ who, text, hold: typeof hold === 'number' ? hold : undefined, scene: !!opts.scene });
       this.total++;
     }
@@ -108,10 +109,25 @@ G.Dialogue = class {
     const c = this.cur;
     if (!c) return;
     const sp = G.data.speakers[c.who] || { name: c.who, color: '#e8f0ff', face: [] };
-    const reserved = G.Minimap.R * 2 + G.Minimap.margin * 2;
-    const w = Math.max(320, Math.min(760, cam.viewW - reserved * 2)), h = 104;
-    // En pantallas bajas (móvil en horizontal) va pegado abajo para no tapar la nave, que está en el centro.
-    const x = Math.round(cam.viewW / 2 - w / 2), y = cam.viewH - h - (cam.viewH < 500 ? 8 : 64);
+    const touch = !!(G.Touch && G.Touch.active);
+    ctx.font = '14px Consolas, monospace';
+    let w, h = 104, x, y;
+    if (touch) {
+      // Entre los dos joysticks; si no hay sitio, arriba bajo el objetivo. Crece si el texto necesita más líneas.
+      const k = G.HUD.k || 1, B = G.Touch.band(120 * k);
+      w = Math.min(620, (B.x1 - B.x0) / k);
+      const low = w >= 340;
+      if (!low) w = Math.min(520, cam.viewW - 40);
+      h = Math.max(92, 40 + G.UI.wrap(ctx, c.text, w - 124).length * 17);
+      x = Math.round(low ? (B.x0 / k + (B.x1 - B.x0) / k / 2) - w / 2 : cam.viewW / 2 - w / 2);
+      y = low ? cam.viewH - h - 8 : 84;
+    } else {
+      const reserved = G.Minimap.R * 2 + G.Minimap.margin * 2;
+      w = Math.max(Math.min(320, cam.viewW - 16), Math.min(760, cam.viewW - reserved * 2));
+      h = Math.max(h, 40 + G.UI.wrap(ctx, c.text, w - 124).length * 17);   // ventanas estrechas: más líneas
+      // En pantallas bajas va pegado abajo para no tapar la nave, que está en el centro.
+      x = Math.round(cam.viewW / 2 - w / 2); y = cam.viewH - h - (cam.viewH < 500 ? 8 : 64);
+    }
     ctx.save();
     if (c.scene) {
       // Escena: bandas de cine arriba y abajo
@@ -128,7 +144,7 @@ G.Dialogue = class {
 
     // Retrato de texto
     ctx.fillStyle = 'rgba(255,255,255,0.04)';
-    ctx.fillRect(x + 8, y + 8, 88, h - 16);
+    ctx.fillRect(x + 8, y + 8, 88, 88 - (h < 104 ? 12 : 0));
     ctx.font = '13px Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -146,12 +162,12 @@ G.Dialogue = class {
     ctx.fillStyle = '#e8f0ff';
     const shown = c.text.slice(0, Math.floor(this.chars));
     const lines = G.UI.wrap(ctx, shown, w - 124);
-    lines.slice(0, 4).forEach((l, i) => ctx.fillText(l, x + 108, y + 32 + i * 17));
+    lines.forEach((l, i) => ctx.fillText(l, x + 108, y + 32 + i * 17));
     if (this.chars >= c.text.length && Math.sin(time * 6) > 0) {
       ctx.fillStyle = '#9fb3d9';
       ctx.font = '10px Consolas, monospace';
       ctx.textAlign = 'right';
-      ctx.fillText('Enter ▶', x + w - 8, y + h - 16);
+      ctx.fillText(touch ? 'Toca ▶' : 'Enter ▶', x + w - 8, y + h - 16);
     }
     ctx.restore();
   }

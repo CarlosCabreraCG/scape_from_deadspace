@@ -10,6 +10,9 @@ G.Screens = {};
   const fmtTime = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const stateColor = { done: '#5dff8a', available: '#e8f0ff', locked: '#5a6478', owned: '#5dff8a', buyable: '#ffd36b' };
 
+  const touch = () => !!(G.Touch && G.Touch.active);
+  const rowOf = (c, normal, compact) => (touch() ? Math.max(36, normal) : c ? compact : normal);   // filas que se aciertan con el dedo
+
   // ---------------------------------------------------------------- Menú principal
   G.Screens.menu = {
     layout(app, cam) {
@@ -66,7 +69,7 @@ G.Screens = {};
         const stock = Object.keys(d.plans).filter((k) => d.plans[k] > 0).map((k) => `${G.data.planName(k)} ×${d.plans[k]}`);
         UI.text(ctx, `Nave: ${G.data.ships[d.currentShip].name}   ·   Planos: ${G.devUnlimited ? 'ilimitados (desarrollador)' : stock.length ? stock.slice(0, 4).join(' · ') + (stock.length > 4 ? ' …' : '') : 'ninguno'}`,
           cam.viewW - Dm.m, Dm.subY, { size: Dm.c ? 11 : 12, color: '#9fb3d9', align: 'right' });
-        let help = 'Esc menú principal';
+        let help = touch() ? '' : 'Esc menú principal';   // en táctil: OPCIONES > MENÚ PRINCIPAL
         // #dev
         if (G.dev) help = 'Pruebas: F8 completar la misión seleccionada · F9 +1000 créditos y +100 PI     ·     ' + help;
         // #/dev
@@ -112,20 +115,24 @@ G.Screens = {};
       ctx.fillStyle = w.selected ? 'rgba(110,230,255,0.2)' : hover ? 'rgba(110,230,255,0.1)' : 'rgba(8,16,32,0.8)';
       ctx.fillRect(w.x, w.y, w.w, w.h);
       if (w.selected) { ctx.strokeStyle = '#6fe6ff'; ctx.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1); }
-      UI.text(ctx, label, w.x + 10, w.y + w.h / 2, { size: 13, bold: w.selected, color, baseline: 'middle' });
+      ctx.font = UI.font(12);
+      const room = w.w - 26 - (right ? ctx.measureText(right).width : 0);
+      let size = 13;
+      for (ctx.font = UI.font(size, w.selected); size > 8 && ctx.measureText(label).width > room;) ctx.font = UI.font(--size, w.selected);   // que no pise el texto de la derecha
+      UI.text(ctx, label, w.x + 10, w.y + w.h / 2, { size, bold: w.selected, color, baseline: 'middle' });
       if (right) UI.text(ctx, right, w.x + w.w - 10, w.y + w.h / 2, { size: 12, color, align: 'right', baseline: 'middle' });
       ctx.restore();
     },
 
     scrollHint(W, x, y, w, rows) {
       if (rows.max === 0) return;
-      W.push(deco((ctx) => UI.text(ctx, `▲▼ rueda del ratón (${rows.start + 1}–${rows.end})`, x + w, y, { size: 11, color: '#566078', align: 'right' })));
+      W.push(deco((ctx) => UI.text(ctx, `▲▼ ${touch() ? 'desliza' : 'rueda del ratón'} (${rows.start + 1}–${rows.end})`, x + w, y, { size: 11, color: '#566078', align: 'right' })));
     },
 
     // --- Pestaña MISIONES ---
     missions(app, A, W) {
       const pr = app.progress, ids = ['sim', ...G.data.campaign.map((m) => m.id)];
-      const listW = Math.min(440, Math.floor(A.w * 0.42)), rowH = A.c ? 26 : 30;
+      const listW = Math.min(440, Math.floor(A.w * 0.42)), rowH = rowOf(A.c, 30, 26);
       const rows = this.listRows(app, 'missions', ids.length, A.h - 18, rowH);
       for (let i = rows.start; i < rows.end; i++) {
         const id = ids[i], m = G.data.missionById(id), st = pr.missionState(id);
@@ -193,7 +200,7 @@ G.Screens = {};
     // --- Pestaña NAVES ---
     ships(app, A, W) {
       const pr = app.progress, ids = G.data.shipOrder;
-      const listW = Math.min(380, Math.floor(A.w * 0.36)), rowH = A.c ? 32 : 44;
+      const listW = Math.min(380, Math.floor(A.w * 0.36)), rowH = A.c ? rowOf(true, 32, 32) : 44;
       const rows = this.listRows(app, 'ships', ids.length, A.h - 18, rowH);
       for (let i = rows.start; i < rows.end; i++) {
         const id = ids[i], s = G.data.ships[id], st = pr.shipState(id);
@@ -494,7 +501,7 @@ G.Screens = {};
 
     // --- Pestaña CÓDICE ---
     codex(app, A, W) {
-      const pr = app.progress, ids = G.data.codexOrder || G.data.enemyOrder, rowH = A.c ? 26 : 30;
+      const pr = app.progress, ids = G.data.codexOrder || G.data.enemyOrder, rowH = rowOf(A.c, 30, 26);
       const listW = Math.min(320, Math.floor(A.w * 0.3));
       const known = (id) => (pr.data.codex[id] || 0) > 0;
       const nKnown = ids.filter(known).length;
@@ -551,6 +558,26 @@ G.Screens = {};
 
     // --- Pestaña CONTROLES: reasignar teclas (clic en una acción y pulsar la nueva tecla) ---
     controls(app, A, W) {
+      if (touch()) {
+        const L = [
+          ['Joystick izquierdo', 'mover. Hasta el borde: mini-impulso o boost.'],
+          ['Joystick derecho', 'apuntar y disparar. Hasta el borde: misiles o rayo.'],
+          ['SCAN', 'pulso de escaneo.'],
+          ['VANT', 'activa o para el ataque automático de los vants.'],
+          ['Otros botones', 'los sistemas de la nave equipada (salto, escudo, especial) y Asil.'],
+          ['Radar', 'tócalo para abrir el mapa grande.'],
+          ['Tocar la pantalla', 'pasar al siguiente mensaje de radio.'],
+        ];
+        W.push(deco((ctx) => {
+          UI.panel(ctx, A.x, A.y, A.w, A.h);
+          const lh = Math.min(34, Math.floor((A.h - 20) / L.length));
+          L.forEach(([a, b], i) => {
+            UI.text(ctx, a, A.x + 16, A.y + 14 + i * lh, { size: 14, bold: true, color: '#6fe6ff' });
+            UI.text(ctx, b, A.x + 190, A.y + 14 + i * lh, { size: 14 });
+          });
+        }));
+        return;
+      }
       const pr = app.progress, K = G.Keys, rowH = A.c ? 28 : 34, colW = Math.min(420, Math.floor((A.w - 20) / 2));
       const stop = () => { app.input.capture = null; app.rebind = null; };
       K.actions.forEach(([id, name], i) => {

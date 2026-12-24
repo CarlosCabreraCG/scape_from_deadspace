@@ -10,7 +10,8 @@ html, body {
 #game {
   display: block;
   width: 100vw;
-  height: 100vh;
+  height: 100%;
+  height: 100dvh;                    /* alto visible real: 100vh incluye la barra del navegador móvil y deformaba el dibujo */
   cursor: crosshair;
   outline: none;
   touch-action: none;                /* el juego gestiona los toques (joysticks): sin scroll ni zoom */

@@ -1,4 +1,15 @@
-# Control táctil (Android) — traspaso para continuar
+# Control táctil (Android)
+
+## Estado actual (manda sobre lo de abajo, que es el diseño original)
+- `js/core/touch.js` está completo y enganchado en `main.js`. Joysticks **fijos** (`cfg.joyR` 84 × escala `s`), botones en **arco** alrededor del derecho y radar arriba a la derecha (tocarlo = mapa grande) con la pausa al lado. Las cargas de impulso/misil van dentro de cada joystick y los enfriamientos en cada botón; por eso el HUD táctil no dibuja iconos de habilidad ni paneles de vants/Asil.
+- `G.Touch.mobile` = `(pointer: coarse)`. Solo entonces se pide girar el dispositivo y pantalla completa. `G.Touch.active` = móvil, primer toque o `?touch`.
+- `G.HUD.k`: px CSS por unidad del HUD. `G.Touch.band(h)`: hueco libre entre controles (lo usa el diálogo).
+- `G.Touch.text(t)` cambia las teclas de los guiones por su equivalente táctil (`words`): si un texto nuevo cita una tecla de otra forma, añade su regla.
+- Menús: arrastrar = rueda (`cfg.dragRow`), filas de 36 px, CONTROLES explica el esquema táctil.
+- Sin barra del navegador: `manifest.webmanifest` + `icons/` (instalable, solo por HTTPS) y, sin instalar, `goFull()` al primer toque. `tools/build.js` los copia a `release/`.
+- Prueba: `tests/touch.test.js`. Pendiente: tope de entidades y medir en un móvil real (puntos 7 y 8).
+
+# Traspaso original
 
 Estado: **a medias**. La lógica de juego ya está adaptada; falta la capa táctil en sí (`js/core/touch.js` es un esqueleto) y los ajustes de HUD/menús. Léelo junto con `docs/ai/core.md` y `docs/ai/ui.md`. El usuario dio permiso para tocar `core/input.js`, `ui/hud.js`, `ui/menus.js` y `player/drones.js`.
 

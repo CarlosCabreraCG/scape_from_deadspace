@@ -47,37 +47,43 @@ G.data.missionDefs = G.data.missionDefs || {};
     ],
   };
 
+  // Hostiles que llegan durante los envíos: pocos Strains mientras alguien habla, más (con moderación: es el nivel 2) en los silencios.
+  const flow = {
+    talk:  { every: [5, 8],   strains: [1, 1], espina: 0,   max: 3 },
+    quiet: { every: [3.5, 5], strains: [2, 3], espina: 0.4, max: 8 },
+  };
+
   G.data.missionDefs.m02 = {
     map: 'm02',
     steps: [
       // 1) Intro: enemigos desde la 4.ª línea; la primera Espina, tras "hostiles extraños detectados" (línea 6).
       { type: 'introFight', dialogue: 'intro', strainAt: 4, strains: 4, espinaAt: 6, espinas: 2, poi: 'p1' },
-      // 2) Al destruir a los nuevos hostiles (Espinas): escaneo OBLIGATORIO (F) antes de seguir. Luego, primer punto: escanear (F) revela
-      //    escombros, caja negra de Jaktfalk y Strains escondidos -> resto del diálogo.
-      { type: 'dialogue', id: 'meetEnemy' },
-      { type: 'scanPulse', text: 'Escanea (F) los restos del hostil' },
+      // 2) Al destruir a los nuevos hostiles (Espinas): escaneo OBLIGATORIO (F) de sus restos, marcados con círculo y flecha. meetEnemy suena
+      //    sin bloquear: si se escanea mientras habla, ya cuenta. Luego, primer punto: escanear (F) revela escombros, caja negra de
+      //    Jaktfalk y Strains escondidos -> resto del diálogo.
+      { type: 'scanPulse', say: 'meetEnemy', at: 'restos', zone: 200, text: 'Escanea (F) los restos del hostil' },
       { type: 'dialogue', id: 'meetAlloy' },   // recién tras escanear el jugador nota la aleación
       { type: 'reachArea', poi: 'p1', discover: false, r: 900, label: 'primer punto de búsqueda' },
       { type: 'hiddenStrains', count: 4, min: 500, max: 1600 },
-      { type: 'findPoi', poi: 'p1', hint: { poi: 'p1' }, text: 'Escanea (F) la zona' },
+      { type: 'findPoi', poi: 'p1', hint: { poi: 'p1' }, zone: 350, text: 'Escanea (F) la zona' },
       { type: 'strainField', cfg: { individualEvery: [22, 38], hordeEvery: [99999, 99999], rockChance: 0.8, maxAlive: 30 } },
       { type: 'dialogue', id: 'meetScan' },
       // 3) Segundo punto: envío del paquete (diálogo debris), F sobre los escombros y oleada.
       { type: 'reachArea', poi: 'p2', discover: false, r: 900, label: 'segundo punto de búsqueda' },
-      // El diálogo (sayWhenCalm) solo suena sin hostiles cerca y con el jugador en la zona: la cuenta del envío empieza al acabar de hablar.
-      { type: 'channelFight', poi: 'p2', r: 350, time: 14, events: [{ at: 0, say: 'debris' }] },
-      { type: 'findPoi', poi: 'p2', hint: { poi: 'p2' }, text: 'Escanea (F) los escombros' },
+      // El contador sigue siempre que el jugador esté en el círculo, aunque haya hostiles o diálogos. Escanear durante el envío también vale
+      // para el escaneo que viene después (el POI queda descubierto). debris dura ~18 s: quedan ~8 s de más acción.
+      { type: 'channelFight', poi: 'p2', r: 350, time: 26, flow, events: [{ at: 0, say: 'debris' }] },
+      { type: 'findPoi', poi: 'p2', hint: { poi: 'p2' }, zone: 350, text: 'Escanea (F) los escombros' },
       { type: 'wave', strains: 12, espinas: 3, min: 800, max: 1400, tag: 'ola', checkpoint: true },
       // 4) Tercer punto: tras vencer la oleada, envío final (signal).
       { type: 'reachArea', poi: 'p3', discover: false, r: 900, label: 'tercer punto de búsqueda', checkpoint: true },
-      // Envío final con la secuencia: signalA -> oleada 1 -> descanso (sigue enviando) -> signalB -> oleada 2 -> descanso (termina el envío)
-      // -> signalC (cierre: ahora sí Jaktfalk puede volver a Freya II).
-      { type: 'channelFight', poi: 'p3', r: 350, time: 36, tag: 'final', events: [
-        { at: 0, say: 'signalA', waveAt: 0.12, wave: { strains: 6, espinas: 2 } },
-        { at: 0.25, say: 'signalB', wave: { strains: 10, espinas: 4 } },
+      // Envío final: signalA -> hostiles -> signalB -> hostiles -> envío completo -> signalC (cierre: ahora sí Jaktfalk puede volver a Freya II).
+      { type: 'channelFight', poi: 'p3', r: 350, time: 38, tag: 'final', flow, events: [
+        { at: 0, say: 'signalA' },
+        { at: 0.36, say: 'signalB' },
         { at: 1, say: 'signalC' },
       ] },
-      { type: 'findPoi', poi: 'p3', hint: { poi: 'p3' }, text: 'Escanea (F) los escombros' },
+      { type: 'findPoi', poi: 'p3', hint: { poi: 'p3' }, zone: 350, text: 'Escanea (F) los escombros' },
       { type: 'strainField', cfg: { individualEvery: [70, 110], hordeEvery: [99999, 99999], rockChance: 0.8, maxAlive: 8 } },
       { type: 'wait', time: 3 },   // deja que el escaneo termine y la caja negra del último punto se recoja antes de la escena final
       { type: 'dialogue', id: 'outro', scene: true },

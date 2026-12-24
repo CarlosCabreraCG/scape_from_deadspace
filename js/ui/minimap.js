@@ -1,10 +1,11 @@
-// Minimapa circular (abajo a la izquierda) y mapa grande (M / Tab).
+// Minimapa circular (abajo a la izquierda; en táctil arriba a la derecha, porque abajo están los joysticks) y mapa grande (M / Tab).
 G.Minimap = {
   R: 90,          // radio en pantalla (180 px de diámetro)
   range: 2600,    // radio de mundo que cubre
   margin: 16,
 
   center(cam) {
+    if (G.Touch && G.Touch.active) return { x: cam.viewW - this.margin - this.R, y: this.margin + this.R };
     return { x: this.margin + this.R, y: cam.viewH - this.margin - this.R };
   },
 
@@ -238,7 +239,7 @@ G.BigMap = {
     ctx.fillText('MAPA DEL SECTOR', W / 2, 14);
     ctx.font = '11px Consolas, monospace';
     ctx.fillStyle = '#9fb3d9';
-    ctx.fillText('M / Tab para cerrar', W / 2, 34);
+    ctx.fillText(G.Touch.active ? 'Toca CERRAR para volver' : 'M / Tab para cerrar', W / 2, 34);
     ctx.restore();
   },
 };
