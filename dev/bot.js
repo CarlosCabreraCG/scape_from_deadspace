@@ -25,7 +25,8 @@ G.Bot = class {
   // Lanza la misión con el progreso que tendría un jugador que llega a ella.
   start(app, ship, mission = 'm03') {
     app.newGame();
-    for (const id of ['m01', 'm02', 'd1']) app.progress.completeMission(id);
+    this.mission = mission;
+    for (const id of mission === 'm05' ? ['m01', 'm02', 'd1', 'm03', 'm04'] : ['m01', 'm02', 'd1']) app.progress.completeMission(id);
     if (!app.progress.data.ships.includes(ship)) app.progress.data.ships.push(ship);
     app.progress.data.currentShip = ship;
     app.input = app.game.input = this.input;
@@ -37,9 +38,14 @@ G.Bot = class {
       bot.log.dialogues.push({ id, first: end - lines.length, last: end, queued: bot.t, start: null, end: null });
       return end;
     };
+    const die = G.Enemy.prototype.die;
+    bot.log.kills = 0;
+    G.Enemy.prototype.die = function (game, byPlayer, ...rest) { if (this.alive && byPlayer) bot.log.kills++; return die.call(this, game, byPlayer, ...rest); };
     app.startSortie(mission);
     const g = app.game;
     if (this.mode === 'pasivo') { g.player.sys = Object.assign({}, g.player.sys, { turret: false }); g.player.drones = null; }
+    else if (mission === 'm05') { g.player.drones = null; g.player.grantDrones(1); }   // un solo vant
+    this.log.vants = g.player.drones ? g.player.drones.max : 0;
   }
 
   // Un paso: decidir, avanzar el juego (`update`) y anotar.
@@ -63,7 +69,7 @@ G.Bot = class {
     if (p.parasites > 0 && (this.tapT = (this.tapT || 0) - dt) <= 0) { this.taps.add(G.Keys.code('boost')); this.tapT = 0.4; this.log.detach = (this.log.detach || 0) + 1; }
     const obj = g.objective;
     let tx = p.x, ty = p.y, target = null;
-    if (route && ob) {
+    if (route && ob && ob.alive) {
       this.orbit += dt * (this.mode === 'ruta' ? 0 : 0.9);
       const r = this.mode === 'ruta' ? 150 : 230;
       let a = this.orbit;
@@ -83,7 +89,11 @@ G.Bot = class {
           this.log.stuck = (this.log.stuck || []).concat({ leg: this.legOf(route), n });
         }
       } else this.waitT = 0;
-    } else if (obj && obj.x !== null && obj.x !== undefined) { tx = obj.x; ty = obj.y; }
+    } else {
+      if (this.mode === 'activo' && this.mission === 'm05') target = this.pickTarget(g, p);
+      if (obj && obj.x !== null && obj.x !== undefined) { tx = obj.x; ty = obj.y; }
+      else if (target) { tx = target.x; ty = target.y; }
+    }
 
     // Movimiento: recto al destino; si un asteroide lo frena, se aparta de lado un momento.
     const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 120);
@@ -119,11 +129,15 @@ G.Bot = class {
 
   route(g) {
     const s = g.mission && g.mission.cur;
-    return s && s.def.type === 'escortRoute' ? s : null;
+    return s && (s.def.type === 'escortRoute' || s.def.type === 'recoverPod') ? s : null;
   }
 
   // Número de tramo (1–4) según las oleadas del paso.
-  legOf(s) { const id = s.def.legs[Math.min(s.i, s.def.legs.length - 1)].waveSet; return ['m03a', 'm03b', 'm03c', 'm03d'].indexOf(id) + 1; }
+  legOf(s) {
+    if (s.def.type === 'recoverPod') return 'recogida';
+    const id = s.def.legs[Math.min(s.i, s.def.legs.length - 1)].waveSet;
+    return id === 'm05ob' ? 'escolta' : ['m03a', 'm03b', 'm03c', 'm03d'].indexOf(id) + 1;
+  }
 
   event(text) { this.log.events.push({ t: this.t, text }); }
 
@@ -153,11 +167,17 @@ G.Bot = class {
       L.legs.push({ leg: this.arrived, t: this.t, hpArrive: this.prevHp, hpAfter: hp });   // llegada: antes y después de reparar en la estación
     }
     this.prevHp = hp;
+    // Rastro Axion II: cómo llega a la cápsula y si sale vivo de la recogida.
+    if (route && route.def.type === 'recoverPod' && ob && ob.alive) {
+      if (!L.arrive) L.arrive = { t: this.t, hp };
+      if (route.ph !== 'load' && !L.capsule) L.capsule = { t: this.t, hp, kills: L.kills };
+    }
     for (const id of ['giovanni', 'liza']) {
       const w = L.waves[L.waves.length - 1];
       if (w && !L.fallen[id] && !g.ally(id) && g.state === 'playing' && route && route.ph !== 'pulse') L.fallen[id] = { t: this.t, leg: w.leg, n: w.n };
     }
     if (g.state === 'won' || g.state === 'failed' || g.state === 'dead') this.finish(g.state === 'won' ? 'ganada' : g.endReason || g.state);
+    else if (this.mode === 'pasivo' && L.capsule) this.finish('el Obregon sale con la cápsula');
     else if (this.t > 1500) this.finish('atascado');
   }
 

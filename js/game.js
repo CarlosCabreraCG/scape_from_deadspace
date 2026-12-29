@@ -81,10 +81,14 @@ G.Game = class {
     this.map.placePlans(this.planPool);
     this.tokenIds = [];        // fichas conseguidas en este intento
     this.cinematic = null;     // animación sin control (propulsión del motor experimental)
+    this.megaChance = (this.missionDef && this.missionDef.megaStrain) || 0;   // fracción de Strains que salen como Mega-strain
     this.strains = new G.StrainDirector(this);   // apariciones de Strains (nivel 1)
     this.chunks = new G.Chunks(this);   // carga por cuadros (11 × 11), línea roja y anillo exterior
+    this.savedAllyHp = null;
     this.mission = this.missionDef ? new G.Mission(this, this.missionDef, this.retryFrom) : null;
     this.retryFrom = null;
+    const rocks = G.data.rockStrains[this.mapId];
+    if (rocks && this.missionDef) this.strains.scatter(rocks);
   }
 
   // Reintento tras morir o fracasar: desde el último punto de control de la misión (o desde el principio).
@@ -102,6 +106,7 @@ G.Game = class {
 
   // --- API usada por otros sistemas ---
   spawnEnemy(defId, x, y) {
+    if (defId === 'strain' && this.megaChance && Math.random() < this.megaChance) defId = 'strainMega';
     const e = new G.Enemy(defId, x, y, G.data.levelScale(this.level), G.data.hardenedMult(this.level));
     e.dmgScale *= this.enemyDmgMult;
     this.enemies.push(e);
@@ -122,20 +127,15 @@ G.Game = class {
   }
 
   // ¿Puede recoger este objeto? (el hielo se limita a 10 cubos a la vez)
-  canCollect(pk) { return !(pk.item === 'hielo' && (this.inventory.hielo || 0) >= 10); }
+  canCollect(pk) { return !pk.locked && !(pk.item === 'hielo' && (this.inventory.hielo || 0) >= 10); }
 
   enemyNear(x, y, r) {
     for (const e of this.enemies) {
-      if (!e.alive) continue;
+      if (!e.alive || e.rock) continue;
       const dx = e.x - x, dy = e.y - y;
       if (dx * dx + dy * dy < r * r) return true;
     }
     return false;
-  }
-
-  // ¿Algo impide teletransportarse de (x0,y0) a (x1,y1)? (muros del Vórtice)
-  blocksTeleport(x0, y0, x1, y1) {
-    return this.hazards.blocksTeleport(x1, y1, this.player.hitRadius);
   }
 
   // Posición del jugador hace `ago` segundos.
@@ -172,6 +172,8 @@ G.Game = class {
 
   addAlly(o) {
     const a = new G.MissionAlly(o);
+    const saved = this.savedAllyHp && this.savedAllyHp.get(a.id);   // reintento: vida que tenía en el punto de control
+    if (saved !== undefined && saved !== null) { a.hp = a.maxHp * saved; this.savedAllyHp.delete(a.id); }
     this.allies = this.allies.filter((x) => x.id !== a.id);
     this.allies.push(a);
     return a;
@@ -360,7 +362,7 @@ G.Game = class {
       if (!e.alive) continue;
       if (!this.chunks.isActive(e)) continue;   // fuera de los 11 × 11 cuadros: congelado
       e.update(dt, this);
-      if (!e.attached && !e.parent && !e.def.boss) this.map.collideEnemy(e);
+      if (!e.attached && !e.parent && !e.def.boss && !e.rock) this.map.collideEnemy(e);
     }
 
     // Rejilla espacial con los enemigos vivos
@@ -498,7 +500,7 @@ G.Game = class {
     this._sepPhase = ((this._sepPhase || 0) + 1) & 1;   // cada paso se procesa la mitad de los enemigos (con el doble de empuje)
     for (let i = this._sepPhase; i < list.length; i += 2) {
       const e = list[i];
-      if (!e.alive || e.attached || e.parent || e.ghost) continue;
+      if (!e.alive || e.attached || e.parent || e.ghost || e.rock) continue;
       this.grid.query(e.x, e.y, e.radius * 2 + 40, near);
       for (const n of near) {
         if (n === e || !n.alive || n.attached || n.parent || n.ghost || n.owner === e || e.owner === n) continue;
@@ -540,6 +542,7 @@ G.Game = class {
 
       const dmg = e.def.contactDmg * e.dmgScale;
       p.takeDamage(dmg, this, true);
+      if (e.def.contactSlow && !p.safe) p.applyStatus('slow', e.def.contactSlow);
       if (e.def.dieOnContact && !e.noSuicide) {
         e.die(this, false);
         p.vx -= nx * 120; p.vy -= ny * 120;
@@ -617,6 +620,12 @@ G.Game = class {
       ctx.restore();
     }
     if (o.x == null) return;
+    if (o.progress > 0) {   // arco de recuperación de una pieza
+      ctx.save();
+      ctx.strokeStyle = '#9fffb0'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(o.x, o.y, 34, -Math.PI / 2, -Math.PI / 2 + o.progress * Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     const k = (this.time * 0.8) % 1;
     ctx.save();
     if (o.zone) {

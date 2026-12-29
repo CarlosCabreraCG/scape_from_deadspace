@@ -7,6 +7,15 @@ Lógica de compra en `js/meta/progress.js`; apariciones en `map.placePlans` / `p
 - **Créditos** y **PI** (puntos de investigación). Los PI salen de las *balizas de investigación* (ocultas, se ven con F) y de las misiones.
 - Casco y arsenal: solo créditos. Sistemas: solo PI. Armamento, escudo, motores y naves: ambas.
 
+### Dónde cambiar los PI y las cajas
+| Qué | Dónde |
+|---|---|
+| PI al destruir cada enemigo (Hidra en adelante) | `js/data/enemies.js`, campo `research` |
+| Multiplicador global de esos PI (0 = desactivado) | `js/data/progression.js`, `G.data.research.killMult` |
+| Suma y aviso en pantalla | `js/enemies/base.js`, `die()` |
+| Balizas ocultas / cajas visibles de un mapa | mapa de la misión: `research: n` y `pickups` (`research`, `credits`), p. ej. `missions/m04.js` |
+| Planos sueltos de un mapa | mapa: `planSlots: { count, chance }` (por defecto `G.data.plans.perMap/mapChance`) |
+
 ## Planos
 Clave `ship:<id>`, `upg:<línea>` o `drone:<tipo>`. Se consumen al comprar. Tres casos por compra:
 

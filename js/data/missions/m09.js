@@ -39,7 +39,7 @@ G.data.missionDefs.m09 = {
       g.toast('Una nave desconocida ataca a los Incursores', '#d8e8ff');
     }, say: 'asil' },
     { type: 'boss', tag: 'leviatan', name: 'Leviatanes' },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   dialogues: {
     intro: [

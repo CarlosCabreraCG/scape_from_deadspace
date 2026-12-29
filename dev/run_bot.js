@@ -16,7 +16,7 @@ function makeHtml() {
 }
 
 // Una partida: imprime su registro en JSON.
-function one(mode, ship, seed) {
+function one(mode, ship, seed, mission) {
   let a = seed * 2654435761 >>> 0;   // azar con semilla: cada partida se puede repetir
   Math.random = () => { a = a + 0x6D2B79F5 >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   global.window = global;
@@ -25,7 +25,7 @@ function one(mode, ship, seed) {
   console.warn = () => {};
   const bot = new G.Bot(mode), cam = new G.Camera(); cam.resize(1600, 900);
   const app = new G.App(bot.input, cam, G.Save.memoryStorage());
-  bot.start(app, ship);
+  bot.start(app, ship, mission);
   while (!bot.log.result) bot.tick(app, 1 / 60, (dt) => app.update(dt));
   process.stdout.write(JSON.stringify(bot.log));
 }
@@ -72,6 +72,42 @@ function report(all, n) {
   return out.join('\n');
 }
 
+// Rastro Axion II con la Céfiro: ¿sobrevive el Obregon con el bot pasivo y con el activo (1 vant)?
+function reportM05(all, n) {
+  const out = ['# Bot en Rastro Axion II (generado por `node dev/run_bot.js m05`)', '',
+    `Céfiro sin mejoras, bot inmortal, ${n} partidas por modo. Pasivo: ni armas ni vants. Activo: cañones, misiles y 1 vant.`, ''];
+  for (const mode of ['pasivo', 'activo']) {
+    const l = all.filter((x) => x.mode === mode);
+    const ok = l.filter((x) => x.capsule), lost = l.filter((x) => !x.capsule);
+    out.push(`## Modo ${mode} (vants: ${l[0].vants})`, '',
+      `- El Obregon sobrevive a la escolta y la recogida en **${ok.length} de ${l.length}**.`,
+      `- Llega a la cápsula en ${l.filter((x) => x.arrive).length} de ${l.length}; casco al llegar: ${range(l.filter((x) => x.arrive).map((x) => x.arrive.hp), pct)}.`,
+      `- Casco al retirarse (si sobrevive): ${range(ok.map((x) => x.capsule.hp), pct)}.`);
+    const where = {};
+    for (const x of lost) { const k = x.arrive ? 'en la recogida' : 'en la escolta'; (where[k] = where[k] || []).push(x.result.t); }
+    for (const k of Object.keys(where)) out.push(`- Perdido ${k}: ${where[k].length} (a los ${range(where[k], mmss)}).`);
+    if (mode === 'activo') out.push(`- Misión completa ganada: **${l.filter((x) => x.result.result === 'ganada').length} de ${l.length}** (resultados: ${l.map((x) => x.result.result).join(', ')}).`);
+    out.push('');
+  }
+  return out.join('\n');
+}
+
+async function mainM05() {
+  const n = +process.argv[3] || 10, jobs = [];
+  for (const mode of ['pasivo', 'activo']) for (let s = 1; s <= n; s++) jobs.push([mode, 'cefiro', s, 'm05']);
+  const results = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.max(1, os.cpus().length - 2) }, async () => {
+    while (next < jobs.length) {
+      const i = next++;
+      results[i] = await run(jobs[i].map(String));
+    }
+  }));
+  const text = reportM05(results, n);
+  fs.writeFileSync(path.join(root, 'docs', 'pruebas_bot_m05_datos.md'), text + '\n');
+  console.log(text);
+}
+
 async function main() {
   const n = +process.argv[2] || 10;
   const jobs = [['ruta', 'vigia', 1]];
@@ -90,6 +126,6 @@ async function main() {
   console.log(text);
 }
 
-if (process.argv[2] === '--one') one(process.argv[3], process.argv[4], +process.argv[5]);
+if (process.argv[2] === '--one') one(process.argv[3], process.argv[4], +process.argv[5], process.argv[6]);
 else if (process.argv[2] === '--html') makeHtml();
-else main().catch((e) => { console.error(e); process.exit(1); });
+else (process.argv[2] === 'm05' ? mainM05() : main()).catch((e) => { console.error(e); process.exit(1); });

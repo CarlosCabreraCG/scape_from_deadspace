@@ -7,6 +7,7 @@
 //   markable  : recibe la bonificación del Marcador (Strains)
 //   noContact : no hace daño ni rebota al tocar al jugador
 //   stealth   : invisible salvo de cerca (revealRadius) o escaneado
+//   research  : PI que da al destruirlo el jugador (sin campo = 0). Multiplicador global: G.data.research.killMult
 G.data = G.data || {};
 
 G.data.enemies = {
@@ -25,6 +26,20 @@ G.data.enemies = {
            aimMin: 0.06, aimMax: 0.36, chaseTime: [2.5, 4.5], rushes: [2, 3] },
   },
 
+  // Mega-strain: cazador de naves rápidas. Como el Strain, pero persigue algo más rápido, encadena 4-5 embestidas, ralentiza al
+  // chocar y, si el jugador se aleja más de `catchUp.start` px, acelera a `catchUp.speed` hasta estar a `catchUp.stop` px.
+  // Aparece en lugar de un Strain en las misiones con `megaStrain` (probabilidad; 0.2 = 1 de cada 5).
+  strainMega: {
+    name: 'Mega-strain', shape: 'strain', color: '#ff8a1f',
+    radius: 13, hp: 24, speed: 400, accel: 1000, turnRate: 190,
+    contactDmg: 18, dieOnContact: true, credits: 4,
+    contactSlow: { mult: 0.6, duration: 3 },
+    ai: 'chaser', trail: true, markable: true,
+    osc: { chaseSpeed: 370, rushSpeed: 680, range: 340, hold: 0.8, cooldown: 0.25, recoverTime: 0.4, recoverTurn: 0.5, decel: 700,
+           aimMin: 0.06, aimMax: 0.36, chaseTime: [2.5, 4.5], rushes: [4, 5],
+           catchUp: { start: 750, stop: 400, speed: 580 } },
+  },
+
   // Forma mutada de la Espina al bajar del 20 % de vida.
   strainFrenetico: {
     name: 'Strain frenético', shape: 'strain', color: '#ff3b3b',
@@ -39,7 +54,7 @@ G.data.enemies = {
     contactDmg: 8, credits: 4, threat: true,
     ai: 'kiteShooter', keepDistance: [350, 450],
     // Débil de cuerpo pero de disparos fuertes. Al bajar del 20 % muta en un Strain idéntico a los normales (oscilante) con `hpMult` veces su vida.
-    weapon: { dmg: 16, interval: 1.1, projSpeed: 560, range: 760, spread: 3, radius: 5, color: '#ffae4a' },
+    weapon: { dmg: 16, interval: 1.1, projSpeed: 720, range: 950, spread: 3, radius: 5, color: '#ffae4a' },
     onLowHp: { threshold: 0.2, transformTo: 'strain', hpMult: 4 },
     chase: { boost: 1.7, ramp: 300, giveUp: 1300, fade: 500, slack: 0.6 },
   },
@@ -51,7 +66,7 @@ G.data.enemies = {
     ai: 'kiteShooter', keepDistance: [380, 480],
     // Patrón cíclico (ver G.AI.shoot): dos disparos LENTOS al punto donde está el jugador y dos RÁPIDOS que apuntan por delante de su
     // movimiento (`lead` = fracción de la predicción; 1 = intercepción perfecta). `wait` multiplica el intervalo hasta el siguiente.
-    weapon: { dmg: 10, interval: 1.2, projSpeed: 460, range: 720, spread: 5, radius: 5, color: '#a6ff7a',
+    weapon: { dmg: 10, interval: 1.2, projSpeed: 460, range: 920, spread: 5, radius: 5, color: '#a6ff7a',
       pattern: [{ speedMult: 0.55, wait: 1.1 }, { speedMult: 0.55, wait: 1.3 },
                 { speedMult: 2.2, lead: 0.85, dmgMult: 0.8, spreadMult: 0.35, wait: 0.55 }, { speedMult: 2.2, lead: 0.85, dmgMult: 0.8, spreadMult: 0.35, wait: 1.6 }] },
     ability: 'sporeVolley',
@@ -64,7 +79,7 @@ G.data.enemies = {
   hidra: {
     name: 'Hidra', shape: 'hidra', color: '#ff5a8a',
     radius: 24, hp: 220, speed: 110, accel: 200, turnRate: 120,
-    contactDmg: 20, credits: 25, threat: true,
+    contactDmg: 20, credits: 25, research: 3, threat: true,
     ai: 'kiteShooter', keepDistance: [420, 560],
     weapon: { dmg: 14, interval: 2.2, burst: 3, burstGap: 0.15, projSpeed: 480, range: 760, spread: 3, radius: 6, color: '#ff7aa0' },
     ability: 'disruptPulse',
@@ -73,17 +88,21 @@ G.data.enemies = {
 
   vortice: {
     name: 'Vórtice', shape: 'vortice', color: '#b07dff',
-    radius: 16, hp: 120, speed: 90, accel: 180, turnRate: 150,
-    contactDmg: 10, credits: 15, threat: true,
+    radius: 48, hp: 440, speed: 115, accel: 230, turnRate: 150,
+    contactDmg: 10, credits: 22, research: 1, threat: true,
     ai: 'kiteShooter', keepDistance: [420, 560],
     ability: 'vortex',
-    vortex: { interval: 14, firstDelay: 4, radius: 240, duration: 7, warn: 1, range: 900 },
+    // Zona: `radius` px, `duration` s, `pull` = fuerza con la que arrastra al centro al jugador atrapado (px/s²).
+    vortex: { interval: 14, firstDelay: 4, radius: 300, duration: 8, warn: 1, range: 900 },
+    // Cañones gemelos (`gap` = separación desde el eje) con patrón como el del Cardo: dos lentos y uno rápido anticipado.
+    weapon: { dmg: 8, interval: 1.4, projSpeed: 480, range: 740, spread: 4, radius: 5, color: '#c9a0ff', twin: true, gap: 22,
+      pattern: [{ speedMult: 0.7, wait: 1 }, { speedMult: 0.7, wait: 1.1 }, { speedMult: 1.8, lead: 0.8, spreadMult: 0.4, wait: 1.4 }] },
   },
 
   lumen: {
     name: 'Lumen', shape: 'lumen', color: '#ff3fd0',
-    radius: 14, hp: 80, speed: 150, accel: 300, turnRate: 190,
-    contactDmg: 8, credits: 12, threat: true,
+    radius: 28, hp: 160, speed: 150, accel: 300, turnRate: 190,
+    contactDmg: 8, credits: 12, research: 1, threat: true,
     ai: 'kiteShooter', keepDistance: [600, 820],
     ability: 'beam',
     // Apuntado imperfecto pero ágil: gira a 70°/s hacia donde estaba el jugador hace 0,3 s; rayo largo y más intenso.
@@ -92,17 +111,22 @@ G.data.enemies = {
 
   marcador: {
     name: 'Marcador', shape: 'marcador', color: '#ff6060',
-    radius: 14, hp: 70, speed: 140, accel: 280, turnRate: 200,
-    contactDmg: 8, credits: 14, threat: true,
+    radius: 44, hp: 260, speed: 140, accel: 280, turnRate: 200,
+    contactDmg: 8, credits: 20, research: 1, threat: true,
     ai: 'kiteShooter', keepDistance: [500, 700],
     ability: 'marker',
     marker: { range: 850, on: 6, off: 2, strainRadius: 700, speedBonus: 0.35, turnBonus: 1.0, color: '#ff4040' },
+    // Despliegue de Strains (G.EnemyAbilities.brood), en ciclo mientras el jugador esté a menos de `range`:
+    // `stream` s soltando 1 cada `every` s -> oleada mayor (tamaño al azar de `waves`) -> `pause` s sin soltar nada.
+    // `max`: tope de Strains suyos vivos a la vez. No dan créditos.
+    ability2: 'brood',
+    brood: { range: 1100, stream: 5, every: 1.5, waves: [5, 9, 13], pause: 5, max: 30 },
   },
 
   arpon: {
     name: 'Arpón', shape: 'arpon', color: '#ff7040',
     radius: 20, hp: 140, speed: 80, accel: 160, turnRate: 120,
-    contactDmg: 12, credits: 22, threat: true,
+    contactDmg: 12, credits: 22, research: 2, threat: true,
     ai: 'kiteShooter', keepDistance: [450, 650],
     ability: 'harpoon',
     harpoon: { range: 800, charge: 2.5, cooldown: 5, firstDelay: 2, dmg: 30, speed: 1400, radius: 6, pullDuration: 1, pullSpeed: 450, color: '#ff5030' },
@@ -111,7 +135,7 @@ G.data.enemies = {
   sembrador: {
     name: 'Sembrador', shape: 'sembrador', color: '#e0c060',
     radius: 15, hp: 100, speed: 130, accel: 260, turnRate: 180,
-    contactDmg: 8, credits: 12, threat: true,
+    contactDmg: 8, credits: 12, research: 1, threat: true,
     ai: 'kiteShooter', keepDistance: [450, 650],
     ability: 'mines',
     mines: { interval: 3, max: 12 },
@@ -129,7 +153,7 @@ G.data.enemies = {
   egida: {
     name: 'Égida', shape: 'egida', color: '#6fb7ff',
     radius: 16, hp: 90, speed: 120, accel: 240, turnRate: 150,
-    contactDmg: 8, credits: 15, threat: true,
+    contactDmg: 8, credits: 15, research: 1, threat: true,
     ai: 'support', keepDistance: [400, 550],
     ability: 'shieldAura',
     aura: { radius: 200, reduction: 0.5, color: '#6fb7ff' },
@@ -138,7 +162,7 @@ G.data.enemies = {
   medula: {
     name: 'Médula', shape: 'medula', color: '#7dff9a',
     radius: 15, hp: 80, speed: 110, accel: 220, turnRate: 150,
-    contactDmg: 6, credits: 15, threat: true,
+    contactDmg: 6, credits: 15, research: 1, threat: true,
     ai: 'support', keepDistance: [550, 700],
     ability: 'healAura',
     aura: { radius: 220, hps: 8, color: '#7dff9a' },
@@ -147,7 +171,7 @@ G.data.enemies = {
   acechador: {
     name: 'Acechador', shape: 'acechador', color: '#b07dff',
     radius: 10, hp: 45, speed: 260, accel: 700, turnRate: 300,
-    contactDmg: 0, noContact: true, credits: 12,
+    contactDmg: 0, noContact: true, credits: 12, research: 1,
     ai: 'stalker', stealth: true, revealRadius: 150,
     strike: { dmg: 12, hits: 2, gap: 0.15, retreat: 1.5, behind: 60 },
   },
@@ -155,7 +179,7 @@ G.data.enemies = {
   bulbo: {
     name: 'Bulbo', shape: 'bulbo', color: '#ffd24a',
     radius: 22, hp: 160, speed: 70, accel: 120, turnRate: 90,
-    contactDmg: 0, noContact: true, credits: 18, threat: true,
+    contactDmg: 0, noContact: true, credits: 18, research: 2, threat: true,
     ai: 'chaser', ability: 'fuse',
     fuse: { trigger: 70, delay: 1, radius: 140, dmg: 50 },
   },
@@ -175,7 +199,7 @@ G.data.enemies = {
   matrizEnjambre: {
     name: 'Matriz Enjambre', shape: 'matriz', color: '#d04fff',
     radius: 48, hp: 600, speed: 50, accel: 60, turnRate: 30,
-    contactDmg: 25, credits: 80, threat: true,
+    contactDmg: 25, credits: 80, research: 4, threat: true,
     ai: 'drifter', ability: 'spawner', dormant: true,
     spawner: { type: 'strain', count: 4, interval: 5, max: 20, open: 1.2, openDmg: 1.5, wakeRadius: 650 },
   },
@@ -186,7 +210,7 @@ G.data.enemies = {
   matrizArtillera: {
     name: 'Matriz Artillera', shape: 'matriz', color: '#ff8a3c',
     radius: 52, hp: 900, speed: 40, accel: 50, turnRate: 25,
-    contactDmg: 25, credits: 120, threat: true,
+    contactDmg: 25, credits: 120, research: 5, threat: true,
     ai: 'drifter', ability: 'spawner',
     spawner: { groups: [{ type: 'espina', count: 2, interval: 8 }, { type: 'cardo', count: 1, interval: 16, delay: 3 }],
       max: 10, open: 1.2, openDmg: 1.5, wakeRadius: 700 },
@@ -195,7 +219,7 @@ G.data.enemies = {
   matrizFocal: {
     name: 'Matriz Focal', shape: 'matriz', color: '#ffd24a',
     radius: 54, hp: 1000, speed: 35, accel: 45, turnRate: 25,
-    contactDmg: 25, credits: 140, threat: true,
+    contactDmg: 25, credits: 140, research: 5, threat: true,
     ai: 'drifter', ability: 'spawner', ability2: 'sweepBeam',
     spawner: { groups: [{ type: ['lumen', 'marcador'], count: 1, interval: 12, max: 4 }, { type: 'strain', count: 3, interval: 8, delay: 2, max: 9 }],
       max: 12, open: 1.2, openDmg: 1.5, wakeRadius: 700 },
@@ -204,7 +228,7 @@ G.data.enemies = {
   matrizSembradora: {
     name: 'Matriz Sembradora', shape: 'matriz', color: '#e0c060',
     radius: 50, hp: 800, speed: 60, accel: 70, turnRate: 30,
-    contactDmg: 25, credits: 120, threat: true,
+    contactDmg: 25, credits: 120, research: 5, threat: true,
     ai: 'drifter', ability: 'spawner', ability2: 'mines',
     spawner: { groups: [{ type: 'sembrador', count: 1, interval: 15 }], max: 3, open: 1.2, openDmg: 1.5, wakeRadius: 700 },
     mines: { interval: 2, max: 14 },
@@ -212,7 +236,7 @@ G.data.enemies = {
   matrizSimbionte: {
     name: 'Matriz Simbionte', shape: 'matriz', color: '#7dffb0',
     radius: 56, hp: 1200, speed: 30, accel: 40, turnRate: 20,
-    contactDmg: 25, credits: 150, threat: true,
+    contactDmg: 25, credits: 150, research: 5, threat: true,
     ai: 'drifter', ability: 'spawner',
     spawner: { groups: [{ type: 'parasito', count: 3, interval: 10, max: 8 }, { type: 'acechador', count: 1, interval: 14, delay: 4, max: 3 }],
       max: 10, open: 1.2, openDmg: 1.5, wakeRadius: 700 },
@@ -239,8 +263,8 @@ G.data.enemies = {
   // tenga el jugador (Game.mirrorShip): casco, escudo, velocidad y un sistema (G.Game.setupLegion).
   legionario1: {
     name: 'Vástago', title: 'Legionario I — Vástago', shape: 'legionario', color: '#ff9a7a',
-    radius: 13, hp: 140, speed: 250, accel: 520, turnRate: 360,
-    contactDmg: 8, credits: 150, threat: true, mini: true,
+    radius: 13, hp: 1200, speed: 250, accel: 520, turnRate: 360,
+    contactDmg: 8, credits: 150, research: 5, threat: true, mini: true,
     ai: 'legion', keepDistance: [300, 460],
     // strains: "misiles" vivos; lanza `count` Strains ya en modo precipitador (máx. `max` vivos a la vez, sin créditos).
     legion: { dodge: true, dodgeEvery: [1.6, 2.8], strains: { interval: 6, first: 3, count: 2, max: 6, range: 900 } },
@@ -251,7 +275,7 @@ G.data.enemies = {
   legionario2: {
     name: 'Réplica', title: 'Legionario II — Réplica', shape: 'legionario', color: '#ff7ab0',
     radius: 14, hp: 100, speed: 280, accel: 560, turnRate: 420,
-    contactDmg: 8, credits: 300, threat: true, mini: true,
+    contactDmg: 8, credits: 300, research: 8, threat: true, mini: true,
     ai: 'legion', keepDistance: [320, 480],
     legion: { mirror: true, dmgFactor: 0.3, fire: [1.2, 0.9], missileRange: 900 },
   },
@@ -288,11 +312,15 @@ G.data.enemies.dianaStrain = Object.assign({}, G.data.enemies.strain, {
 });
 G.data.enemies.dianaEspina = Object.assign({}, G.data.enemies.espina, {
   name: 'Dron Espina (práctica)', color: '#6fe6ff', contactDmg: 2, credits: 0, threat: false, onLowHp: null,
-  weapon: Object.assign({}, G.data.enemies.espina.weapon, { dmg: 4, interval: 1.7, color: '#8ff0ff' }),
+  weapon: Object.assign({}, G.data.enemies.espina.weapon, { dmg: 4, interval: 1.7, projSpeed: 560, range: 760, color: '#8ff0ff' }),
 });
 
 // Orden del selector de pruebas (Z/X + G).
-G.data.enemyOrder = ['strain', 'espina', 'cardo', 'hidra', 'vortice', 'lumen', 'marcador', 'arpon',
+// Atracción de las zonas de Vórtice (enemigo y jefes), sin barrera. Cada segundo activo se multiplica por `decay`.
+// pull: aceleración sobre el jugador (px/s²; la Céfiro acelera 750) · ally: arrastre de naves aliadas (px/s).
+G.data.vortexPull = { pull: 900, decay: 0.75, ally: 260 };
+
+G.data.enemyOrder = ['strain', 'strainMega', 'espina', 'cardo', 'hidra', 'vortice', 'lumen', 'marcador', 'arpon',
   'sembrador', 'parasito', 'egida', 'medula', 'acechador', 'bulbo', 'strainElite', 'matrizEnjambre',
   'matrizArtillera', 'matrizFocal', 'matrizSembradora', 'matrizSimbionte', 'legionario1', 'legionario2'];
 

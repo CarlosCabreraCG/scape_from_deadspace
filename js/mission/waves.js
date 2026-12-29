@@ -62,7 +62,7 @@ G.WaveDirector = class {
   }
 
   update(dt, game) {
-    if (!this.enabled || !this.setId || this.state === 'done' || !game.player.alive) return;
+    if (!this.enabled || this.paused || !this.setId || this.state === 'done' || !game.player.alive) return;
     if (this.state === 'waiting') {
       this.t -= dt;
       if (this.t <= 0) this.startWave(game);

@@ -75,7 +75,7 @@ check('Sistemas 2: enfriamiento ×0,8; Arsenal 2: +4 misiles', Math.abs(s.cdMult
 s = new G.PlayerShip('colmena', 0, 0, null, { type: 'avispa', count: 5 });
 check('La Colmena despliega los vants equipados', s.drones.max === 5 && s.drones.count === 5);
 s = new G.PlayerShip('umbral', 0, 0, { systems: 1 });
-s.cd.teleport = 0; s.angle = 0; G.Abilities.teleport(s, { map: null, blocksTeleport: () => false, detachParasites() {}, particles: new G.Particles(), time: 0 });
+s.cd.teleport = 0; s.angle = 0; G.Abilities.teleport(s, { map: null, detachParasites() {}, particles: new G.Particles(), time: 0 });
 check('El enfriamiento del salto baja un 10 %', Math.abs(s.cd.teleport - 5.4) < 1e-9, `cd=${s.cd.teleport}`);
 
 console.log('--- Fragmentos de plano y códice ---');

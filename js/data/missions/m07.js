@@ -50,7 +50,7 @@ G.data.missionDefs.m07 = {
     { type: 'dialogue', id: 'intro' },
     { type: 'surviveWaves', waveSet: 'm07', targetAlly: 'halcon', allyFrac: 0.45, guard: 'halcon',
       failText: 'Halcón-3 ha caído', text: 'Defiende Halcón-3' },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   secondary: [
     { id: 'baseIntacta', text: 'Halcón-3 termina con más del 50 % de casco', credits: 500,

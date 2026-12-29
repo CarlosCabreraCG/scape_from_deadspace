@@ -34,7 +34,7 @@ G.data.missionDefs.m11 = {
     { type: 'spawn', enemy: 'legionario2', at: 'player', dist: 1000, tag: 'replica', say: 'replica' },
     { type: 'boss', tag: 'behemot', name: 'Behemot' },
     { type: 'killAll', tag: 'replica', text: 'Derrota a la Réplica' },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   dialogues: {
     intro: [

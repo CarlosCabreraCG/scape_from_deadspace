@@ -1,6 +1,56 @@
 // Pasos de misión del nivel 3 "Escolta del Obregon" (se registran en G.MissionSteps; ver el encabezado de mission.js).
 (function () {
   Object.assign(G.MissionSteps, {
+    // Recoger una cápsula con el transporte: gira sobre su eje `time` s bajo oleadas; al acabar suena `done` y se retira solo, con
+    // el motor de pulsos (el jugador se queda). { ally: {..., poi}, pod: { id, label }, time, waveSet, allyFrac, done, failText }
+    recoverPod: {
+      start(s, m, g) {
+        const A = s.def.ally;
+        const a = s.ally = g.ally(A.id) || g.addAlly(Object.assign({}, A, m.pos(A)));
+        a.path = null; a.vx = a.vy = 0; a.spin = 1.2;
+        s.pod = g.addAlly(Object.assign({ kind: 'pod' }, s.def.pod, { x: a.x + 160, y: a.y + 90 }));
+        s.pod.immune = true;
+        s.ph = 'load'; s.left = s.def.time; s.until = 0;
+        g.startWaves(s.def.waveSet, { ally: a, frac: s.def.allyFrac !== undefined ? s.def.allyFrac : 0.5 });
+      },
+      update(s, m, g, dt) {
+        const a = s.ally;
+        if (!a.alive) return;
+        if (s.ph === 'load') {
+          s.left -= dt;
+          const k = Math.min(1, dt / Math.max(dt, s.left));   // la cápsula llega al casco justo al terminar
+          s.pod.x += (a.x - s.pod.x) * k; s.pod.y += (a.y - s.pod.y) * k;
+          if (s.left <= 0) {
+            g.stopWaves();
+            s.pod.leave(g);
+            a.spin = 0; a.immune = true;
+            s.until = m.say(s.def.done);
+            s.ph = 'talk';
+          }
+        } else if (s.ph === 'talk') {
+          a.angle = G.util.turnTowards(a.angle, Math.PI / 2, 2 * dt);
+          if (g.dialogue.finished >= s.until) {
+            for (let y = a.y; y < a.y + 5000; y += 200) g.map.clearAsteroids(a.x, y, a.radius + 60);
+            a.path = [{ x: a.x, y: a.y + 20000 }]; a.pathI = 0; a.speed = 1100; a.leash = 1e9;
+            a.ignited = a.burst = true;
+            g.particles.emit(a.x, a.y, 0, 0, 0.6, 110, '#ffffff', 'ring', 0); g.camera.shake(0.5);
+            s.ph = 'pulse'; s.left = 4.5;
+          }
+        } else if (s.ph === 'pulse') {
+          s.left -= dt;
+          G.MissionSteps.escortRoute.trail(g);
+          if (s.left <= 0) { a.leave(g, `${a.label} se retira`); s.ph = 'done'; }
+        }
+      },
+      done(s) { return s.ph === 'done'; },
+      failed(s) { return !s.ally.alive && !s.ally.docked ? s.def.failText || `${s.ally.label} destruido` : null; },
+      objective(s) {
+        const a = s.ally, hp = Math.ceil(100 * a.hp / a.maxHp);
+        if (s.ph === 'load') return { text: 'Protege al Obregon mientras recoge la cápsula', x: a.x, y: a.y, timer: Math.max(0, s.left), info: `casco ${hp} %` };
+        return { text: 'El Obregon se retira', x: null, y: null };
+      },
+    },
+
     // Escolta por etapas: el aliado recorre una ruta de paradas (estaciones). En cada etapa avanza solo con el jugador cerca (`leash`) y
     // atacan oleadas (`waveSet`). Al llegar a una parada las oleadas se detienen; cuando NO hay hostiles cerca y el jugador está junto al
     // aliado suena `say` (nadie lee en combate) y comienza el abordaje (`hold` s con el jugador cerca); después sigue la siguiente etapa.
@@ -144,6 +194,7 @@
           }
           if (a.pathI < a.path.length) return;
           g.stopWaves();   // llegó a la parada: las oleadas paran (los hostiles que queden hay que destruirlos)
+          if (leg.arrive) { s.ph = 'finished'; return; }   // el paso termina al llegar (rescate de Rastro Axion II)
           if (leg.final) { a.leave(g, leg.doneText || `${a.label} a salvo`); s.ph = 'done'; }
           else {
             s.ph = 'wait';

@@ -168,7 +168,7 @@ app = newApp(); for (const id of ['m01', 'm02', 'd1']) app.progress.completeMiss
 launch(app, 'm03'); g = app.game; godMode(g);
 const ob = () => g.ally('obregon');
 step(app, 3);
-check('Mapa del Obregon: sin enemigos silvestres ni oleadas al empezar', g.mapId === 'obregon' && g.map.def.wildEnemies === false && g.enemies.length === 0 && !g.spawner.enabled);
+check('Mapa del Obregon: sin enemigos silvestres ni oleadas al empezar', g.mapId === 'obregon' && g.map.def.wildEnemies === false && g.enemies.every((e) => e.ambient) && !g.spawner.enabled);
 check('El Obregon ya espera en la zona y suena la intro de Ofelia', ob() && ob().kind === 'freighter' && g.dialogue.active, `ob=${!!ob()} act=${g.dialogue.active} tot=${g.dialogue.total} idx=${g.mission.index}`);
 check('Objetivo: llegar al Obregon', /Obregon/.test(g.objective.text), g.objective.text);
 tp(app, ob().x - 300, ob().y + 200); talk(app);

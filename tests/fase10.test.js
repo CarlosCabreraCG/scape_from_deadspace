@@ -155,6 +155,10 @@ console.log('--- Campaña completa ---');
   app.progress.data.plans['ship:colmena'] = 3;
   check('Todas las naves están en la tienda', G.data.shipOrder.every((s) => app.progress.shipState(s) !== 'locked'));
   check('Todos los enemigos y jefes tienen entrada de códice y forma', G.data.codexOrder.every((id) => G.data.codex[id] && G.data.enemies[id] && G.EnemyShapes[G.data.enemies[id].shape]));
+  const ctxMudo = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ctxMudo), set: (o, k, v) => { o[k] = v; return true; } });
+  const rotas = G.data.codexOrder.filter((id) => { const d = G.data.enemies[id];
+    try { G.EnemyShapes[d.shape](ctxMudo, { def: d, radius: d.radius, ab: {}, x: 0, markOn: false }, d.color, 0); return false; } catch (err) { return true; } });
+  check('El códice puede dibujar todos los enemigos', !rotas.length, rotas.join(', '));
   check('Todas las partes de jefe existen', Object.values(G.data.enemies).filter((d) => d.boss).every((d) => d.boss.parts.every((q) => G.data.enemies[q.type] && G.EnemyShapes[G.data.enemies[q.type].shape])));
   let err = null; try { for (const m of G.data.campaign) { app.sel.mission = m.id; G.Screens.hangar.layout(app, cam); } } catch (e) { err = e; }
   check('El hangar se construye para cada misión sin errores', !err, err && err.stack.split('\n').slice(0, 2).join(' '));

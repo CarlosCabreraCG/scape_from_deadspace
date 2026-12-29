@@ -1,6 +1,6 @@
 // Peligros de área:
-//  vortex  : zona del Vórtice. Aviso de 1 s y después, mientras dura, el borde es un muro para el
-//            jugador que esté dentro (no puede salir ni teletransportarse fuera). Desaparece si muere el Vórtice.
+//  vortex  : pozo del Vórtice. Aviso de 1 s y después atrae al centro al jugador y a los aliados que estén dentro, con una
+//            fuerza que cae cada segundo (G.data.vortexPull). Sin barrera. Desaparece si muere el Vórtice.
 //  gravity : pozo de la mina gravitatoria. Ralentiza un 50 % y atrae al centro.
 //  blast   : detonación retardada (Bulbo). Parpadea y explota dañando al jugador y a los vants.
 G.Hazards = class {
@@ -13,7 +13,7 @@ G.Hazards = class {
   add(h) {
     h.alive = true;
     h.age = 0;
-    if (h.type === 'vortex') { h.state = 'warn'; h.inside = false; }
+    if (h.type === 'vortex') { h.state = 'warn'; h.on = 0; h.k = 1; }
     this.list.push(h);
     return h;
   }
@@ -29,22 +29,20 @@ G.Hazards = class {
           if (!h.owner.alive) { h.alive = false; break; }
           if (h.state === 'warn') {
             h.warn -= dt;
-            if (h.warn <= 0) { h.state = 'active'; h.inside = p.alive && d < h.r; }
+            if (h.warn <= 0) h.state = 'active';
           } else {
             h.t -= dt;
             if (h.t <= 0) { h.alive = false; break; }
-            if (!p.alive) break;
-            if (h.inside) {
-              // Muro: el jugador no puede salir.
-              const lim = h.r - p.hitRadius;
-              if (d > lim) {
-                const nx = (p.x - h.x) / d, ny = (p.y - h.y) / d;
-                p.x = h.x + nx * lim; p.y = h.y + ny * lim;
-                const vn = p.vx * nx + p.vy * ny;
-                if (vn > 0) { p.vx -= 1.3 * vn * nx; p.vy -= 1.3 * vn * ny; }
-              }
-            } else if (d < h.r - p.hitRadius) {
-              h.inside = true; // quien entra, queda atrapado
+            const V = G.data.vortexPull;
+            h.on += dt;
+            h.k = Math.pow(V.decay, Math.floor(h.on));
+            if (p.alive && d < h.r && d > 1) { p.vx += ((h.x - p.x) / d) * V.pull * h.k * dt; p.vy += ((h.y - p.y) / d) * V.pull * h.k * dt; }
+            for (const al of game.allies) {
+              if (!al.alive || al.immune || al.kind === 'base') continue;
+              const da = G.vec.dist(h.x, h.y, al.x, al.y);
+              if (da >= h.r || da <= 1) continue;
+              const step = Math.min(da, V.ally * h.k * dt);
+              al.x += ((h.x - al.x) / da) * step; al.y += ((h.y - al.y) / da) * step;
             }
           }
           break;
@@ -73,14 +71,6 @@ G.Hazards = class {
     this.list = this.list.filter((h) => h.alive);
   }
 
-  // ¿Algún Vórtice activo impide teletransportarse a (x1,y1)?
-  blocksTeleport(x1, y1, r) {
-    for (const h of this.list) {
-      if (h.type === 'vortex' && h.state === 'active' && h.inside && G.vec.dist(h.x, h.y, x1, y1) > h.r - r) return true;
-    }
-    return false;
-  }
-
   draw(ctx, game) {
     const t = game.time;
     for (const h of this.list) {
@@ -93,16 +83,14 @@ G.Hazards = class {
             ctx.setLineDash([12, 10]);
             ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.stroke();
           } else {
-            ctx.fillStyle = 'rgba(120,60,200,0.08)';
+            // Anillos que caen hacia el centro; más intensos cuanto mayor es la atracción.
+            ctx.fillStyle = `rgba(120,60,200,${0.04 + 0.12 * h.k})`;
             ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = h.inside ? 'rgba(200,150,255,0.9)' : 'rgba(176,125,255,0.6)';
-            ctx.lineWidth = 4;
-            ctx.stroke();
-            ctx.lineWidth = 1.5;
-            ctx.strokeStyle = 'rgba(220,190,255,0.5)';
-            for (let i = 0; i < 6; i++) {
-              const a = t * 1.5 + (i / 6) * Math.PI * 2;
-              ctx.beginPath(); ctx.arc(h.x, h.y, h.r - 10, a, a + 0.5); ctx.stroke();
+            ctx.strokeStyle = `rgba(200,150,255,${0.2 + 0.7 * h.k})`;
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 4; i++) {
+              const rr = h.r * (1 - ((t * (0.5 + h.k) + i / 4) % 1));
+              ctx.beginPath(); ctx.arc(h.x, h.y, rr, 0, Math.PI * 2); ctx.stroke();
             }
           }
           break;

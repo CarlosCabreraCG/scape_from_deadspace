@@ -80,6 +80,39 @@ G.EnemyAbilities = {
     },
   },
 
+  // Marcador (segunda habilidad): suelta Strains en ciclo continuo -> oleada mayor -> pausa. Ver def.brood.
+  brood: {
+    update(e, dt, game) {
+      const B = e.def.brood, p = game.player, U = G.util, ab = e.ab;
+      if (!p.alive || G.vec.dist(e.x, e.y, p.x, p.y) > B.range) return;   // fuera de alcance el ciclo se detiene
+      if (ab.phase === undefined) { ab.phase = 'stream'; ab.t = B.stream; ab.next = 1; }
+      ab.t -= dt;
+      if (ab.phase === 'stream') {
+        ab.next -= dt;
+        if (ab.next <= 0) { ab.next += B.every; this.release(e, game, 1); }
+        if (ab.t <= 0) {
+          this.release(e, game, B.waves[U.randInt(0, B.waves.length - 1)]);
+          game.particles.emit(e.x, e.y, 0, 0, 0.4, e.radius * 3, e.def.color, 'ring', 0);
+          ab.phase = 'pause'; ab.t = B.pause;
+        }
+      } else if (ab.t <= 0) { ab.phase = 'stream'; ab.t = B.stream; ab.next = 0; }
+    },
+    // Hasta `count` Strains alrededor del Marcador, encarados al jugador (sin pasar de def.brood.max vivos).
+    release(e, game, count) {
+      const p = game.player, U = G.util;
+      let alive = 0;
+      for (const k of game.enemies) if (k.alive && k.owner === e) alive++;
+      const n = Math.min(count, e.def.brood.max - alive);
+      for (let i = 0; i < n; i++) {
+        const a = e.angle + Math.PI / 2 + (i / Math.max(1, n)) * Math.PI * 2 + U.rand(-0.2, 0.2);
+        const k = game.spawnEnemy('strain', e.x + Math.cos(a) * (e.radius + 14), e.y + Math.sin(a) * (e.radius + 14));
+        k.owner = e; k.credits = 0;
+        k.face(p.x, p.y);
+        game.particles.emit(k.x, k.y, 0, 0, 0.15, 10, k.def.color, 'flash', 0);
+      }
+    },
+  },
+
   // Lumen: haz continuo con apuntado imperfecto.
   beam: {
     update(e, dt, game) {
@@ -274,6 +307,7 @@ G.EnemyAbilities = {
           k.heading = k.angle = a;
           k.speed = 150;
           k.kidGroup = i;
+          k.research = 0;
           if (e.target) k.target = e.target;   // las crías atacan lo mismo que la nodriza (p. ej. la base)
           if (e.tag) k.tag = e.tag + 'Cria';
           ab.kids.push(k);

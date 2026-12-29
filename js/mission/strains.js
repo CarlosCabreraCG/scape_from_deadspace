@@ -43,7 +43,7 @@ G.StrainDirector = class {
 
   alive() {
     let n = 0;
-    for (const e of this.game.enemies) if (e.alive && e.osc) n++;
+    for (const e of this.game.enemies) if (e.alive && e.osc && !(e.ambient && e.rock)) n++;
     return n + this.game.chunks.dormant.length;
   }
 
@@ -108,6 +108,27 @@ G.StrainDirector = class {
     while (n < count && cand.length) { const a = cand.splice(Math.floor(Math.random() * cand.length), 1)[0]; this.spawn(a.x, a.y, { rock: a }); n++; }
     if (n) this.events++;
     return n;
+  }
+
+  // Siembra los asteroides del mapa al empezar la partida (G.data.rockStrains): sueltos y grupos en un mismo asteroide.
+  // La mayoría cae cerca de los puntos de interés, que es por donde pasa el jugador.
+  scatter(cfg) {
+    const g = this.game, p = g.player, m = g.map, U = G.util;
+    const free = m.asteroids.filter((a) => !a.ice && a.x > 0 && a.y > 0 && a.x < m.w && a.y < m.h && G.vec.dist(p.x, p.y, a.x, a.y) > 1200);
+    const near = free.filter((a) => m.pois.some((q) => G.vec.dist(q.x, q.y, a.x, a.y) < 1800));
+    const take = (minR) => {
+      const from = near.length && Math.random() < 0.7 ? near : free;
+      const cand = from.filter((a) => !a.host && a.r >= minR);
+      return cand[Math.floor(Math.random() * cand.length)] || free.find((a) => !a.host) || null;
+    };
+    const hide = (a, n) => {
+      for (let i = 0; i < n; i++) {
+        const k = n > 1 ? a.r * 0.45 : 0, ang = (i / n) * Math.PI * 2;
+        this.spawn(a.x + Math.cos(ang) * k, a.y + Math.sin(ang) * k, { rock: a }).ambient = true;
+      }
+    };
+    for (let i = 0; i < (cfg.groups || 0); i++) { const a = take(34); if (a) hide(a, U.randInt(cfg.size[0], cfg.size[1])); }
+    for (let i = 0; i < (cfg.singles || 0); i++) { const a = take(0); if (a) hide(a, 1); }
   }
 
   horde() {

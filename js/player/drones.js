@@ -59,7 +59,7 @@ G.Drones = class {
     const v = game.camera.visibleRect(0), m = game.input.mouse;
     let best = null, bd = Infinity;
     for (const e of game.enemies) {
-      if (!e.alive || e.def.noHit) continue;
+      if (!e.alive || e.rock || e.def.noHit) continue;
       if (e.x < v.x0 || e.x > v.x1 || e.y < v.y0 || e.y > v.y1) continue;
       if (e.def.stealth && !(e.scanT > 0)) continue;
       const d = G.vec.dist(m.worldX, m.worldY, e.x, e.y);
@@ -145,7 +145,7 @@ G.Drones = class {
     const near = game.grid.query(x, y, range + 40, this._near);
     let best = null, bd = range;
     for (const e of near) {
-      if (!e.alive) continue;
+      if (!e.alive || e.rock) continue;
       const d = G.vec.dist(x, y, e.x, e.y) - e.radius;
       if (d < bd) { bd = d; best = e; }
     }

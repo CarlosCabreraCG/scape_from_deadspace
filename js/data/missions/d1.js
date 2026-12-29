@@ -79,7 +79,7 @@ G.data.missionDefs.d1 = {
     { type: 'spawn', enemy: 'dianaStrain', count: 6, dist: 750, tag: 'sim2', holo: true },
     { type: 'killAll', tag: 'sim2', text: 'Simulador: segunda ronda' },
     // 5) Cierre: resultado de las muestras y siguiente misión.
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   dialogues: {
     intro: [

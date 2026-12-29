@@ -143,8 +143,9 @@ G.Mission = class {
       radar: g.radarEnabled,
       pois: g.map.pois.filter((q) => q.discovered).map((q) => q.id),
       poiKinds: g.map.pois.map((q) => [q.id, q.kind, q.label]),
-      pickups: g.map.pickups.filter((k) => k.alive).map((k) => ({ kind: k.kind, x: k.x, y: k.y, value: k.value, item: k.item, hidden: k.hidden && !k.revealed, weak: k.weak })),
-      player: { x: p.x, y: p.y },
+      pickups: g.map.pickups.filter((k) => k.alive).map((k) => ({ kind: k.kind, x: k.x, y: k.y, value: k.value, item: k.item, hidden: k.hidden && !k.revealed, weak: k.weak, locked: !!k.locked })),
+      player: { x: p.x, y: p.y, hull: p.hull / p.hullMax, shield: p.shieldMax ? p.shield / p.shieldMax : 0 },
+      allyHp: g.allies.filter((a) => a.alive).map((a) => [a.id, a.hp / a.maxHp]),
       drones: p.dronesGranted ? p.drones.max : 0,
     };
   }
@@ -158,8 +159,11 @@ G.Mission = class {
     for (const [id, kind, label] of sn.poiKinds) { const q = map.poi(id); if (q) { q.kind = kind; q.label = label; } }
     for (const q of map.pois) q.discovered = sn.pois.includes(q.id);
     map.pickups = [];
-    for (const k of sn.pickups) map.addPickup(k.kind, k.x, k.y, k.value, k.item, k.hidden, k.weak);
+    for (const k of sn.pickups) map.addPickup(k.kind, k.x, k.y, k.value, k.item, k.hidden, k.weak).locked = k.locked;
     p.x = p.prevX = sn.player.x; p.y = p.prevY = sn.player.y;
+    p.hull = Math.max(1, p.hullMax * sn.player.hull);
+    p.shield = p.shieldMax * sn.player.shield;
+    g.savedAllyHp = new Map(sn.allyHp);   // se aplica cuando cada paso vuelve a crear a su aliado (Game.addAlly)
     if (sn.drones) p.grantDrones(sn.drones);
     g.camera.snapTo(p.x, p.y);
     this.checkpoint = sn;
@@ -180,10 +184,12 @@ G.MissionSteps = {
   },
 
   // ---------- Diálogo ----------
-  // { id, wait = true, scene = false }  scene: congela la acción mientras suena (escenas).
+  // { id, wait = true, scene = false, final = false }  scene: congela la acción mientras suena (escenas).
+  // final: diálogo de cierre del nivel. No congela nada: la nave sigue controlable y sin daño, y al acabar se completa la misión.
   dialogue: {
     // skipWhen: 'scan' -> si el jugador escanea (F) mientras suena, se salta el resto del diálogo (y ese F cuenta para scanPulse).
     start(s, m, g) {
+      if (s.def.final) { g.player.safe = true; g.spawner.enabled = false; g.strains.disable(); g.bossBar = null; }
       s.until = m.say(s.def.id, { scene: !!s.def.scene });
       if (s.def.skipWhen === 'scan') s.n0 = m.vars.scanFrom = g.scanner.count;
     },
@@ -233,8 +239,69 @@ G.MissionSteps = {
     start(s, m, g) {
       for (const a of s.def.spawn || []) { const p = m.pos(a); g.map.clearAsteroids(p.x, p.y, 45); g.map.addPickup('item', p.x, p.y, 1, s.def.item, !!s.def.hidden, !!s.def.weak); }
     },
-    done(s, m, g) { return (g.inventory[s.def.item] || 0) >= (s.def.count || 1); },
+    // hold: { time, r, speed, trigger, waves: [[[tipo, n], ...], ...] }: al acercarse a la pieza salta una oleada (cada vez la
+    // siguiente de `waves`); solo cuando no queda ninguno se recupera, quieto (< speed px/s) a menos de r px durante time s.
+    update(s, m, g, dt) {
+      const H = s.def.hold;
+      if (!H) return;
+      const p = g.player;
+      let pk = null, bd = Infinity;
+      for (const k of g.map.pickups) {
+        if (!k.alive || k.item !== s.def.item) continue;
+        k.locked = true;   // ni imán ni recogida al tocarla
+        if (k.hidden && !k.revealed) continue;
+        const d = g.distTo(k);
+        if (d < bd) { bd = d; pk = k; }
+      }
+      if (pk && !pk.ambush && bd < H.trigger) this.ambush(s, m, g, pk);
+      if (pk !== s.piece) s.still = 0;
+      s.piece = pk; s.dist = bd; s.foes = 0; s.foe = null;
+      if (pk && pk.ambush) {
+        let fd = Infinity;
+        for (const e of g.enemies) {
+          if (!e.alive || e.tag !== pk.ambush) continue;
+          s.foes++;
+          const d = g.distTo(e);
+          if (d < fd) { fd = d; s.foe = e; }
+        }
+        const quiet = !s.foes && bd < H.r && Math.hypot(p.vx, p.vy) < H.speed;
+        s.still = quiet ? s.still + dt : 0;
+        if (s.still >= H.time) { pk.alive = false; s.still = 0; g.collectPickup(pk); }
+      }
+      g.spawner.paused = !!(pk && pk.alive && pk.ambush && bd < 1500);   // las oleadas generales esperan
+    },
+    ambush(s, m, g, pk) {
+      const i = m.vars.ambushes || 0, H = s.def.hold, U = G.util;
+      m.vars.ambushes = i + 1;
+      pk.ambush = 'pieza' + i;
+      for (const [type, n] of H.waves[Math.min(i, H.waves.length - 1)]) {
+        const a0 = Math.random() * Math.PI * 2;
+        for (let j = 0; j < n; j++) {
+          let x = 0, y = 0;
+          for (let t = 0; t < 12; t++) {
+            const a = a0 + U.rand(-0.5, 0.5) + t * 0.7, d = U.rand(650, 900);
+            x = pk.x + Math.cos(a) * d; y = pk.y + Math.sin(a) * d;
+            if (g.map.isFree(x, y, 60)) break;
+          }
+          const e = g.spawnEnemy(type, x, y);
+          e.tag = pk.ambush; e.face(g.player.x, g.player.y);
+        }
+      }
+      g.toast('¡Emboscada! Acaba con todos y quédate quieto sobre la pieza', '#ff6a6a');
+    },
+    done(s, m, g) {
+      const ok = (g.inventory[s.def.item] || 0) >= (s.def.count || 1);
+      if (ok && s.def.hold) g.spawner.paused = false;
+      return ok;
+    },
     objective(s, m, g) {
+      const pk = s.piece, count = s.def.count || 1;
+      if (s.def.hold && pk && pk.alive && pk.ambush && s.dist < 1500) {
+        const info = `${Math.min(count, g.inventory[s.def.item] || 0)}/${count}`;
+        if (s.foes) return { text: 'Acaba con la oleada para recuperar la pieza', x: s.foe.x, y: s.foe.y, info: `${info} · quedan ${s.foes}` };
+        const k = Math.min(1, s.still / s.def.hold.time);
+        return { text: 'Quédate quieto sobre la pieza', x: pk.x, y: pk.y, zone: s.def.hold.r, progress: k, info: `${info} · ${Math.floor(k * 100)} %` };
+      }
       const n = s.def.count || 1, have = Math.min(n, g.inventory[s.def.item] || 0);
       const name = G.data.itemNames[s.def.item] || s.def.item;
       let best = null, bd = Infinity;

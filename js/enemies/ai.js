@@ -53,6 +53,19 @@ G.AI = {
     }
     const bearing = Math.atan2(p.y - e.y, p.x - e.x), dist = G.vec.dist(e.x, e.y, p.x, p.y);
     const accel = d.accel;
+    // Alcance (Mega-strain): si el jugador se aleja demasiado, rumbo directo y a toda velocidad hasta volver a estar cerca.
+    const C = O.catchUp;
+    if (C) {
+      if (dist > C.start) e.catching = true;
+      else if (dist < C.stop) e.catching = false;
+      if (e.catching) {
+        e.mode = 1; e.modeT = Math.max(e.modeT, O.chaseTime[0]); e.rushT = 0;
+        e.heading = e.angle = bearing;
+        e.speed = Math.min(C.speed, e.speed + accel * dt);
+        e.vx = Math.cos(e.heading) * e.speed; e.vy = Math.sin(e.heading) * e.speed;
+        return;
+      }
+    }
     if (e.mode === 1) {
       e.heading = bearing;   // vector perfecto
       e.speed = e.speed > chase ? Math.max(chase, e.speed - O.decel * dt) : Math.min(chase, e.speed + accel * dt);
@@ -282,7 +295,7 @@ G.AI = {
   // Lanza Strains desde los costados en plena embestida (modo precipitador, con error de puntería).
   launchStrains(e, game, S) {
     const p = game.player, U = G.util;
-    let alive = game.enemies.filter((k) => k.alive && k.owner === e && k.defId === 'strain').length;
+    let alive = game.enemies.filter((k) => k.alive && k.owner === e && k.osc).length;
     for (let i = 0; i < S.count && alive < S.max; i++, alive++) {
       const side = i % 2 ? 1 : -1, a = e.angle + side * Math.PI / 2;
       const k = game.spawnEnemy('strain', e.x + Math.cos(a) * (e.radius + 12), e.y + Math.sin(a) * (e.radius + 12));
@@ -371,7 +384,8 @@ G.AI = {
     const x = e.x + Math.cos(e.angle) * (e.radius + 4), y = e.y + Math.sin(e.angle) * (e.radius + 4);
     if (w.twin) {   // dos cañones paralelos (naves espejo)
       for (const side of [-1, 1]) {
-        const ox = x - Math.sin(e.angle) * 6 * side, oy = y + Math.cos(e.angle) * 6 * side;
+        const gap = w.gap || 6;
+        const ox = x - Math.sin(e.angle) * gap * side, oy = y + Math.cos(e.angle) * gap * side;
         game.projectiles.spawn(ox, oy, a, speed, dmg * e.dmgScale, w.range, w.radius, w.color, G.TEAM_ENEMY);
       }
     } else {

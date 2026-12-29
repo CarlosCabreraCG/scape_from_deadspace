@@ -44,7 +44,7 @@ G.data.missionDefs.m08 = {
     ...m08Wave(3, [{ enemy: 'arpon', count: 2 }, { enemy: 'cardo', count: 2 }, { enemy: 'strain', count: 10 }]),
     { type: 'channel', poi: 'f4', r: 320, time: 8, checkpoint: true, text: 'Reactiva el faro 4', say: 'f4' },
     ...m08Wave(4, [{ enemy: 'arpon', count: 2 }, { enemy: 'bulbo', count: 2 }, { enemy: 'hidra', count: 1 }, { enemy: 'strain', count: 12 }]),
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   secondary: [
     { id: 'plano', text: 'Recupera el fragmento de plano (Bastión) de los restos', credits: 300,

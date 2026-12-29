@@ -40,7 +40,7 @@ G.data.missionDefs.m06 = {
     { type: 'spawn', enemy: 'leviatan', at: { poi: 'leviatan' }, tag: 'leviatan', bossOpts: { passive: true }, say: 'intro', checkpoint: true },
     { type: 'boss', tag: 'leviatan', name: 'Leviatán', time: 300, text: 'Destruye el Leviatán antes de que dispare',
       failText: 'El Leviatán ha disparado contra la base' },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   dialogues: {
     intro: [

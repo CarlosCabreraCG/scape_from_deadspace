@@ -224,6 +224,7 @@ G.Boss = {
         const a = e.angle + Math.PI + U.rand(-0.6, 0.6);
         const k = game.spawnEnemy('vortice', e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius);
         if (e.tag) k.tag = e.tag + 'Cria';
+        k.research = 0;
         bs.vortices.push(k);
         game.particles.emit(k.x, k.y, 0, 0, 0.5, 60, k.def.color, 'ring', 0);
       }

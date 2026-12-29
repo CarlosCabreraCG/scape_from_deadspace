@@ -24,7 +24,7 @@ G.data.missionDefs.d3 = {
     { type: 'dialogue', id: 'tutorial', scene: true },
     { type: 'asilCall', say: 'tutorial2' },
     { type: 'wait', time: 7, text: 'Asil combate a tu lado: dispara una lanza de luz que perfora, te protege con un domo y atrae a parte de los enemigos' },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   dialogues: {
     intro: [
@@ -94,7 +94,7 @@ G.data.missionDefs.m10 = {
     { type: 'deliver', item: 'hielo', count: 20, poi: 'colector', text: 'Rompe asteroides helados y entrega 20 cubos en el colector' },
     { type: 'waves', waveSet: null, say: 'enough' },
     { type: 'wait', time: 45, text: 'Cubos suficientes. Si quieres el secundario, sigue entregando hasta 30' },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   secondary: [
     { id: 'treinta', text: 'Entrega 30 cubos de hielo en total', credits: 600,

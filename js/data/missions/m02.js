@@ -86,7 +86,7 @@ G.data.missionDefs = G.data.missionDefs || {};
       { type: 'findPoi', poi: 'p3', hint: { poi: 'p3' }, zone: 350, text: 'Escanea (F) los escombros' },
       { type: 'strainField', cfg: { individualEvery: [70, 110], hordeEvery: [99999, 99999], rockChance: 0.8, maxAlive: 8 } },
       { type: 'wait', time: 3 },   // deja que el escaneo termine y la caja negra del último punto se recoja antes de la escena final
-      { type: 'dialogue', id: 'outro', scene: true },
+      { type: 'dialogue', id: 'outro', final: true },
     ],
     secondary: [],
     dialogues: {

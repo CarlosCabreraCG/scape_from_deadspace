@@ -18,6 +18,14 @@ Diseño (solo si hace falta, por sección con Grep): `DISENO.md` §3.
 - Legionarios: `G.AI.legion`/`legionHit` en `ai.js`; la copia de nave (mejoras, armas, habilidades, vants) está en `mirror.js` (`G.Mirror`, para `legion.mirror`; `dmgFactor` ajusta su daño, `regen` cura en combate). `def.legion.strains = { interval, first, count, max, range }` (Vástago) lanza Strains como misiles ya en modo precipitador (`G.AI.launchStrains`); `dodgeEvery` ajusta la esquiva. Los campos dinámicos del enemigo se **declaran en el constructor de `base.js`** (rendimiento).
 
 
+## Notas (Vórtice, Marcador y PI por baja)
+- Vórtice: cañones gemelos (`weapon.twin` + `gap`, con `pattern`); su pozo atrae a jugador y aliados, sin barrera, y se debilita cada segundo (`G.data.vortexPull`, `world/hazards.js`).
+- Marcador: `ability2: 'brood'` (`G.EnemyAbilities.brood`), ciclo continuo → oleada mayor → pausa; tiempos, tamaños y tope en `def.brood`.
+- PI por baja: campo `research` de cada enemigo (`data/enemies.js`) × `G.data.research.killMult` (`data/progression.js`); se suma en `Enemy.die`. Crías de nodrizas y Vórtices de jefe dan 0.
+
+## Notas (Mega-strain)
+- `strainMega`: `osc.catchUp` (acelera si el jugador se aleja), `contactSlow`, 4-5 embestidas. Sustituye Strains según `missionDef.megaStrain` (0–1) en `Game.spawnEnemy`. Despierto, no se congela al quedar lejos (`Chunks.relentless`).
+
 ## Notas (embestida)
 - `def.osc` (Strain): `G.AI.oscillator` alterna perseguidor (vector perfecto) y precipitador (2-3 embestidas con error de puntería). Por unidad: `e.osc`, `e.mode`, `e.hold` (quieto, lo mueve el guion), `e.noSuicide`, `e.speedMult`. Strains latentes: `e.rock` + `e.emerge(game)`; `game.strains.alert()` despierta a los cercanos.
 

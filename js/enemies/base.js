@@ -7,6 +7,7 @@ G.Enemy = class {
     this.maxHp = this.def.hp * scale * hpMult;
     this.hp = this.maxHp;
     this.credits = this.def.credits;
+    this.research = this.def.research || 0;   // PI por baja (0 en las crías de nodrizas y jefes: no se pueden farmear)
 
     this.x = this.prevX = x;
     this.y = this.prevY = y;
@@ -47,6 +48,7 @@ G.Enemy = class {
     this.speedMult = 1;     // multiplicador de velocidad de esta unidad (el primer Strain del nivel 1 es lento)
     this.osc = this.def.osc || null;   // comportamiento oscilante perseguidor/precipitador (G.AI.oscillator); la misión puede sustituirlo
     this.mode = 0;          // 0 sin iniciar · 1 perseguidor · 2 precipitador
+    this.catching = false;  // Mega-strain recuperando la distancia (def.osc.catchUp)
     this.modeT = 0;         // s que quedan de perseguidor
     this.rushLeft = 0;      // embestidas que le quedan en este turno de precipitador
     this.rushT = 0;         // s que quedan de la embestida en curso (rumbo fijo)
@@ -54,6 +56,7 @@ G.Enemy = class {
     this.recoverT = 0;      // s con giro reducido tras una embestida
     this.hold = false;      // quieto, sin IA (lo mueve el guion: aparición del primer Strain)
     this.rock = null;       // asteroide en el que está escondido (Strain latente); null = a la vista
+    this.ambient = false;   // sembrado al empezar en un asteroide (G.data.rockStrains)
     // Jefes (js/bosses/bossbase.js): el cuerpo es un enemigo "fantasma" (def.noHit) y las partes van pegadas (parent).
     this.bs = null;         // estado del jefe (fases, ataques, partes)
     this.bsOpts = null;     // ajustes de la misión sobre el jefe ({ passive })
@@ -240,6 +243,8 @@ G.Enemy = class {
     if (byPlayer) {
       game.credits += this.credits;
       game.kills++;
+      const pi = this.holo ? 0 : Math.round(this.research * G.data.research.killMult);
+      if (pi > 0) { game.research += pi; game.toast(`${this.def.name} destruido: +${pi} PI`, '#c99bff'); }
       if (game.killsByType && !this.holo) game.killsByType[this.defId] = (game.killsByType[this.defId] || 0) + 1;
     }
     // Bulbo: deja una detonación retardada (también si lo mata el jugador demasiado cerca).

@@ -59,6 +59,11 @@ G.EnemyShapes = {
 
   vortice(ctx, e, col, t) {
     const r = e.radius;
+    const w = e.def && e.def.weapon;
+    if (w && w.twin) {   // cañones gemelos (no giran con el remolino)
+      ctx.fillStyle = col;
+      for (const side of [-1, 1]) ctx.fillRect(r * 0.2, (w.gap || 6) * side - 2.5, r, 5);
+    }
     ctx.save(); ctx.rotate(t * 2.5);
     ctx.strokeStyle = col;
     ctx.lineWidth = 2.5;

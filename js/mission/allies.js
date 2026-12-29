@@ -42,6 +42,9 @@ G.MissionAlly = class {
     this.path = null; this.pathI = 0; this.speed = 0; this.leash = 650; this.waiting = false;
     this.warnT = 0;
     this.gunCd = 0;
+    this.turrets = o.turrets || null;
+    this.turretCd = this.turrets ? Array.from({ length: this.turrets.count }, (_, i) => i * 0.15) : null;
+    this.spin = 0;   // rad/s: gira sobre su eje (recogida de la cápsula)
     this.lanceCd = 0;
     this.guard = o.guard || null;   // id del aliado al que escolta (si no, orbita al jugador)
     this.orbit = o.orbit !== undefined ? o.orbit : K.follow ? Math.random() * Math.PI * 2 : 0;   // seguidor (Asil, escuadrón): ángulo de su órbita
@@ -112,8 +115,39 @@ G.MissionAlly = class {
       if (Math.hypot(this.vx, this.vy) > 10) this.angle = G.util.turnTowards(this.angle, Math.atan2(this.vy, this.vx), 1.5 * dt);
     }
     this.x += this.vx * dt; this.y += this.vy * dt;
+    if (this.spin) this.angle += this.spin * dt;
     if (game.map && this.kind !== 'base') game.map.collideEnemy(this);
     this.fireGuns(dt, game);
+    if (this.turrets) this.fireTurrets(dt, game);
+  }
+
+  // Posición de la torreta i (repartidas a lo largo del casco, giran con él).
+  turretPos(i) {
+    const off = (i - (this.turrets.count - 1) / 2) * this.radius * 1.3;
+    return { x: this.x + Math.cos(this.angle) * off, y: this.y + Math.sin(this.angle) * off };
+  }
+
+  // Cada torreta dispara por su cuenta; si hay varios hostiles, no repiten objetivo.
+  fireTurrets(dt, game) {
+    const T = this.turrets, taken = [];
+    if (!this.alive) return;
+    for (let i = 0; i < T.count; i++) {
+      this.turretCd[i] -= dt;
+      if (this.turretCd[i] > 0) continue;
+      const o = this.turretPos(i);
+      let best = null, bd = T.range;
+      for (const e of game.enemies) {
+        if (!e.alive || e.holo || e.attached || e.rock || e.ghost || taken.includes(e)) continue;
+        const d = G.vec.dist(o.x, o.y, e.x, e.y) - e.radius;
+        if (d < bd) { bd = d; best = e; }
+      }
+      if (!best) { this.turretCd[i] = 0.15; continue; }
+      taken.push(best);
+      this.turretCd[i] = T.interval;
+      const t = Math.max(0, bd + best.radius) / T.speed;
+      const a = Math.atan2(best.y + best.vy * t - o.y, best.x + best.vx * t - o.x) + G.util.rand(-0.03, 0.03);
+      game.projectiles.spawn(o.x, o.y, a, T.speed, T.dmg, T.range * 1.1, 3, T.color, G.TEAM_PLAYER, 14);
+    }
   }
 
   // Lanza de luz de Asil: perfora a todos los enemigos de su línea (35 de daño a cada uno).
@@ -122,7 +156,7 @@ G.MissionAlly = class {
     if (this.lanceCd > 0) return;
     let best = null, bd = L.range;
     for (const e of game.enemies) {
-      if (!e.alive || e.holo || e.attached || e.ghost) continue;
+      if (!e.alive || e.holo || e.attached || e.ghost || e.rock) continue;
       const d = G.vec.dist(this.x, this.y, e.x, e.y) - e.radius;
       if (d < bd) { bd = d; best = e; }
     }
@@ -143,7 +177,7 @@ G.MissionAlly = class {
     if (this.gunCd > 0) return;
     let best = null, bd = Gn.range;
     for (const e of game.enemies) {
-      if (!e.alive || e.holo || e.attached) continue;
+      if (!e.alive || e.holo || e.attached || e.rock) continue;
       const d = G.vec.dist(this.x, this.y, e.x, e.y) - e.radius;
       if (d < bd) { bd = d; best = e; }
     }
@@ -205,6 +239,13 @@ G.MissionAlly = class {
       ctx.globalAlpha = 1;
     }
     ctx.restore();
+    if (this.turrets) {
+      ctx.fillStyle = this.turrets.color;
+      for (let i = 0; i < this.turrets.count; i++) {
+        const o = this.turretPos(i);
+        ctx.beginPath(); ctx.arc(o.x, o.y, 7, 0, Math.PI * 2); ctx.fill();
+      }
+    }
     // Barra de vida
     const w = r * 2.4, f = Math.max(0, this.hp / this.maxHp);
     ctx.fillStyle = 'rgba(0,0,0,0.6)';

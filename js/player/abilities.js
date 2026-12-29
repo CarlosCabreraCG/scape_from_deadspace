@@ -58,7 +58,7 @@ G.Abilities = {
     let dist = A.distance, tx = 0, ty = 0, ok = false;
     while (dist >= 40) {
       tx = ship.x + dx * dist; ty = ship.y + dy * dist;
-      if ((!game.map || game.map.isFree(tx, ty, r)) && !game.blocksTeleport(ship.x, ship.y, tx, ty)) { ok = true; break; }
+      if ((!game.map || game.map.isFree(tx, ty, r))) { ok = true; break; }
       dist -= 20;
     }
     if (!ok) return false;

@@ -38,9 +38,9 @@ G.data.missionDefs.d2 = {
     { type: 'reachArea', poi: 'e3', r: 350 },
     { type: 'dialogue', id: 'eco3' },
     { type: 'reachArea', poi: 'e4', r: 350 },
-    { type: 'dialogue', id: 'eco4', scene: true },
+    { type: 'dialogue', id: 'eco4', final: true },
     { type: 'reachArea', poi: 'salto', r: 250, text: 'Vuelve al punto de salto' },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   dialogues: {
     intro: [

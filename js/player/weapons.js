@@ -46,7 +46,7 @@ G.PlayerWeapons = {
     const mx = game.input.mouse.worldX, my = game.input.mouse.worldY;
     let target = null, best = Infinity;
     for (const e of game.enemies) {
-      if (!e.alive || e.attached || e.def.noHit || G.vec.dist(ship.x, ship.y, e.x, e.y) > range) continue;
+      if (!e.alive || e.attached || e.rock || e.def.noHit || G.vec.dist(ship.x, ship.y, e.x, e.y) > range) continue;
       const d = G.vec.dist(mx, my, e.x, e.y);
       if (d < best) { best = d; target = e; }
     }
@@ -90,7 +90,7 @@ G.PlayerWeapons = {
     const x0 = ship.x, y0 = ship.y, x1 = target.x, y1 = target.y;
     const len = G.vec.dist(x0, y0, x1, y1) || 1, ux = (x1 - x0) / len, uy = (y1 - y0) / len;
     const hit = game.enemies.filter((e) => {
-      if (!e.alive || e.attached || e.def.noHit) return false;
+      if (!e.alive || e.attached || e.rock || e.def.noHit) return false;
       if (e !== target) {
         const dx = e.x - x0, dy = e.y - y0, along = dx * ux + dy * uy, side = Math.abs(dx * uy - dy * ux);
         if (along < -e.radius || along > len + e.radius || side > W.hitHalfWidth + e.radius) return false;

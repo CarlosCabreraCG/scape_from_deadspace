@@ -98,7 +98,7 @@ console.log('--- Legionarios (DISENO 3.4) ---');
   const app = newApp(); launch(app, 'sim'); const g = app.game; godMode(g); g.level = 1; g.map.asteroids.length = 0;
   g.stopWaves(); g.enemies.length = 0;
   const l1 = g.spawnEnemy('legionario1', g.player.x + 500, g.player.y);
-  check('Vástago: 140 de casco y velocidad 250', l1.maxHp === 140 && l1.def.speed === 250);
+  check('Vástago: 1200 de casco y velocidad 250', l1.maxHp === 1200 && l1.def.speed === 250);
   let near = 0, shots = 0, lastN = g.projectiles.count;
   for (let i = 0; i < 60 * 12; i++) { step(app); if (G.vec.dist(l1.x, l1.y, g.player.x, g.player.y) < 700) near++; if (g.projectiles.count > lastN) shots++; lastN = g.projectiles.count; }
   check('Vástago se mantiene a distancia y dispara', near > 600 && shots > 5, `cerca ${near}/720, disparos ${shots}`);
@@ -142,11 +142,18 @@ const prep = (app, id) => {   // lanza la misión con el jugador invulnerable y 
 const leaveWon = (app) => { step(app, 80); press(app, 'Enter'); click(app, 'CONTINUAR'); };
 const leaveLost = (app) => { step(app, 70); press(app, 'Escape'); click(app, 'CONTINUAR'); };
 const finish = (app) => { const g = app.game; for (let i = 0; i < 400 && g.state !== 'won'; i++) { talk(app); step(app, 3); } };
+const take = (app, k) => {  // va al objeto; si es una pieza, limpia su oleada y espera quieto
+  const g = app.game;
+  g.hazards.list.length = 0; tp(app, k.x, k.y, 3);
+  if (!k.alive || !k.ambush) return;
+  for (const e of g.enemies) if (e.alive) e.die(g, true);   // también guardias cercanos: si empujan la nave, no está quieta
+  for (let i = 0; i < 6 * 60 && k.alive; i++) { g.player.x = k.x; g.player.y = k.y; g.player.vx = g.player.vy = 0; step(app); }
+};
 const grab = (app, item) => {  // escanea de cerca y recoge todos los objetos de ese tipo
   const g = app.game;
   for (const k of g.map.pickups.filter((q) => q.item === item)) {
-    tp(app, k.x + 120, k.y, 2); g.scanner.cd = 0; g.scanner.trigger(g); step(app, 20);
-    tp(app, k.x, k.y, 3);
+    g.hazards.list.length = 0; tp(app, k.x + 120, k.y, 2); g.scanner.cd = 0; g.scanner.trigger(g); step(app, 20);
+    take(app, k);
   }
 };
 const chainTo = (app, upTo) => {
@@ -170,6 +177,8 @@ console.log('--- Misión 4: Rastro Axion I ---');
   check('Escaneo de cerca (< 450 px): aparece la pieza', pk.revealed);
   const inv0 = g.inventory.piezaAxion || 0;
   tp(app, pk.x, pk.y, 3);
+  check('No se recoge al tocarla: salta la emboscada', pk.alive && g.enemies.some((e) => e.tag === pk.ambush));
+  take(app, pk);
   check('Se recoge', (g.inventory.piezaAxion || 0) === inv0 + 1);
   grab(app, 'piezaAxion');
   check('Con 3 piezas termina la parte principal', g.inventory.piezaAxion >= 3 && g.mission.index >= 9, `paso=${g.mission.index}`);
@@ -185,21 +194,35 @@ console.log('--- Misión 4: Rastro Axion I ---');
 console.log('--- Misión 5: Rastro Axion II ---');
 {
   const app = newApp(); chainTo(app, 'm04'); let g = prep(app, 'm05');
-  g.stopWaves();
-  check('Campo de minas permanente', g.mines.count > 40, `${g.mines.count} minas`);
   g.player.hullMax = g.player.hull = 1e9;
-  step(app, 60 * 40);
-  check('Las minas no caducan (a los 40 s siguen ahí)', g.mines.count > 40, `${g.mines.count}`);
-  g.mines.list.length = 0;
-  // Secundario: rescatar a Vega.
-  const vega = g.ally('vega');
-  check('La cápsula de Vega espera en la baliza', vega && vega.docked === false);
-  let guard = 0;
-  while (g.state === 'playing' && g.ally('vega') && guard++ < 60 * 150) { const v = g.ally('vega'); g.player.x = v.x - 60; g.player.y = v.y + 40; v.hp = v.maxHp; step(app); }
-  check('Secundario: rescata a Vega', g.sortie.secondaryDone.piloto === true, `t=${(guard / 60).toFixed(0)} s`);
-  tp(app, 8800, 8400, 2); g.scanner.cd = 0; g.scanner.trigger(g); step(app, 20); tp(app, 8800, 8400, 3);
-  check('El fragmento de plano (Bastión) está escondido', (g.inventory.planoBastion || 0) === 1);
-  grab(app, 'piezaAxion');
+  const ob = () => g.ally('obregon');
+  check('El Obregon sale con dos torretas', ob() && ob().turrets.count === 2);
+  const escortar = (hasta) => {
+    for (let i = 0; i < 60 * 200 && !hasta(); i++) {
+      const o = ob(); if (o) { g.player.x = o.x - 200; g.player.y = o.y; o.hp = o.maxHp; }
+      for (const e of g.enemies) if (e.alive && !e.rock && i % 60 === 0) e.die(g, true);
+      talk(app); step(app);
+    }
+  };
+  escortar(() => g.mission.cur.def.type === 'recoverPod');
+  {
+    const sn = g.mission.checkpoint;
+    check('El punto de control guarda la vida', sn && sn.player.hull > 0 && sn.allyHp.some(([id]) => id === 'obregon'));
+    sn.player.hull = 0.5; sn.allyHp = [['obregon', 0.4]];
+    g.retry(); step(app, 2);
+    check('Al reintentar, el jugador vuelve con el 50 %', Math.abs(g.player.hull / g.player.hullMax - 0.5) < 0.02, `${g.player.hull}/${g.player.hullMax}`);
+    check('Y el Obregon con su 40 %', ob() && Math.abs(ob().hp / ob().maxHp - 0.4) < 0.02);
+    g.player.hullMax = g.player.hull = 1e9;
+  }
+  check('Llega a la cápsula y empieza la recogida', g.mission.cur.def.type === 'recoverPod' && g.ally('vega') && ob().spin > 0);
+  const t0 = g.time;
+  escortar(() => g.mission.cur.def.type !== 'recoverPod');
+  check('Tras un minuto el Obregon se retira solo', g.time - t0 >= 60 && !ob() && !g.cinematic, `t=${(g.time - t0).toFixed(0)} s`);
+  step(app, 5);
+  check('Las 3 piezas quedan marcadas a la vista', g.map.pickups.filter((q) => q.item === 'piezaAxion' && !q.hidden).length === 3 && g.map.poi('p3').discovered);
+  check('Campo de minas permanente', g.mines.count > 40, `${g.mines.count} minas`);
+  g.stopWaves(); g.mines.list.length = 0;
+  for (const k of g.map.pickups.filter((q) => q.item === 'piezaAxion').slice(0, 2)) { tp(app, k.x + 150, k.y, 2); take(app, k); }
   check('Con 2 piezas aparece el Legionario I y su barra de jefe', g.enemies.some((e) => e.defId === 'legionario1' && e.tag === 'vastago') &&
     g.bossBar && /Vástago/.test(g.bossBar.name));
   step(app, 120);
@@ -212,7 +235,7 @@ console.log('--- Misión 5: Rastro Axion II ---');
   finish(app);
   check('Misión 5 cumplida', g.state === 'won');
   step(app, 80); press(app, 'Enter');
-  check('Recompensa 2200', app.result.reward.credits === 2200);
+  check('Recompensa 2700', app.result.reward.credits === 2700);
 }
 
 console.log('--- D2: Ecos ---');

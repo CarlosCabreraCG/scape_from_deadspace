@@ -62,10 +62,10 @@ check('Los escombros no se ven sin escáner', ['p1', 'p2', 'p3'].every((id) => g
 
 console.log('--- Intro ---');
 p = start(); let P1 = game.map.poi('p1');
-check('Al empezar no hay enemigos', game.enemies.filter((e) => e.alive && e.osc).length === 0 && !game.strains.enabled);
+check('Al empezar no hay enemigos', game.enemies.filter((e) => e.alive && e.osc && !e.ambient).length === 0 && !game.strains.enabled);
 check('Hay flecha hacia el primer punto', game.objective && Math.abs(game.objective.x - P1.x) < 1 && /primer punto/.test(game.objective.text), game.objective && game.objective.text);
 until(() => game.dialogue.finished >= 2, 3000);
-check('No hay enemigos antes de la 4.ª línea', game.enemies.filter((e) => e.alive).length === 0);
+check('No hay enemigos antes de la 4.ª línea', game.enemies.filter((e) => e.alive && !e.ambient).length === 0);
 until(() => game.enemies.some((e) => e.alive && e.tag === 'intro'), 3000);
 check('Aparecen Strains con la 4.ª línea', game.enemies.some((e) => e.alive && e.tag === 'intro' && e.defId === 'strain') && game.dialogue.finished <= 4, `fin=${game.dialogue.finished}`);
 check('Todavía no hay Espinas', !game.enemies.some((e) => e.alive && e.defId === 'espina'));
@@ -175,7 +175,7 @@ until(() => cur().type === 'findPoi', 600);
 check('Envío completo -> escanear', cur().type === 'findPoi' && cur().poi === 'p3');
 tp(P3.x + 50, P3.y); press('KeyF'); step(90);
 until(() => cur().id === 'outro' || game.state === 'won', 600);
-check('Luego casi no hay Strains nuevos (director en calma)', game.strains.enabled && game.strains.cfg.individualEvery[0] >= 60 && game.strains.cfg.maxAlive <= 10);
+check('Luego casi no hay Strains nuevos (director en calma)', game.strains.cfg.individualEvery[0] >= 60 && game.strains.cfg.maxAlive <= 10);
 check('La caja negra del 3.er punto se recoge sola al escanear (opcional)', (game.inventory.cajaJaktfalk || 0) >= 1 && !game.map.pickups.some((q) => q.item === 'cajaJaktfalk' && q.alive && G.vec.dist(q.x, q.y, P3.x, P3.y) < 200), `inv=${game.inventory.cajaJaktfalk}`);
 for (let i = 0; i < 2500 && game.state === 'playing'; i++) press('Enter');
 check('Misión 2 cumplida', game.state === 'won', game.state + ' ' + (cur() && cur().type) + ' ' + (cur() && cur().id) + ' ' + game.enemies.filter((e) => e.alive && e.tag).map((e) => e.tag).join());

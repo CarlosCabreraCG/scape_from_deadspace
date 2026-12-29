@@ -173,11 +173,12 @@ G.WorldMap = class {
   }
 
   // Planos sueltos (visibles, al azar en cada salida). pool: [{ key, weight }] o null (sin planos).
+  // Un mapa puede fijar sus huecos y probabilidad con `planSlots: { count, chance }`.
   placePlans(pool) {
     if (!pool || !pool.length) return;
-    const P = G.data.plans;
-    for (let i = 0; i < P.perMap; i++) {
-      if (Math.random() >= P.mapChance) continue;
+    const P = G.data.plans, S = this.def.planSlots || { count: P.perMap, chance: P.mapChance };
+    for (let i = 0; i < S.count; i++) {
+      if (Math.random() >= S.chance) continue;
       for (let t = 0; t < 100; t++) {
         const x = 200 + Math.random() * (this.w - 400), y = 200 + Math.random() * (this.h - 400);
         if (!this.isFree(x, y, 60)) continue;

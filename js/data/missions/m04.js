@@ -19,24 +19,38 @@ G.data.maps.m04 = {
     { id: 'r5', kind: 'wreck', label: 'Restos de investigación', x: 6200, y: 3600 },
     { id: 'r6', kind: 'wreck', label: 'Restos de investigación', x: 9200, y: 5000 },
   ],
+  research: 6,                            // balizas de PI ocultas (se ven con F); 4 PI cada una
+  planSlots: { count: 4, chance: 0.6 },   // planos sueltos: 4 huecos al 60 % (lo normal son 2 al 50 %)
   pickups: [
     { kind: 'repair',  x: 4100, y: 7300, value: 35 },
     { kind: 'repair',  x: 6800, y: 5600, value: 35 },
     { kind: 'repair',  x: 8200, y: 3200, value: 35 },
+    { kind: 'repair',  x: 3000, y: 4800, value: 35 },
+    { kind: 'repair',  x: 7200, y: 6600, value: 35 },
     { kind: 'credits', x: 2000, y: 6000, value: 90 },
     { kind: 'credits', x: 8800, y: 8800, value: 120 },
+    { kind: 'credits', x: 4300, y: 8900, value: 80 },
+    { kind: 'credits', x: 5400, y: 6600, value: 100 },
+    { kind: 'credits', x: 8000, y: 6200, value: 100 },
+    { kind: 'credits', x: 7400, y: 2400, value: 150 },
+    // Cajas de PI a la vista.
+    { kind: 'research', x: 4600, y: 7900, value: 3 },
+    { kind: 'research', x: 4800, y: 4400, value: 3 },
+    { kind: 'research', x: 9600, y: 3800, value: 3 },
   ],
 };
 
 G.data.waveSets.m04 = {
-  firstDelay: 40,
+  firstDelay: 30,
+  // Los Marcadores ya sueltan Strains solos: sus oleadas llevan menos Strains propios.
   waves: [
-    { groups: [{ type: 'strain', count: 8 }, { type: 'espina', count: 2, delay: 3 }], timeout: 35, after: 28 },
-    { groups: [{ type: 'marcador', count: 1 }, { type: 'strain', count: 10, delay: 2 }], timeout: 40, after: 28 },
-    { groups: [{ type: 'vortice', count: 1 }, { type: 'espina', count: 3, delay: 3 }], timeout: 40, after: 26 },
-    { groups: [{ type: 'marcador', count: 1 }, { type: 'vortice', count: 1, delay: 2 }, { type: 'strain', count: 12, delay: 4 }], timeout: 45, after: 24 },
-    { groups: [{ type: 'cardo', count: 2 }, { type: 'marcador', count: 2, delay: 3 }, { type: 'strain', count: 12, delay: 5 }], timeout: 45, after: 22 },
-    { groups: [{ type: 'vortice', count: 2 }, { type: 'espina', count: 3, delay: 3 }, { type: 'strain', count: 14, delay: 5 }], timeout: 45, after: 20 },
+    { groups: [{ type: 'strain', count: 10 }, { type: 'espina', count: 3, delay: 3 }], timeout: 35, after: 22 },
+    { groups: [{ type: 'marcador', count: 1 }, { type: 'espina', count: 3, delay: 2 }, { type: 'strain', count: 8, delay: 4 }], timeout: 40, after: 22 },
+    { groups: [{ type: 'vortice', count: 1 }, { type: 'espina', count: 3, delay: 3 }, { type: 'cardo', count: 1, delay: 5 }], timeout: 40, after: 20 },
+    { groups: [{ type: 'marcador', count: 1 }, { type: 'vortice', count: 1, delay: 2 }, { type: 'strain', count: 10, delay: 4 }], timeout: 45, after: 18 },
+    { groups: [{ type: 'cardo', count: 3 }, { type: 'marcador', count: 1, delay: 3 }, { type: 'vortice', count: 1, delay: 4 }, { type: 'strain', count: 10, delay: 5 }], timeout: 45, after: 18 },
+    { groups: [{ type: 'hidra', count: 1 }, { type: 'vortice', count: 2, delay: 3 }, { type: 'espina', count: 4, delay: 4 }, { type: 'strain', count: 12, delay: 6 }], timeout: 50, after: 16 },
+    { groups: [{ type: 'hidra', count: 1 }, { type: 'marcador', count: 2, delay: 3 }, { type: 'cardo', count: 2, delay: 5 }, { type: 'strain', count: 12, delay: 7 }], timeout: 55, after: 16 },
   ],
 };
 
@@ -49,6 +63,9 @@ const m04Pieces = [
 G.data.missionDefs.m04 = {
   map: 'm04',
   steps: [
+    { type: 'spawn', enemy: 'espina', count: 2, at: { poi: 'r1' }, dist: 320, dormant: true, wake: 800, tag: 'guardia' },
+    { type: 'spawn', enemy: 'cardo', count: 2, at: { poi: 'r2' }, dist: 320, dormant: true, wake: 800, tag: 'guardia' },
+    { type: 'spawn', enemy: 'hidra', at: { poi: 'r4' }, dist: 380, dormant: true, wake: 900, tag: 'guardia' },
     { type: 'spawn', enemy: 'vortice', at: { poi: 'r3' }, dist: 320, dormant: true, wake: 900, tag: 'guardia' },
     { type: 'spawn', enemy: 'marcador', at: { poi: 'r5' }, dist: 300, dormant: true, wake: 900, tag: 'guardia' },
     { type: 'spawn', enemy: 'strain', count: 5, at: { poi: 'r5' }, dist: 340, dormant: true, wake: 800, tag: 'guardia' },
@@ -57,9 +74,15 @@ G.data.missionDefs.m04 = {
     { type: 'spawn', enemy: 'marcador', at: { poi: 'r6' }, dist: 300, dormant: true, wake: 900, tag: 'guardia' },
     { type: 'waves', waveSet: 'm04', say: 'intro' },
     { type: 'collect', item: 'piezaAxion', count: 3, spawn: m04Pieces, hidden: true, weak: true, guide: true,
-      text: 'Recupera 3 piezas Axion: escanea (F) y sigue la señal débil' },
+      text: 'Recupera 3 piezas Axion: escanea (F) y sigue la señal débil',
+      // Cada pieza: oleada (la 1.ª, 2.ª y 3.ª que se busquen, cada vez más dura) y 5 s quieto.
+      hold: { time: 5, r: 100, speed: 40, trigger: 320, waves: [
+        [['strain', 8], ['espina', 3]],
+        [['strain', 8], ['cardo', 2], ['vortice', 1]],
+        [['strain', 10], ['espina', 3], ['lumen', 1], ['marcador', 1], ['hidra', 1]],
+      ] } },
     { type: 'waves', waveSet: null },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   secondary: [
     { id: 'planos', text: 'Encuentra los 3 fragmentos de plano (Colmena)', credits: 400,

@@ -90,3 +90,26 @@ G.data.itemNames = {
   hielo: 'Cubo de hielo',
   ficha: 'Ficha coleccionable',
 };
+
+// Strains escondidos en los asteroides al empezar cada nivel, por id de mapa (ver G.StrainDirector.scatter).
+//  singles: asteroides con 1 Strain · groups: asteroides con un grupo de `size` (mín, máx). Despiertan al pasar cerca.
+G.data.rockStrains = {
+  m02:     { singles: 16, groups: 0, size: [3, 5] },   // Cinturón de Kuiper
+  obregon: { singles: 22, groups: 3, size: [3, 5] },   // Escolta del Obregon
+  m04: { singles: 34, groups: 12, size: [3, 5] },
+  m05: { singles: 36, groups: 14, size: [3, 5] },
+  m06: { singles: 34, groups: 12, size: [3, 5] },
+  m07: { singles: 34, groups: 12, size: [3, 5] },
+  m08: { singles: 36, groups: 12, size: [3, 5] },
+  d2:  { singles: 20, groups: 5, size: [3, 5] },
+  m09: { singles: 34, groups: 12, size: [3, 5] },
+  d3:  { singles: 14, groups: 3, size: [3, 5] },
+  m10: { singles: 30, groups: 10, size: [3, 5] },
+  m11: { singles: 36, groups: 14, size: [3, 5] },
+  m12: { singles: 36, groups: 14, size: [3, 5] },
+  m13: { singles: 36, groups: 14, size: [3, 5] },
+  m14: { singles: 40, groups: 14, size: [3, 5] },
+  m15: { singles: 36, groups: 14, size: [3, 5] },
+  m16: { singles: 40, groups: 14, size: [3, 5] },
+  m17: { singles: 36, groups: 14, size: [3, 5] },
+};

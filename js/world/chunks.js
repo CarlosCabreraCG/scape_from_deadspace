@@ -43,13 +43,15 @@ G.Chunks = class {
   }
 
   isActive(e) {
-    if (e.attached) return true;
+    if (e.attached || G.Chunks.relentless(e)) return true;
     const r = e.parent || e;
     return this.activeAt(r.x, r.y, r.radius || 0);
   }
 
+  static relentless(e) { return !!(e.osc && e.osc.catchUp && e.awake && !e.rock); }
+
   static perennial(e) {
-    return !!(e.tag || e.parent || e.def.boss || e.def.children || e.def.legion);
+    return !!(G.Chunks.relentless(e) || e.tag || (e.ambient && e.rock) || e.parent || e.def.boss || e.def.children || e.def.legion);
   }
 
   update(dt) {

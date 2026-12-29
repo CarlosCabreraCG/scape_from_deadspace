@@ -18,6 +18,18 @@ Pregunta antes de mirar: `js/game.js`, `js/app.js`, `js/enemies/`, `docs`/`DISEN
 - Aliados: `base` (con torretas), `freighter`, `pod`. Secundarias repetibles en `data/missions/side.js` (`kind: 'side'`, `level: 'progress'`).
 - Las misiones 7, 8 y D2 exigen la 6 (Fase 8): en pruebas, `progress.completeMission('m06')`.
 
+## Notas (cierre de nivel, piezas y Strains en asteroides)
+- Diálogo de cierre: `{ type: 'dialogue', id, final: true }` (no usar `scene` al final): nada se congela, la nave queda `safe` y sin oleadas; al acabar, victoria.
+- `collect` con `hold: { time, r, speed, trigger, waves }` (piezas Axion, m04/m05): al acercarse salta una emboscada; sin enemigos de ella, hay que estar quieto `time` s. Las oleadas generales esperan (`spawner.paused`).
+- Strains escondidos al empezar: `G.data.rockStrains[mapa]` (`data/maps.js`) → `G.StrainDirector.scatter`. Llevan `e.ambient`; mientras `e.rock`, no se apuntan solos ni cuentan como hostiles.
+
+## Notas (puntos de control)
+- Al reintentar, jugador y aliados recuperan la vida que tenían al crearse el punto de control (`Mission.snapshot/restore`, `Game.savedAllyHp`). El casco del jugador, mínimo 1.
+
+## Notas (Rastro Axion II: rescate)
+- `escortRoute`: `leg.arrive: true` termina el paso al llegar, sin que el aliado salga de escena. Paso `recoverPod` (`steps_m03.js`): el aliado gira `time` s bajo oleadas y se retira solo.
+- Aliado con `turrets` (`G.data.obregonTurrets` en `data/missions/m05.js`; lógica en `allies.js`).
+
 ## Notas (Fase 9)
 - Pasos: `scanTerminal`, `deliver`, `asilMode`, `asilCall`, `ensureBoss` (jefe + flota + oscuridad con punto de control), `waitBoss`. Definición de misión: `asil: 'always'|'locked'`, `dark: true`.
 - Aliados: `asil`, `wing`. Misiones del Acto III/IV en `act3.js` y `act4.js` (+ la Supervivencia `sv`).

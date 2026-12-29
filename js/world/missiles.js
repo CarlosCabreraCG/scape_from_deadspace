@@ -31,7 +31,7 @@ G.Missiles = class {
         m.target = null;
         let best = W.retargetRadius;
         for (const e of game.enemies) {
-          if (!e.alive || e.attached || e.def.noHit) continue;
+          if (!e.alive || e.attached || e.rock || e.def.noHit) continue;
           const d = G.vec.dist(m.x, m.y, e.x, e.y);
           if (d < best) { best = d; m.target = e; }
         }

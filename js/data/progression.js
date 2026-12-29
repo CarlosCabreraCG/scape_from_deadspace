@@ -16,6 +16,7 @@ G.data.research = {
   wildChance: 0.03, wildValue: 3,   // probabilidad por cuadro del anillo exterior
   mainBase: 10, perLevel: 2,    // recompensa de misión principal: mainBase + perLevel × nivel
   side: 8,                      // recompensa de las secundarias (un mapa puede fijar rewards.research)
+  killMult: 1,                  // multiplica los PI por baja (campo `research` de cada enemigo, data/enemies.js); 0 = desactivado
 };
 
 // Objetos de misión que son fragmentos de plano -> nave que desbloquean.

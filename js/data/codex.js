@@ -4,12 +4,13 @@ G.data = G.data || {};
 
 G.data.codex = {
   strain:    'Enjambre básico de los Incursores. Persigue a su presa y se destruye al impactar. Uno solo no es peligroso; cien sí.',
+  strainMega: 'Strain mayor, cazador de naves rápidas: no se le deja atrás, encadena más embestidas y su golpe ralentiza.',
   espina:    'Disparador ligero que mantiene la distancia. Herido de muerte muta en un Strain frenético, más rápido y rojo.',
   cardo:     'Lanza esporas lentas que entorpecen los motores durante unos segundos. El boost las sacude.',
   hidra:     'Ráfagas de tres disparos. Su pulso disruptor, que se ve venir, apaga escudos, torreta y vants.',
-  vortice:   'Crea un círculo del que no se puede salir. Si el Vórtice muere, el círculo desaparece.',
+  vortice:   'Abre un pozo que arrastra al centro a naves propias y aliadas: brutal al principio y más débil cada segundo. Cañones gemelos. Si muere, el pozo se cierra.',
   lumen:     'Haz continuo que apunta a donde estabas, no a donde estás. Muévete y fallará.',
-  marcador:  'Marca su objetivo con un láser fino. Mientras marca, los Strains cercanos son casi infalibles. Prioritario.',
+  marcador:  'Marca su objetivo con un láser fino (los Strains cercanos son casi infalibles) y despliega Strains sin parar. Prioritario.',
   arpon:     'Fija el objetivo con un rayo guía que pasa de amarillo a rojo y lo atrae. Rompe la línea de visión o salta.',
   sembrador: 'Deja minas explosivas, EMP, gravitatorias o de esporas. Se ven de cerca o con el escaneo.',
   parasito:  'Se adhiere al casco, ralentiza y corroe. Se suelta con boost, salto o escudo activo, o con la torreta y los vants.',

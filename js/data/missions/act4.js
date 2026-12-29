@@ -52,7 +52,7 @@ G.data.missionDefs.m12 = {
   steps: [
     { type: 'dialogue', id: 'intro' },
     { type: 'surviveWaves', waveSet: 'm12', text: 'Sobrevive a la emboscada (8 oleadas)' },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   dialogues: {
     intro: [
@@ -77,7 +77,7 @@ G.data.missionDefs.m13 = {
     { type: 'spawn', enemy: 'progenitoraAlfa', at: { poi: 'alfa' }, tag: 'alfa', checkpoint: true },
     { type: 'call', fn: (g) => { g.bossBar = { tag: 'alfa', name: 'Progenitora Alfa' }; } },
     { type: 'boss', tag: 'alfa', name: 'la Progenitora Alfa', text: 'Destruye los 4 úteros y después el corazón' },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   dialogues: {
     intro: [
@@ -121,7 +121,7 @@ G.data.missionDefs.m14 = {
     { type: 'boss', tag: 'heraldo', name: 'Legionario III — Heraldo', text: 'El Heraldo custodia el último terminal: derrótalo' },
     { type: 'scanTerminal', poi: 't4', text: 'Terminal 4/4: escanea (F)' },
     { type: 'waves', waveSet: null },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   dialogues: {
     intro: [
@@ -152,7 +152,7 @@ G.data.missionDefs.m15 = {
     { type: 'spawn', enemy: 'progenitoraBeta', at: { poi: 'beta' }, tag: 'beta', checkpoint: true },
     { type: 'call', fn: (g) => { g.bossBar = { tag: 'beta', name: 'Progenitora Beta' }; } },
     { type: 'boss', tag: 'beta', name: 'la Progenitora Beta', text: 'Destruye los 3 faros-ancla a la vez y ataca el corazón' },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   dialogues: {
     intro: [
@@ -195,7 +195,7 @@ G.data.missionDefs.m16 = {
     { type: 'killAll', tag: 'ancla', text: 'Destruye los 5 Vórtices-ancla sin ayuda de Asil' },
     { type: 'waves', waveSet: null },
     { type: 'asilMode', mode: 'normal', summon: true },
-    { type: 'dialogue', id: 'outro', scene: true },
+    { type: 'dialogue', id: 'outro', final: true },
   ],
   dialogues: {
     intro: [
@@ -227,7 +227,7 @@ G.data.missionDefs.m17 = {
     { type: 'dialogue', id: 'colapso', wait: false },
     { type: 'ensureBoss', enemy: 'corazonOscuro', tag: 'reina', poi: 'corazon', name: 'Corazón Oscuro', fleet: 4, startHp: 0.22, dark: false, checkpoint: true },
     { type: 'boss', tag: 'reina', name: 'el Corazón Oscuro', text: 'Fase 3 — Colapso: destruye los cordones y acaba con su corazón' },
-    { type: 'dialogue', id: 'final', scene: true },
+    { type: 'dialogue', id: 'final', final: true },
   ],
   dialogues: {
     intro: [

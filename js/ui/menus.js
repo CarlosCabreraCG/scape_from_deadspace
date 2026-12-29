@@ -541,7 +541,7 @@ G.Screens = {};
         const sc = (c ? 26 : 36) / def.radius;
         ctx.scale(sc, sc);
         ctx.rotate(-Math.PI / 2);
-        (G.EnemyShapes[def.shape] || G.EnemyShapes.blob)(ctx, { radius: def.radius, ab: {}, x: 0, markOn: false }, def.color, app.time);
+        (G.EnemyShapes[def.shape] || G.EnemyShapes.blob)(ctx, { def, radius: def.radius, ab: {}, x: 0, markOn: false }, def.color, app.time);
         ctx.restore();
         const dmg = def.weapon ? `${def.weapon.dmg} por disparo` : def.contactDmg ? `${def.contactDmg} por contacto` : 'especial';
         const hull = def.boss ? def.boss.parts.filter((q) => q.role === 'core').reduce((n, q) => n + G.data.enemies[q.type].hp, 0) : def.hp;   // jefes: suma de núcleos
