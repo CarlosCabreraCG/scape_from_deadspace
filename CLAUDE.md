@@ -30,4 +30,9 @@ Shooter espacial 2D top-down, JS puro + Canvas, sin build. Todo cuelga del espac
 - Datos van en `js/data/` (no hardcodear números en la lógica).
 - Un archivo nuevo de misión/dato **se añade a `index.html`** y a la lista de scripts que usan los tests (leen `index.html`).
 - Actualiza solo la guía del módulo tocado si cambias su API.
+- **Subir commits siempre, sin excepción:** toda tarea que cambie archivos termina con commit y `git push` a `origin`, sin esperar a que se pida.
+  1. Antes de empezar: `git fetch` y comprobar que se trabaja en la rama más avanzada (hoy `main`); si `origin` va por delante, `git pull --ff-only`.
+  2. Si había cambios previos sin subir, van en un commit aparte.
+  3. Al acabar: commit en español que diga qué cambió, `git push` y comprobar con `git status -sb` que no queda nada pendiente. Si alguna prueba falla, se sube igual y se dice en el commit y al usuario.
+  4. Nunca `push --force`, ni subir claves o secretos. Si el push falla, avisar al usuario con el error.
 - Código solo de desarrollo (teclas de prueba, depuración): entre `// #dev` y `// #/dev`. `node tools/build.js` genera `release/` sin él; no edites `release/` a mano. **No ejecutes el compilador** tras cada cambio: solo cuando el desarrollador lo pida.

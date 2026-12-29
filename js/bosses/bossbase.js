@@ -6,6 +6,7 @@
 //   · núcleo  (role 'core')   : el único punto vulnerable del cuerpo. La vida del jefe es la suma de sus núcleos.
 //   · torreta (role 'turret') : enemigos menores (IA de torreta) pegados al casco.
 //   · caparazón (role 'shell'): anillo de rocas destruibles alrededor de cada núcleo (def.boss.shell.count); no vuelven.
+//     Detiene balas y rayo; los misiles lo atraviesan (def.missileThrough).
 // El cuerpo (def.noHit) no recibe disparos: los proyectiles lo atraviesan y llegan a las partes.
 //
 // Reglas del núcleo (def.boss.coreRule):

@@ -7,10 +7,10 @@ G.data = G.data || {};
 Object.assign(G.data.enemies, {
   // ---------- Partes ----------
   // Caparazón: rocas que rodean cada núcleo (def.boss.shell); hay que romper alguna para abrirse un flanco.
-  // El radio real lo fija G.Boss según el del núcleo.
+  // El radio real lo fija G.Boss según el del núcleo. missileThrough: los misiles lo atraviesan (las balas y el rayo no).
   caparazon: {
     name: 'Caparazón', shape: 'caparazon', color: '#8d7fa6', role: 'shell',
-    radius: 60, hp: 250, speed: 0, accel: 0, turnRate: 0, contactDmg: 0, noContact: true, credits: 10, ai: 'inert',
+    radius: 60, hp: 250, speed: 0, accel: 0, turnRate: 0, contactDmg: 0, noContact: true, missileThrough: true, credits: 10, ai: 'inert',
   },
   placaLeviatan: {
     name: 'Placa del Leviatán', shape: 'placa', color: '#9a4ad8', role: 'plate',

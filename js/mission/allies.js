@@ -177,7 +177,7 @@ G.MissionAlly = class {
     if (this.gunCd > 0) return;
     let best = null, bd = Gn.range;
     for (const e of game.enemies) {
-      if (!e.alive || e.holo || e.attached || e.rock) continue;
+      if (!e.alive || e.holo || e.attached || e.rock || e.ghost) continue;   // ghost: cuerpo de jefe (se apunta a sus partes)
       const d = G.vec.dist(this.x, this.y, e.x, e.y) - e.radius;
       if (d < bd) { bd = d; best = e; }
     }

@@ -4,6 +4,8 @@
 //   timeout : s máximos antes de pasar a la siguiente aunque queden enemigos (por defecto 45)
 //   clearAt : se da por superada cuando quedan <= clearAt enemigos de la oleada (por defecto 0)
 //   after   : pausa antes de la siguiente (por defecto 4 s)
+// Opciones de un conjunto fijo: loop (al acabar la lista vuelve a empezar: oleadas sin fin), quiet (sin aviso de
+// "OLEADA n") y maxAlive (no empieza otra oleada mientras queden tantos enemigos suyos en juego).
 // Un conjunto (G.data.waveSets) puede ser una lista fija ({ waves: [...] }) o infinito ({ generator: 'arena' }).
 G.data = G.data || {};
 
@@ -49,15 +51,16 @@ G.WaveDirector = class {
     this.elapsed = 0;
     this.members = [];           // enemigos de la oleada en curso
     this.wave = null;
+    this.spawned = new Set();    // todos los que ha generado (solo con maxAlive)
   }
 
   get number() { return this.index + 1; }
-  get total() { return this.set.waves ? this.set.waves.length : Infinity; }
+  get total() { return this.set.waves && !this.set.loop ? this.set.waves.length : Infinity; }
   get remaining() { return this.members.filter((e) => e.alive).length + this.queue.reduce((s, g) => s + g.count, 0); }
   get done() { return this.state === 'done'; }
 
   getWave(i) {
-    if (this.set.waves) return this.set.waves[i];
+    if (this.set.waves) return this.set.waves[this.set.loop ? i % this.set.waves.length : i];
     return G.WaveDirector.generators[this.set.generator](i);
   }
 
@@ -65,7 +68,7 @@ G.WaveDirector = class {
     if (!this.enabled || this.paused || !this.setId || this.state === 'done' || !game.player.alive) return;
     if (this.state === 'waiting') {
       this.t -= dt;
-      if (this.t <= 0) this.startWave(game);
+      if (this.t <= 0 && !this.crowded(game)) this.startWave(game);
       return;
     }
     // running
@@ -78,7 +81,7 @@ G.WaveDirector = class {
     const alive = this.members.filter((e) => e.alive).length;
     if (this.queue.length === 0 && (alive <= (w.clearAt || 0) || this.elapsed > (w.timeout || 45))) {
       this.index++;
-      if (this.set.waves && this.index >= this.set.waves.length) {
+      if (this.index >= this.total) {
         this.state = 'done';
         game.toast('Oleadas superadas', '#9fffb0');
       } else {
@@ -88,13 +91,21 @@ G.WaveDirector = class {
     }
   }
 
+  // ¿Se ha alcanzado el tope de enemigos vivos del conjunto? (los que el jugador dejó lejos, en memoria, no cuentan)
+  crowded(game) {
+    if (!this.set.maxAlive) return false;
+    let n = 0;
+    for (const e of game.enemies) if (e.alive && this.spawned.has(e)) n++;
+    return n >= this.set.maxAlive;
+  }
+
   startWave(game) {
     this.wave = this.getWave(this.index);
     this.state = 'running';
     this.elapsed = 0;
     this.members = [];
     this.queue = this.wave.groups.map((g, i) => ({ type: g.type, count: g.count, delay: g.delay !== undefined ? g.delay : i * 1.5 }));
-    game.toast(`OLEADA ${this.number}${this.set.waves ? '/' + this.total : ''}`, '#ff8a6a');
+    if (!this.set.quiet) game.toast(`OLEADA ${this.number}${this.total < Infinity ? '/' + this.total : ''}`, '#ff8a6a');
   }
 
   // Busca un punto justo fuera de la pantalla, dentro del mapa y libre de asteroides.
@@ -126,6 +137,7 @@ G.WaveDirector = class {
       if (al && al.alive && Math.random() < this.allyFrac) { e.target = al; e.face(al.x, al.y); }
       list.push(e);
       if (out) out.push(e);
+      if (this.set.maxAlive) this.spawned.add(e);
     }
     return list;
   }

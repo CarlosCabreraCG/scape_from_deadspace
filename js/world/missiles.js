@@ -31,7 +31,7 @@ G.Missiles = class {
         m.target = null;
         let best = W.retargetRadius;
         for (const e of game.enemies) {
-          if (!e.alive || e.attached || e.rock || e.def.noHit) continue;
+          if (!e.alive || e.attached || e.rock || e.def.noHit || e.def.missileThrough) continue;
           const d = G.vec.dist(m.x, m.y, e.x, e.y);
           if (d < best) { best = d; m.target = e; }
         }
@@ -53,9 +53,9 @@ G.Missiles = class {
       if (game.map && game.map.segmentHitsAsteroid(m.prevX, m.prevY, m.x, m.y, W.radius)) { this.explode(m, game, null); continue; }
       if (m.team === G.TEAM_PLAYER) {
         game.grid.query(m.x, m.y, W.radius + 60, near);
-        let hit = null;
+        let hit = null;   // ni el cuerpo de los jefes (ghost) ni su caparazón (missileThrough) detienen los misiles: pasan hasta el núcleo
         for (const e of near) {
-          if (e.alive && !e.attached && !(e.shells && G.Boss.covered(e, m.prevX, m.prevY, m.x, m.y, W.radius)) && U.segCircle(m.prevX, m.prevY, m.x, m.y, e.x, e.y, e.radius + W.radius)) { hit = e; break; }
+          if (e.alive && !e.ghost && !e.attached && !e.def.missileThrough && U.segCircle(m.prevX, m.prevY, m.x, m.y, e.x, e.y, e.radius + W.radius)) { hit = e; break; }
         }
         if (hit) { this.explode(m, game, hit); continue; }
       } else {

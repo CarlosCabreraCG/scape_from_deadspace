@@ -6,7 +6,7 @@
 | `mission.js` | `G.Mission` + `G.MissionSteps` (tipos de paso, cada uno documentado en el encabezado del archivo): `goto`, `snapshot/restore` (puntos de control), objetivos secundarios |
 | `dialogue.js` | `G.Dialogue` (radio, máquina de escribir) y `G.data.speakers` |
 | `allies.js` | `G.MissionAlly` (cápsulas/lanzaderas a escoltar/defender) |
-| `waves.js` | `G.WaveDirector` y `G.data.waveSets` / `arenaCosts` |
+| `waves.js` | `G.WaveDirector` y `G.data.waveSets` / `arenaCosts`. Conjuntos con `loop` (sin fin), `quiet` (sin aviso) y `maxAlive` (tope de vivos), como `m06` |
 | `data/missions/*.js` | Una misión por archivo: mapa + `G.data.missionDefs[id]` (pasos, diálogos, oleadas) |
 
 **Añadir misión:** crear `js/data/missions/<id>.js`, registrarlo en `index.html` (antes de `js/world/`) y en `js/data/campaign.js` (catálogo, requisitos, recompensas). Usa `m03.js` como plantilla.

@@ -31,7 +31,7 @@ G.data.campaign = [
     desc: 'Escolta al Obregon para rescatar a la piloto Vega y recupera las piezas restantes en un campo de minas.',
     rewards: { credits: 2700 } },
   { id: 'm06', label: '6',  act: 2, kind: 'main', level: 6,  title: 'Contra el reloj',
-    desc: 'Llega hasta el Leviatán y destrúyelo antes de que termine de cargar su disparo.',
+    desc: 'Llega hasta el Leviatán con Liza y Marco, bajo ataque continuo, y destrúyelo antes de que termine de cargar su disparo.',
     rewards: { credits: 2500 } },
   { id: 'm07', label: '7',  act: 2, kind: 'main', level: 7,  title: 'Defensa de Halcón-3',
     desc: 'Protege la base durante 8 oleadas, con Matrices Artilleras incluidas.',

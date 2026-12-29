@@ -42,11 +42,12 @@ G.PlayerWeapons = {
   },
 
   // Enemigo alcanzable más cercano al cursor (dentro de `range` desde la nave), o null.
-  aimedEnemy(ship, game, range) {
+  // missile: ignora lo que los misiles atraviesan (caparazón de los jefes).
+  aimedEnemy(ship, game, range, missile = false) {
     const mx = game.input.mouse.worldX, my = game.input.mouse.worldY;
     let target = null, best = Infinity;
     for (const e of game.enemies) {
-      if (!e.alive || e.attached || e.rock || e.def.noHit || G.vec.dist(ship.x, ship.y, e.x, e.y) > range) continue;
+      if (!e.alive || e.attached || e.rock || e.def.noHit || (missile && e.def.missileThrough) || G.vec.dist(ship.x, ship.y, e.x, e.y) > range) continue;
       const d = G.vec.dist(mx, my, e.x, e.y);
       if (d < best) { best = d; target = e; }
     }
@@ -55,7 +56,7 @@ G.PlayerWeapons = {
 
   // Guiados: alternan lado; la Lanza mejorada lanza 2 o 3 a la vez (cada uno gasta una carga). Devuelve las cargas gastadas.
   fireHomingMissiles(ship, game) {
-    const W = G.data.weapons.missile, target = this.aimedEnemy(ship, game, W.range);
+    const W = G.data.weapons.missile, target = this.aimedEnemy(ship, game, W.range, true);
     const n = Math.min(ship.missileVolley, ship.missileAmmo);
     const ca = Math.cos(ship.angle), sa = Math.sin(ship.angle);
     for (let k = 0; k < n; k++) {

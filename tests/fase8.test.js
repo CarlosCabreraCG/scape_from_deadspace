@@ -189,6 +189,8 @@ console.log('--- Misión 6: Contra el reloj ---');
   const boss = g.enemies.find((e) => e.defId === 'leviatan');
   check('Mapa de 12000 px con el Leviatán a ~9400 px y minas permanentes', boss && g.map.w === 12000 && boss.x - g.player.x > 9000 && g.mines.count > 50, `${(boss.x - g.player.x).toFixed(0)} px, ${g.mines.count} minas`);
   check('Es un Leviatán pasivo: solo torretas y ventana de 4 s cada 12 s', boss.bsOpts && boss.bsOpts.passive);
+  step(app, 5);
+  check('Dos compañeros con mucha vida', ['liza', 'marco'].every((id) => g.ally(id) && g.ally(id).maxHp >= 8000));
   talk(app);
   const run = g.mission.cur;
   check('Cuenta atrás de 5:00', run.def.type === 'boss' && Math.abs(run.clock - 300) < 3 && g.objective && g.objective.timer > 290);
@@ -211,6 +213,21 @@ console.log('--- Misión 6: Contra el reloj ---');
   check('Recompensa 2500', app.result.reward.credits === 2500);
   click(app, 'CONTINUAR');
 
+  // Oleadas sin fin: siguen llegando pasada la lista completa, con tope de vivos y sin fijarse en los compañeros.
+  g = (launch(app, 'm06'), app.game); godMode(g); step(app, 2); talk(app); g.mines.list.length = 0; g.spawner.index = 3;   // cerca del final de la lista
+  { const seen = new Set(), nw = G.data.waveSets.m06.waves.length; let peak = 0, onMate = 0;
+    for (let i = 0; i < 60 * 50; i++) {
+      step(app);
+      let n = 0;
+      for (const e of g.enemies) { if (!g.spawner.spawned.has(e) || !e.alive) continue; n++; seen.add(e); if (e.target) onMate++; }
+      peak = Math.max(peak, n);
+    }
+    const hp = ['liza', 'marco'].map((id) => (g.ally(id) ? g.ally(id).hp : 0));
+    check('Las oleadas no paran al acabar la lista', g.spawner.index > nw && !g.spawner.done && seen.size > 40, `oleada ${g.spawner.index}, ${seen.size} enemigos en 50 s`);
+    check('Tope de enemigos vivos', peak < 45 + 20, `máx. ${peak}`);
+    check('Los enemigos no toman a los compañeros como objetivo', onMate === 0);
+    check('Los compañeros aguantan', hp.every((v) => v > 0), hp.map((v) => v.toFixed(0)).join(' / ')); }
+  leaveLost(app);
   // 4) Fracaso por tiempo.
   g = (launch(app, 'm06'), app.game); godMode(g); step(app, 2); talk(app);
   g.mission.cur.clock = 0.05; step(app, 5);
@@ -219,6 +236,29 @@ console.log('--- Misión 6: Contra el reloj ---');
   // 5) Punto de control: reintento.
   g = (launch(app, 'm06'), app.game); godMode(g); step(app, 2);
   check('Punto de control al empezar la carrera', g.mission.checkpoint && g.mission.steps[g.mission.checkpoint.index].enemy === 'leviatan');
+}
+
+// ------------------------------------------------------------------ Misiles y caparazón
+console.log('--- Los misiles atraviesan el caparazón ---');
+for (const id of ['leviatan', 'behemot']) {
+  const { g } = sim(); const b = g.spawnEnemy(id, g.player.x + 900, g.player.y), core = coreOf(b), W = G.data.weapons.missile;
+  core.immune = false; core.damageMult = 1;
+  // Se dispara desde fuera del anillo, apuntando al núcleo a través de una roca.
+  const k = core.shells[0], a = Math.atan2(core.y - k.y, core.x - k.x), d = k.radius + 40;
+  const x = k.x - Math.cos(a) * d, y = k.y - Math.sin(a) * d;
+  g.grid.clear(); for (const e of g.enemies) if (e.alive) g.grid.insert(e);
+  const h0 = core.hp;
+  g.missiles.spawn(x, y, a, core, W, G.TEAM_PLAYER);
+  for (let i = 0; i < 120 && g.missiles.count; i++) g.missiles.update(1 / 60, g);
+  check(`${id}: el misil llega al núcleo a través de la roca`, h0 - core.hp >= W.dmg * 0.99, `${(h0 - core.hp).toFixed(0)} de daño`);
+  const h1 = core.hp, s1 = k.hp;
+  g.projectiles.spawn(x, y, a, 800, 10, 600, 3, '#fff', G.TEAM_PLAYER);
+  for (let i = 0; i < 60; i++) g.projectiles.update(1 / 60, g);
+  check(`${id}: la bala se queda en la roca`, core.hp === h1 && k.hp < s1);
+  input.mouse.worldX = k.x; input.mouse.worldY = k.y;
+  const t = G.PlayerWeapons.aimedEnemy(g.player, g, 5000, true);
+  check(`${id}: el misil no fija las rocas como objetivo`, t && !t.def.missileThrough);
+  check(`${id}: se puede sobrevolar entero`, b.def.noContact && b.bs.parts.every((r) => r.unit.def.noContact));
 }
 
 // ------------------------------------------------------------------ Misión 9
