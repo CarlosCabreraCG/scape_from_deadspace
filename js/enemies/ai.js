@@ -131,12 +131,16 @@ G.AI = {
   },
 
   // Lento o estático (Matriz, dianas): deriva hacia el jugador si está despierto (e.awake) y gira hacia él.
+  // Con `keepDistance: [mín, máx]` se acerca hasta esa franja, la rodea despacio y retrocede si el objetivo se le echa encima.
   drifter(e, dt, game) {
     const d = e.def, p = G.AI.targetOf(e, game), U = G.util;
     let mx = 0, my = 0;
     if (e.awake && p.alive && d.speed > 0) {
       const dist = G.vec.dist(e.x, e.y, p.x, p.y) || 1;
-      if (dist > 350) { mx = (p.x - e.x) / dist; my = (p.y - e.y) / dist; }
+      const K = d.keepDistance, ux = (p.x - e.x) / dist, uy = (p.y - e.y) / dist;
+      if (dist > (K ? K[1] : 350)) { mx = ux; my = uy; }
+      else if (K && dist < K[0]) { mx = -ux; my = -uy; }
+      else if (K) { mx = -uy * e.orbitDir; my = ux * e.orbitDir; }
     }
     G.AI.steer(e, mx, my, d.speed * e.moveMult, d.accel, dt);
     if (e.awake && p.alive && d.turnRate > 0) {

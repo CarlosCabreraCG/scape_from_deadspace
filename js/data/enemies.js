@@ -174,7 +174,7 @@ G.data.enemies = {
 
   egida: {
     name: 'Égida', shape: 'egida', color: '#6fb7ff',
-    radius: 16, hp: 90, speed: 120, accel: 240, turnRate: 150,
+    radius: 32, hp: 90, speed: 120, accel: 240, turnRate: 150,
     contactDmg: 8, credits: 15, research: 1, threat: true,
     ai: 'support', keepDistance: [400, 550],
     ability: 'shieldAura',
@@ -233,10 +233,18 @@ G.data.enemies = {
     name: 'Matriz Artillera', shape: 'matriz', color: '#ff8a3c',
     radius: 52, hp: 900, speed: 40, accel: 50, turnRate: 25,
     contactDmg: 25, credits: 120, research: 5, threat: true,
-    ai: 'drifter', ability: 'spawner',
+    // Se acerca hasta `keepDistance` y ahí rodea a su objetivo, sin dejar de moverse.
+    ai: 'drifter', keepDistance: [420, 520], ability: 'spawner', ability2: 'mines',
+    // Cilios fijos alrededor del cuerpo (solo dibujo): de los traseros van cayendo minas mientras avanza.
+    fringe: { count: 40, rest: 34, width: 6, color: '#ffb98a' },
+    mines: { interval: 2.2, max: 14, minSpeed: 10 },
     spawner: { groups: [{ type: 'espina', count: 2, interval: 8 }, { type: 'cardo', count: 1, interval: 16, delay: 3 }],
       max: 10, open: 1.2, openDmg: 1.5, wakeRadius: 700 },
-    children: [{ type: 'torretaMatriz', dx: -6, dy: -34 }, { type: 'torretaMatriz', dx: -6, dy: 34 }],
+    children: [
+      { type: 'torretaMatriz', dx: 34, dy: -26 }, { type: 'torretaMatriz', dx: 34, dy: 26 },
+      { type: 'torretaMatriz', dx: -6, dy: -36 }, { type: 'torretaMatriz', dx: -6, dy: 36 },
+      { type: 'torretaMatriz', dx: -44, dy: -22 }, { type: 'torretaMatriz', dx: -44, dy: 22 },
+    ],
   },
   matrizFocal: {
     name: 'Matriz Focal', shape: 'matriz', color: '#ffd24a',

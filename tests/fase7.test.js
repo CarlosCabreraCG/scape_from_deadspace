@@ -45,15 +45,23 @@ console.log('--- Nodrizas (DISENO 3.3) ---');
   check('Cifras de DISENO 3.3 (HP y velocidad)', stat('matrizEnjambre').hp === 600 && stat('matrizArtillera').hp === 900 && stat('matrizFocal').hp === 1000 &&
     stat('matrizSembradora').hp === 800 && stat('matrizSimbionte').hp === 1200 && stat('matrizArtillera').speed === 40 && stat('matrizSimbionte').speed === 30);
 
-  // Artillera: 2 torretas de 60 HP pegadas, Espinas y Cardos con tope de 10.
+  // Artillera: 6 torretas de 60 HP pegadas, Espinas y Cardos con tope de 10.
   g.enemies.length = 0; g.level = 1;
   const art = g.spawnEnemy('matrizArtillera', g.player.x + 600, g.player.y);
   const tur = g.enemies.filter((e) => e.defId === 'torretaMatriz');
-  check('La Artillera nace con 2 torretas de 60 HP pegadas', tur.length === 2 && tur.every((t) => t.parent === art && t.maxHp === 60));
+  check('La Artillera nace con 6 torretas de 60 HP pegadas', tur.length === 6 && tur.every((t) => t.parent === art && t.maxHp === 60));
   step(app, 60 * 90);
   const kids = g.enemies.filter((e) => e.alive && (e.defId === 'espina' || e.defId === 'cardo' || e.defId === 'strain'));
   check('Genera Espinas y Cardos sin pasar de 10 vivos', kids.length > 0 && kids.length <= 10 && alive(g, 'cardo').length >= 1, `${kids.length} crías`);
   check('Las torretas siguen al casco', tur.every((t) => t.alive && G.vec.dist(t.x, t.y, art.x, art.y) < 60));
+  const K = G.data.enemies.matrizArtillera.keepDistance, dArt = G.vec.dist(art.x, art.y, g.player.x, g.player.y);
+  check('Se acerca, pero mantiene la distancia', dArt > K[0] - 40 && dArt < K[1] + 40, `${dArt.toFixed(0)} px`);
+  const own = g.mines.list.filter((m) => m.owner === art);
+  check('Deja minas a su paso, con tope', own.length > 2 && own.length <= G.data.enemies.matrizArtillera.mines.max, `${own.length}`);
+  { const M = G.data.enemies.matrizArtillera, n = g.mines.count, st = { t: 0 }, q = { def: M, x: 0, y: 0, vx: 0, vy: 0, radius: M.radius, angle: 0, ab: st };
+    G.EnemyAbilities.mines.update(q, 0.1, g); check('Parada no suelta minas', g.mines.count === n);
+    q.vx = 40; G.EnemyAbilities.mines.update(q, 0.1, g); const m = g.mines.list[g.mines.list.length - 1];
+    check('En movimiento caen por detrás, desde los cilios', g.mines.count === n + 1 && m.x < -M.radius * 0.6 && Math.hypot(m.x, m.y) > M.radius); m.alive = false; }
   art.ab.openT = 0; const hp0 = art.hp; art.takeDamage(100, g);
   const closedLoss = hp0 - art.hp; art.ab.openT = 1; const hp1 = art.hp; art.takeDamage(100, g);
   check('Con las aberturas abiertas recibe ×1,5 de daño', Math.abs((hp1 - art.hp) / closedLoss - 1.5) < 1e-6, `${closedLoss}→${(hp1 - art.hp)}`);
@@ -265,18 +273,18 @@ console.log('--- Misión 7: Defensa del Módulo Kinsa ---');
   g.enemies.length = 0;
   // Recorre las 8 oleadas eliminando a los enemigos al vuelo.
   g.startWaves('m07', { ally: base, frac: 0.45 });
-  let sawArt = 0, seenWave = 0, guard = 0, targetBase = 0;
+  let sawArt = 0, seenWave = 0, guard = 0, targetBase = 0;   // se limpia cada segundo: aquí se prueba el guion, no el aguante de la base
   const seen = new Set();
   while (g.state === 'playing' && !g.spawner.done && guard++ < 60 * 60 * 12) {
     for (const e of g.enemies) {
       if (e.alive && e.defId === 'matrizArtillera' && !seen.has(e)) { seen.add(e); sawArt++; }
       if (e.alive && e.target === base) targetBase++;
     }
-    if (g.spawner.state === 'running' && g.spawner.elapsed > 8) for (const e of g.enemies) if (e.alive) e.die(g, true);
+    if (guard % 60 === 0) for (const e of g.enemies) if (e.alive) e.die(g, true);
     step(app);
   }
   check('Las 8 oleadas se completan', g.spawner.done && g.spawner.total === 8, `t=${(guard / 60).toFixed(0)} s`);
-  check('Incluyen 2 Matrices Artilleras', sawArt === 2, `${sawArt}`);
+  check('Incluyen 3 Matrices Artilleras', sawArt === 3, `${sawArt}`);
   check('Parte de los enemigos va a por la base', targetBase > 0);
   check('Hidra, Superhidra y Égida aparecen', ['hidra', 'superHidra', 'egida'].every((t) => G.data.waveSets.m07.waves.some((w) => w.groups.some((q) => q.type === t))));
   finish(app);

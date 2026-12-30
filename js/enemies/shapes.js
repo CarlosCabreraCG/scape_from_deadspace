@@ -1,5 +1,20 @@
 // Formas vectoriales de los enemigos (provisionales hasta tener sprites). Dibujan mirando hacia +x.
 // Firma: (ctx, enemy, color, time). `color` ya viene en blanco si el enemigo acaba de recibir daño.
+// Melena de cilios en reposo alrededor de un cuerpo de radio r (sx: estirado a lo largo, para cuerpos ovalados).
+// H: { count, rest, width, color }. lash: cilios que no se dibujan porque están atacando.
+G.drawFringe = function (ctx, H, r, t, sx, lash) {
+  ctx.strokeStyle = H.color; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, H.width * 0.3);
+  ctx.beginPath();
+  for (let i = 0; i < H.count; i++) {
+    if (lash.some((c) => c.i === i)) continue;
+    const a = i / H.count * Math.PI * 2, r0 = r * (sx > 1 ? 0.9 : 0.7), L = r0 + H.rest * (0.8 + 0.2 * Math.sin(i * 2.4)), m = (r0 + L) / 2;
+    const b = a + 0.16 * Math.sin(t * 2.2 + i * 1.3), d = a + 0.3 * Math.sin(t * 2.2 + i * 1.3 - 0.9);
+    ctx.moveTo(Math.cos(a) * r0 * sx, Math.sin(a) * r0);
+    ctx.quadraticCurveTo(Math.cos(b) * m * sx, Math.sin(b) * m, Math.cos(d) * L * sx, Math.sin(d) * L);
+  }
+  ctx.stroke();
+};
+
 G.EnemyShapes = {
   strain(ctx, e, col) {
     const r = e.radius;
@@ -39,19 +54,7 @@ G.EnemyShapes = {
   // Hidra y Superhidra: melena de cilios (def.cilia; los que están atacando los dibuja la habilidad) y def.heads cabezas.
   hidra(ctx, e, col, t) {
     const r = e.radius, H = e.def.cilia, heads = e.def.heads || 3;
-    if (H) {
-      const lash = (e.ab2 && e.ab2.lash) || [];
-      ctx.strokeStyle = H.color; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, H.width * 0.3);
-      ctx.beginPath();
-      for (let i = 0; i < H.count; i++) {
-        if (lash.some((c) => c.i === i)) continue;
-        const a = i / H.count * Math.PI * 2, L = r * 0.7 + H.rest * (0.8 + 0.2 * Math.sin(i * 2.4));
-        const b = a + 0.16 * Math.sin(t * 2.2 + i * 1.3), d = a + 0.3 * Math.sin(t * 2.2 + i * 1.3 - 0.9);
-        ctx.moveTo(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7);
-        ctx.quadraticCurveTo(Math.cos(b) * (r * 0.7 + L) / 2, Math.sin(b) * (r * 0.7 + L) / 2, Math.cos(d) * L, Math.sin(d) * L);
-      }
-      ctx.stroke();
-    }
+    if (H) G.drawFringe(ctx, H, r, t, 1, (e.ab2 && e.ab2.lash) || []);
     ctx.fillStyle = col;
     ctx.strokeStyle = '#ffd0de';
     ctx.lineWidth = 1.5;
@@ -223,6 +226,7 @@ G.EnemyShapes = {
   // Nodriza: cuerpo ovalado con placas y 2 aberturas laterales (brillan al generar).
   matriz(ctx, e, col, t) {
     const r = e.radius, open = e.ab && e.ab.openT > 0;
+    if (e.def.fringe) G.drawFringe(ctx, e.def.fringe, r, t, 1.25, []);
     ctx.fillStyle = '#2a1036';
     ctx.strokeStyle = col;
     ctx.lineWidth = 2;

@@ -365,8 +365,15 @@ G.EnemyAbilities = {
       if (e.ab.t === undefined) e.ab.t = U.rand(1, M.interval);
       e.ab.t -= dt;
       if (e.ab.t > 0) return;
+      if (M.minSpeed && Math.hypot(e.vx, e.vy) < M.minSpeed) return;   // solo al pasar: parada no las amontona
       e.ab.t = M.interval;
       if (game.mines.countOwned(e) >= M.max) return;
+      const F = e.def.fringe;
+      if (F) {   // cae de la punta de un cilio de la parte trasera, según hacia dónde se mueve
+        const a = Math.atan2(-e.vy, -e.vx) + U.rand(-0.9, 0.9), r = e.radius * 1.25 + F.rest;
+        game.mines.spawn(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, null, e);
+        return;
+      }
       game.mines.spawn(e.x - Math.cos(e.angle) * (e.radius + 6), e.y - Math.sin(e.angle) * (e.radius + 6), null, e);
     },
   },

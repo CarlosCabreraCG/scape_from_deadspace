@@ -22,7 +22,7 @@ G.data.codex = {
   strainElite: 'El primer Incursor que vio un humano. Un Strain cinco veces más resistente que no se deshace al embestir. ' +
     'Nadie sabe si es un líder o solo un explorador.',
   matrizEnjambre: 'Nodriza lenta que pare Strains sin descanso. Sus aberturas solo se abren al generar: es entonces cuando más daño recibe.',
-  matrizArtillera: 'Nodriza con dos torretas de 60 de casco. Pare Espinas y Cardos: destruye primero las torretas y ataca cuando abra sus aberturas.',
+  matrizArtillera: 'Nodriza con seis torretas de 60 de casco y un manto de cilios del que caen minas a su paso: no la sigas por detrás. Pare Espinas y Cardos: destruye primero las torretas y ataca cuando abra sus aberturas.',
   matrizFocal: 'Su haz da una vuelta completa cada diez segundos: hay que saltarlo, no huir de él. Cría Lumen y Marcadores.',
   matrizSembradora: 'Deja un rastro de minas a su paso y suelta Sembradores. No la persigas a ciegas: escanea (F) antes.',
   matrizSimbionte: 'Lleva una Égida pegada que reduce a la mitad el daño que recibe. Cría Parásitos y Acechadores.',
