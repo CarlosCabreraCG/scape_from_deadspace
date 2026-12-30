@@ -185,6 +185,7 @@ G.data.legionArena = {
   growEvery: 2, maxCount: 4,    // 1 legionario, +1 cada 2 oleadas, máximo 4 a la vez
   heraldFrom: 3, heraldStep: 0.12, heraldMax: 0.6,   // probabilidad de Heraldo (III) en vez de Réplica (II)
   min: 700, max: 900,           // distancia al jugador al aparecer
+  copyHull: true,               // casco y cañones de la nave copiada, sin el refuerzo de la Réplica de campaña (def.legion.tough)
   credits: 80,                  // por baja (menos que en la campaña: las oleadas no terminan)
   devTop: 6,                    // modo desarrollador: se elige entre las 6 naves más caras
 };

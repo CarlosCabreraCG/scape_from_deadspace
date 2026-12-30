@@ -130,7 +130,7 @@ console.log('--- Legionarios (DISENO 3.4) ---');
   check('La mejor nave de la flota es el Bastión', g2.mirrorShip === 'bastion');
   const l2 = g2.spawnEnemy('legionario2', g2.player.x + 500, g2.player.y);
   const B = G.data.ships.bastion;
-  check('Réplica iguala casco, escudo y velocidad de la nave', Math.abs(l2.maxHp - B.hull) < 1e-6 && l2.shieldMax === B.shield &&
+  check('Réplica: más casco que el Vástago; escudo y velocidad de la nave', l2.maxHp === G.data.enemies.legionario2.hp && l2.maxHp > G.data.enemies.legionario1.hp && l2.shieldMax === B.shield &&
     Math.abs(l2.def.speed - B.maxSpeed) < 1e-6, `hp ${l2.maxHp} escudo ${l2.shieldMax}`);
   check('Copia sus sistemas (misiles y escudo activo; ni boost ni teletransporte)', l2.legionCfg.missiles && l2.legionCfg.shield && !l2.legionCfg.boost && !l2.legionCfg.teleport);
   check('El Bastión no tiene vants', !g2.enemies.some((e) => e.defId === 'dronLegion' && e.owner === l2));
@@ -338,21 +338,28 @@ console.log('--- Misión 8: Red de Faros ---');
   check('La cuenta del faro se pausa si el jugador sale del radio', Math.abs(g.mission.cur.progress - mid) < 0.1, `${mid.toFixed(1)} → ${g.mission.cur.progress.toFixed(1)}`);
   tp(app, f1.x, f1.y, 2); step(app, 60 * 5);
   check('Activar el faro (8 s) atrae a una oleada con un Arpón', g.enemies.some((e) => e.defId === 'arpon') && g.mission.cur.def.type === 'killAll');
-  const types = new Set();
+  const types = new Set(), tags = [], duel = {};
   for (let n = 1; n <= 4; n++) {
     let guard = 0;
     while (g.state === 'playing' && guard++ < 60 * 60) {
       const cur = g.mission.cur; if (!cur) break;
-      if (cur.def.type === 'killAll') { for (const e of g.enemies) if (e.alive) { types.add(e.defId); e.die(g, true); } }
+      if (cur.def.tag && cur.def.type !== 'spawn' && !tags.includes(cur.def.tag)) {
+        tags.push(cur.def.tag);
+        if (cur.def.type === 'boss') duel[cur.def.tag] = g.enemies.filter((e) => e.alive && e.tag === cur.def.tag).map((e) => e.defId).join();
+      }
+      if (cur.def.type === 'killAll' || cur.def.type === 'boss') { for (const e of g.enemies) if (e.alive) { types.add(e.defId); e.die(g, true); } }
       else if (cur.def.type === 'channel') { const q = g.map.poi(cur.def.poi); g.player.x = q.x; g.player.y = q.y; }
       else if (cur.def.type === 'dialogue') talk(app);
-      if (cur.def.type === 'killAll' && n === 4) break;
+      if (cur.def.tag === 'replica' && cur.def.type === 'boss') break;
       step(app);
       if (g.mission.cur && g.mission.cur.def.type === 'channel' && g.mission.cur.def.poi === 'f' + (n + 1)) break;
     }
   }
   for (let i = 0; i < 6 && g.state === 'playing'; i++) { for (const e of g.enemies) if (e.alive) { types.add(e.defId); e.die(g, true); } step(app, 5); talk(app); }
-  check('Enemigos nuevos: Arpón y Bulbo', types.has('arpon') && types.has('bulbo'), [...types].join(','));
+  check('Enemigos nuevos: Arpón y Cirial', types.has('arpon') && types.has('cirial'), [...types].join(','));
+  check('También los mejorados: Mega-strain y Superhidra', types.has('strainMega') && types.has('superHidra'));
+  check('Tras cada oleada: un Vástago en el faro 2, dos en el 3 y la Réplica en el 4', tags.join() === 'ola1,ola2,vastago,ola3,vastagos,ola4,replica' &&
+    duel.vastago === 'legionario1' && duel.vastagos === 'legionario1,legionario1' && duel.replica === 'legionario2', tags.join());
   finish(app);
   check('Misión 8 cumplida', g.state === 'won');
   check('Secundario: último fragmento del Bastión', g.sortie.secondaryDone.plano === true && g.inventory.planoBastion === 1);

@@ -11,6 +11,9 @@ G.Progress = class {
   // Guardados anteriores a los planos (tenían `fragments`): pasan a `plans` y conservan sus vants.
   migrate() {
     const d = this.data;
+    for (const [old, id] of Object.entries(G.data.codexAlias)) {   // enemigos renombrados (Bulbo -> Cirial): conservan sus bajas
+      if (d.codex[old]) { d.codex[id] = (d.codex[id] || 0) + d.codex[old]; delete d.codex[old]; }
+    }
     if (!d.fragments) return;
     for (const [id, n] of Object.entries(d.fragments)) if (n > 0 && !d.ships.includes(id)) d.plans['ship:' + id] = n;
     if (d.ships.includes('colmena')) d.drones.owned.avispa = 3;

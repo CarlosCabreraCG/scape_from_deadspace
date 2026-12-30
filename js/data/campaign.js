@@ -37,7 +37,7 @@ G.data.campaign = [
     desc: 'Protege el módulo durante 8 oleadas, con Matrices Artilleras y Superhidras incluidas.',
     rewards: { credits: 3000 } },
   { id: 'm08', label: '8',  act: 2, kind: 'main', level: 8,  title: 'Red de Faros',
-    desc: 'Reactiva 4 estaciones-faro para devolver la energía a la Tierra.',
+    desc: 'Reactiva 4 estaciones-faro para devolver la energía a la Tierra. Los legionarios vendrán a impedirlo.',
     rewards: { credits: 3200 } },
   { id: 'd2',  label: 'D2', act: 2, kind: 'rest', level: 8,  title: 'Ecos',
     desc: 'Patrulla tranquila por un campo de restos. Transmisiones que no son humanas.',

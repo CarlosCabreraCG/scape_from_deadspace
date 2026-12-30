@@ -209,18 +209,34 @@ G.EnemyShapes = {
     ctx.beginPath(); ctx.moveTo(-r * 0.2, -r * 0.5); ctx.lineTo(r * 0.9, -r * 0.9); ctx.moveTo(-r * 0.2, r * 0.5); ctx.lineTo(r * 0.9, r * 0.9); ctx.stroke();
   },
 
-  bulbo(ctx, e, col, t) {
-    const r = e.radius;
-    const k = 1 + 0.06 * Math.sin(t * 4 + e.x);
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.arc(0, 0, r * k, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(120,70,0,0.6)';
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, r * 0.2, 0, Math.PI * 2); ctx.fill();
+  // Cirial: tallo cónico con espinas, como la planta. Al incubar se hincha y brillan las esporas que lleva dentro.
+  cirial(ctx, e, col, t) {
+    const r = e.radius, c = e.cir, still = c && c.state !== 'chase', last = c && c.gen >= e.def.sow.sizes.length;
+    const k = 1 + (still ? 0.14 : 0.05) * Math.sin(t * (still ? 12 : 4) + e.x * 0.01);
+    ctx.strokeStyle = last ? '#ff6a3a' : '#b98a1c';
+    ctx.lineWidth = Math.max(1, r * 0.09);
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {   // espinas a los lados, más cortas hacia la punta
+      const x = r * (-0.6 + i * 0.4), w = r * (0.85 - i * 0.13) * k;
+      ctx.moveTo(x, -w * 0.7); ctx.lineTo(x - r * 0.2, -w * 1.35);
+      ctx.moveTo(x, w * 0.7); ctx.lineTo(x - r * 0.2, w * 1.35);
     }
-    ctx.fillStyle = '#fff2b0';
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.5, 0);
+    ctx.quadraticCurveTo(r * 0.3, -r * 0.55 * k, -r * 0.5, -r * 0.85 * k);
+    ctx.quadraticCurveTo(-r * 1.35, 0, -r * 0.5, r * 0.85 * k);
+    ctx.quadraticCurveTo(r * 0.3, r * 0.55 * k, r * 1.5, 0);
+    ctx.fill();
+    ctx.fillStyle = still ? '#d4ff4a' : 'rgba(120,70,0,0.6)';
+    const n = last ? 0 : 5;         // la última generación no lleva esporas: solo el núcleo explosivo
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(-r * 0.35 + Math.cos(a) * r * 0.38, Math.sin(a) * r * 0.38, r * 0.15, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = last ? '#ff5a2a' : '#fff2b0';
+    ctx.beginPath(); ctx.arc(-r * 0.35, 0, r * (last ? 0.36 : 0.2), 0, Math.PI * 2); ctx.fill();
   },
 
   // Nodriza: cuerpo ovalado con placas y 2 aberturas laterales (brillan al generar).

@@ -29,6 +29,11 @@ Diseño (solo si hace falta, por sección con Grep): `DISENO.md` §3.
 ## Notas (Vástago)
 - `matchSpeed` (en `kiteShooter`): usa `player.topSpeed/topAccel` en vez de `def.speed`. Dispara con `pattern: [{ lead: 1 }]`. Los legionarios de una oleada nunca toman a un aliado como objetivo.
 
+## Notas (Cirial, Arpón y Réplica: nivel 8)
+- `cirial` (antes `bulbo`; el guardado y `codexAlias` lo convierten): IA `G.AI.cirial`, datos en `def.sow`, estado en `e.cir` = `{ gen, state, t, k, hp0 }`. `spore` → `grow` (quieto, crece) → `chase` → `sow` (se para y expulsa 4-5 crías). `sizes` fija el tamaño y el número de generaciones (4; la última no se reproduce); `max` es el tope de vivos. El radio, el casco y la explosión (`fuse`) van con el tamaño. Las crías heredan `tag` y `target` y no dan créditos ni PI.
+- `harpoon.retry` y `chargeMove` son opcionales (el Arpón integrado del Behemot usa los valores antiguos).
+- Réplica: `legion.tough` (casco mínimo = `def.hp`, `minDps` de cañones) y `legion.smart` (puntería adelantada, `G.Mirror.incoming` para esquivar balas, `G.Mirror.tactics` para la distancia). `matchSpeed: 'min'` = nunca más lenta que el jugador. `game.mirrorPlain` (arena S6, `legionArena.copyHull`) desactiva `tough`. El Heraldo no usa ninguno de los dos.
+
 ## Notas (embestida)
 - `def.osc` (Strain): `G.AI.oscillator` alterna perseguidor (vector perfecto) y precipitador (2-3 embestidas con error de puntería). Por unidad: `e.osc`, `e.mode`, `e.hold` (quieto, lo mueve el guion), `e.noSuicide`, `e.speedMult`. Strains latentes: `e.rock` + `e.emerge(game)`; `game.strains.alert()` despierta a los cercanos.
 

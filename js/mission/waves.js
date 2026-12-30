@@ -34,8 +34,8 @@ G.data.waveSets = Object.assign(G.data.waveSets || {}, {
 // Coste de cada tipo para el generador de arena y oleada a partir de la cual aparece.
 G.data.arenaCosts = {
   strain: [1, 1], espina: [2, 1], cardo: [4, 2], parasito: [1, 3], lumen: [4, 3], sembrador: [5, 4],
-  marcador: [4, 4], vortice: [6, 5], acechador: [4, 5], egida: [5, 6], medula: [5, 6], arpon: [7, 7],
-  bulbo: [6, 7], hidra: [9, 8], superHidra: [28, 12],
+  marcador: [4, 4], vortice: [6, 5], acechador: [4, 5], egida: [5, 6], medula: [5, 6], arpon: [9, 7],
+  cirial: [12, 8], hidra: [9, 8], superHidra: [28, 12],
 };
 
 G.WaveDirector = class {

@@ -157,7 +157,7 @@ Estética: siluetas orgánicas y quitinosas con luces de color (cian, magenta o 
 | **Vórtice** (Atractor) | mediano | 120 | 90 | — | Cada 14 s crea un **área circular de 240 px de radio que dura 7 s**. Si el jugador está dentro, el borde funciona como **muro**: no se puede salir ni teletransportarse fuera. Antes de cerrarse, el área se marca durante 1 s. **Si el Vórtice muere, el área desaparece.** | 15 |
 | **Lumen** (láser 1) | mediano | 60 | 120 | 20 DPS | Haz continuo de 3 s con 4 s de pausa. **El haz no apunta perfecto:** gira hacia el jugador a 55°/s y apunta a la posición del jugador de hace 0,35 s. Si el jugador maniobra, hace boost o se teletransporta, el haz se retrasa o falla. | 12 |
 | **Marcador** (láser 2) | mediano | 70 | 140 | — | Marca al jugador con un láser fino. Mientras el haz esté activo, **los Strains a menos de 700 px ganan +35 % de velocidad y +100 % de giro** (persecución casi perfecta). Es un objetivo prioritario; se ve el haz que lo delata. | 14 |
-| **Arpón** (láser 3) | grande | 140 | 80 | 30 + atracción | Fija al jugador con un rayo guía que **cambia de color durante 2,5 s (amarillo → naranja → rojo)** y después dispara un rayo rápido (vel. 1400). Si acierta, aplica **30 de daño y atrae al jugador hacia el Arpón** durante 1 s (450 px/s). Romper la línea de visión o teletransportarse durante la carga cancela el disparo. | 22 |
+| **Arpón** (láser 3) | grande | 180 | 210 | 30 + atracción | Fija al jugador con un rayo guía que **cambia de color durante 1,4 s (amarillo → naranja → rojo)** y después dispara un rayo rápido (vel. 1400). Si acierta, aplica **30 de daño y atrae al jugador hacia el Arpón** durante 1 s (450 px/s). Romper la línea de visión o teletransportarse durante la carga cancela el disparo. | 22 |
 | **Sembrador** | mediano | 100 | 130 | — | Deja una mina cada 3 s (máx. 12 activas, cada una dura 30 s). Las minas se detectan a simple vista a menos de 250 px o con el escaneo. Ver la tabla de minas. | 12 |
 
 > **[ACTUAL] Cambios de enemigos respecto a la tabla** (valores en `js/data/enemies.js`; guía `docs/ai/enemies.md`):
@@ -169,7 +169,7 @@ Estética: siluetas orgánicas y quitinosas con luces de color (cian, magenta o 
 > - **Parásito** debuta en el 4.º nivel (`m03`) en lugar de la estación Halley‑9.
 > - **Enemigos de práctica** (nivel 3, `d1`): `dianaMovil` (IA `wanderer`), `dianaStrain`, `dianaEspina`; son hologramas (`holo`, sin créditos ni códice).
 > - Los enemigos pueden tener como objetivo a un **aliado** (`e.target`) y no solo al jugador (escoltas del Obregon); las habilidades especiales de algunos aún apuntan solo al jugador.
-> - Todo lo demás de esta sección (Hidra, Vórtice, Marcador, Arpón, Sembrador, Égida, Médula, Acechador, Bulbo, nodrizas, legionarios) es el **diseño original**, ya implementado pero **no retocado**: se rehará con sus niveles.
+> - Todo lo demás de esta sección (Hidra, Vórtice, Marcador, Arpón, Sembrador, Égida, Médula, Acechador, nodrizas, legionarios) es el **diseño original**, ya implementado pero **no retocado**: se rehará con sus niveles.
 
 **Tipos de mina** (el Sembrador elige al azar, con pesos):
 
@@ -188,7 +188,7 @@ Estética: siluetas orgánicas y quitinosas con luces de color (cian, magenta o 
 | **Égida** (escudero) | mediano | 90 | 120 | Proyecta un escudo sobre los aliados a menos de 200 px: reciben un 50 % menos de daño. Se ve un enlace de luz entre ellos. Objetivo prioritario. | 15 |
 | **Médula** (sanador) | mediano | 80 | 110 | Cura a los aliados cercanos 8 HP/s y huye del jugador. | 15 |
 | **Acechador** | pequeño | 45 | 260 | Es **invisible** salvo a menos de 150 px o cuando lo revela el escaneo (F). Ataca por la espalda con 2 cuchillas (12 de daño cada una). Da sentido al escaneo en los niveles avanzados. | 12 |
-| **Bulbo** | grande | 160 | 70 | Kamikaze lento. Al llegar o al morir **explota en un radio de 140 px con 50 de daño**; la detonación se avisa con 1 s de parpadeo. También daña al jugador si se le mata demasiado cerca. | 18 |
+| **Cirial** | grande | 220 | 150 | Kamikaze que se reproduce: se detiene a incubar y expulsa 4‑5 crías que crecen, maduran y hacen lo mismo hasta la 4.ª generación (que solo persigue y explota). Máx. 36 vivos. Al llegar o al morir **explota en un radio de 140 px con 50 de daño**; la detonación se avisa con 1 s de parpadeo. También daña al jugador si se le mata demasiado cerca. Las crías tienen menos casco, radio y daño según su tamaño. | 25 |
 
 ### 3.3 Nodrizas (generadoras)
 Son grandes y lentas, y producen enemigos de forma continua. Tienen **2 aberturas** que se abren al generar (en ese momento reciben ×1,5 de daño).
@@ -207,7 +207,7 @@ Imitan a una nave humana y usan habilidades del jugador. Son mini‑jefes y llev
 | Nombre | Stats | Habilidades | Aparece |
 |---|---|---|---|
 | **Legionario I — Vástago** | 70 % de la nave inicial del jugador (HP 70, vel. 250) | 2 cañones, esquiva lateral | Nivel 5 |
-| **Legionario II — Réplica** | **Iguala a la mejor nave que el jugador tenga disponible en ese momento** (copia sus HP, su velocidad y uno de sus sistemas) | Teletransporte o boost, escudo pasivo, 2 vants | Nivel 11 |
+| **Legionario II — Réplica** | **Iguala a la mejor nave que el jugador tenga disponible en ese momento** (copia sus HP, su velocidad y uno de sus sistemas) | Teletransporte o boost, escudo pasivo, 2 vants  Casco mínimo de 1800 y más daño que el Vástago; anticipa el disparo, esquiva balas y se retira a recuperar el escudo. | Niveles 8 y 11 |
 | **Legionario III — Heraldo** | 130 % de la mejor nave del juego | Teletransporte, escudo Q, misiles y 3 vants. Con menos del 40 % de vida hace aparecer 2 Réplicas. | Niveles 14–15 |
 
 IA de los legionarios: se mueven de lado alrededor del jugador (strafing), usan el escudo Q cuando reciben más de 30 de daño en menos de 1 s y se teletransportan para escapar del cuerpo a cuerpo.
@@ -379,7 +379,8 @@ Formato de cada misión: *objetivo principal · objetivos secundarios · enemigo
 **8. Red de Faros**
 - **Objetivo:** reactivar **4 estaciones‑faro** para restablecer la energía que llega a la Tierra. Activar una estación = quedarse 8 s dentro de su radio; la cuenta se pausa si el jugador sale.
 - Cada faro activado atrae a una oleada.
-- **Enemigos nuevos:** Arpón y Bulbo.
+- Al caer la oleada llegan legionarios: **un Vástago** en el faro 2, **dos** en el 3 y la **Réplica** en el 4.
+- **Enemigos nuevos:** Arpón y Cirial. También hay Mega‑strains y Superhidras.
 - **Secundario:** los fragmentos restantes del Bastión.
 - **Recompensa:** 3200 créditos.
 
@@ -466,7 +467,7 @@ Visual del acto: fondo más negro, nebulosas moradas, **visión limitada a un ra
 - **Arriba, al centro:** objetivo actual, contador o cuenta atrás, y la barra del jefe cuando lo haya.
 - **Cuadro de diálogo por radio:** retrato y texto con efecto de máquina de escribir, abajo al centro. No pausa el juego, salvo en las escenas.
 - **Indicadores de borde:** flechas en el borde de la pantalla que señalan el objetivo y los enemigos peligrosos que están fuera de pantalla.
-- **Avisos visuales:** el haz del Arpón cambia de color, las zonas del Vórtice se marcan antes de cerrarse y los Bulbos parpadean antes de explotar.
+- **Avisos visuales:** el haz del Arpón cambia de color, las zonas del Vórtice se marcan antes de cerrarse y los Ciriales parpadean antes de explotar.
 - **Menús:** título, hangar (misiones, tienda/naves, mejoras, códice, opciones), pausa, victoria/derrota con recompensas.
 
 ---

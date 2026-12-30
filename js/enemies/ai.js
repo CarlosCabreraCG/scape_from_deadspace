@@ -11,7 +11,7 @@ G.AI = {
     return game.player;
   },
 
-  // Persigue al jugador con giro limitado (Parásito, Bulbo...). Velocidad siempre hacia donde "mira".
+  // Persigue al jugador con giro limitado (Parásito, Cirial...). Velocidad siempre hacia donde "mira".
   // Los que tienen `osc` (Strains) usan el comportamiento oscilante (ver oscillator).
   chaser(e, dt, game) {
     if (e.osc) return G.AI.oscillator(e, dt, game);
@@ -30,6 +30,71 @@ G.AI = {
     e.vx = Math.cos(e.heading) * e.speed;
     e.vy = Math.sin(e.heading) * e.speed;
     e.angle = e.heading;
+  },
+
+  // Cirial: 'spore' (lanzada, frena sola) -> 'grow' (quieta, incuba y crece hasta madurar) -> 'chase' (persigue y explota) y, si
+  // no es de la última generación, cada `interval` s 'sow' (se detiene y expulsa la camada). Datos en def.sow.
+  cirial(e, dt, game) {
+    const C = e.def.sow, c = e.cir || G.AI.cirialInit(e, 1, 'chase'), size = C.sizes[c.gen - 1];
+    if (c.state === 'spore' || c.state === 'grow') {
+      const f = Math.max(0, 1 - 3 * dt);
+      e.vx *= f; e.vy *= f; e.speed = 0;
+      if (c.state === 'spore') { c.t -= dt; if (c.t <= 0) c.state = 'grow'; return; }
+      G.AI.cirialResize(e, Math.min(size, c.k + size * (1 - C.born) / C.grow * dt));
+      if (c.k >= size) { c.state = 'chase'; c.t = C.firstDelay; e.face(game.player.x, game.player.y); }
+      return;
+    }
+    c.t -= dt;
+    if (c.state === 'sow') {
+      G.AI.steer(e, 0, 0, 0, e.def.accel * 2, dt); e.speed = 0;
+      if (c.t <= 0) { G.AI.cirialSow(e, game); c.state = 'chase'; c.t = C.interval; }
+      return;
+    }
+    if (c.gen < C.sizes.length && c.t <= 0) {
+      if (G.AI.cirialRoom(game, C) >= C.count[0]) { c.state = 'sow'; c.t = C.charge; return; }
+      c.t = 1.5;   // sin sitio para una camada: sigue persiguiendo y lo intenta luego
+    }
+    e.speedMult = 1 + C.agile * (1 - c.k);
+    G.AI.chaser(e, dt, game);
+  },
+
+  cirialInit(e, gen, state) {
+    e.cir = { gen, state, t: state === 'spore' ? e.def.sow.flight : e.def.sow.firstDelay, k: 1, hp0: e.maxHp };
+    return e.cir;
+  },
+
+  // Cambia el tamaño (1 = adulto de la primera generación): el casco va con el cuadrado y conserva el daño ya recibido.
+  cirialResize(e, k) {
+    const c = e.cir, max = c.hp0 * k * k;
+    e.hp = Math.max(1, e.hp + max - e.maxHp); e.maxHp = max;
+    c.k = k; e.radius = e.def.radius * k;
+  },
+
+  // Cuántos Cirials caben aún.
+  cirialRoom(game, C) {
+    let n = 0;
+    for (const o of game.enemies) if (o.alive && o.def.sow) n++;
+    return C.max - n;
+  },
+
+  // Expulsa una camada en todas direcciones. Cuenta para el mismo objetivo de misión que la madre.
+  cirialSow(e, game) {
+    const C = e.def.sow, U = G.util, gen = e.cir.gen + 1, room = G.AI.cirialRoom(game, C);
+    if (room < C.count[0]) return;
+    const n = Math.min(room, U.randInt(C.count[0], C.count[1])), a0 = Math.random() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * Math.PI * 2 + U.rand(-0.25, 0.25), v = C.throwSpeed * U.rand(0.75, 1.15);
+      const k = game.spawnEnemy(e.defId, e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius);
+      k.maxHp = k.hp = e.cir.hp0;   // la misma base que la madre (la misión pudo cambiarle el casco o el daño)
+      k.dmgScale = e.dmgScale;
+      G.AI.cirialInit(k, gen, 'spore');
+      G.AI.cirialResize(k, C.sizes[gen - 1] * C.born);
+      k.angle = k.heading = a; k.vx = Math.cos(a) * v; k.vy = Math.sin(a) * v;
+      k.credits = 0; k.research = 0;
+      k.tag = e.tag; k.target = e.target; k.holo = e.holo;
+    }
+    game.particles.burst(e.x, e.y, 14, 60, 260, 0.5, 3, '#d4ff4a', 'spark');
+    game.particles.emit(e.x, e.y, 0, 0, 0.4, e.radius * 2.4, '#d4ff4a', 'ring', 0);
   },
 
   // Strain: alterna al azar entre dos comportamientos.
@@ -116,7 +181,8 @@ G.AI = {
     }
     // Persecución con ritmo: si el jugador se aleja (dist > far) acelera hasta C.boost veces; si se aleja demasiado, pierde el ritmo.
     const cm = d.chase && p.alive ? G.AI.chaseMult(d.chase, dist - d.keepDistance[1]) : 1;
-    const pl = game.player, speed = d.matchSpeed ? pl.topSpeed : d.speed, accel = d.matchSpeed ? Math.max(d.accel, pl.topAccel) : d.accel;
+    // matchSpeed: true = la velocidad del jugador; 'min' = la propia, pero nunca menos que la del jugador.
+    const pl = game.player, speed = d.matchSpeed ? Math.max(pl.topSpeed, d.matchSpeed === 'min' ? d.speed : 0) : d.speed, accel = d.matchSpeed ? Math.max(d.accel, pl.topAccel) : d.accel;
     G.AI.steer(e, mx, my, speed * e.moveMult * cm, accel * Math.max(1, cm), dt);
 
     if (p.alive) e.angle = U.turnTowards(e.angle, Math.atan2(dy, dx), d.turnRate * U.DEG * dt);

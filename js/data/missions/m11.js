@@ -43,8 +43,8 @@ G.data.missionDefs.m11 = {
       ['sistema', 'Aviso: Égidas escoltan al objetivo. Su grito desactiva vants y escudo. La carga se telegrafía con una franja roja.'],
     ],
     replica: [
-      ['sistema', 'Contacto nuevo: nave de casco humano. Idéntica a tu nave más avanzada.'],
-      ['ofelia', 'Otra copia. Esta vez de la mejor que tenemos. Acaba con ella.'],
+      ['sistema', 'Contacto: nave de casco humano. Idéntica a tu nave más avanzada.'],
+      ['ofelia', 'Otra Réplica, como la de los faros. Acaba con ella.'],
     ],
     outro: [
       ['ofelia', 'Behemot abatido. Con esto, el frente del Módulo Kinsa queda a salvo.'],

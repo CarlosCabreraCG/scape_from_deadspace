@@ -316,7 +316,7 @@ G.EnemyAbilities = {
     },
   },
 
-  // Arpón: rayo guía 2,5 s (amarillo -> rojo) y disparo que daña y atrae.
+  // Arpón: rayo guía de `charge` s (amarillo -> rojo) y disparo que daña y atrae.
   harpoon: {
     update(e, dt, game) {
       const H = e.def.harpoon, p = game.player, ab = e.ab;
@@ -330,9 +330,9 @@ G.EnemyAbilities = {
         return;
       }
       // Cargando: cancelan perder la línea de visión o un teletransporte del jugador.
-      e.moveMult = 0.15;
+      e.moveMult = H.chargeMove || 0.15;
       if (!los || p.lastTeleportTime > ab.start) {
-        ab.state = 'idle'; ab.t = 1.5; e.moveMult = 1;
+        ab.state = 'idle'; ab.t = H.retry || 1.5; e.moveMult = 1;
         return;
       }
       ab.t -= dt;
@@ -489,11 +489,21 @@ G.EnemyAbilities = {
     },
   },
 
-  // Bulbo: al llegar junto al jugador se detiene, parpadea 1 s y explota (ver también Enemy.die).
+  // Cirial: al llegar junto al jugador se detiene, parpadea 1 s y explota (ver también Enemy.die). La espora en vuelo, no.
   fuse: {
     update(e, dt, game) {
       const F = e.def.fuse, p = game.player;
-      if (p.alive && G.vec.dist(e.x, e.y, p.x, p.y) < F.trigger + e.radius) e.die(game, false);
+      if (e.cir && e.cir.state === 'spore') return;
+      if (p.alive && G.vec.dist(e.x, e.y, p.x, p.y) < F.trigger * e.radius / e.def.radius + e.radius) e.die(game, false);
+    },
+    draw(ctx, e) {   // aviso de siembra: un anillo se cierra sobre el Cirial hasta que expulsa la camada
+      const c = e.cir;
+      if (!c || c.state !== 'sow') return;
+      const k = Math.max(0, c.t / e.def.sow.charge);
+      ctx.save();
+      ctx.strokeStyle = `rgba(212,255,74,${0.8 - 0.5 * k})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.radius * (1.2 + 1.8 * k), 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
     },
   },
 };

@@ -12,13 +12,13 @@ G.data.codex = {
   vortice:   'Abre un pozo que arrastra al centro a naves propias y aliadas: brutal al principio y más débil cada segundo. Cañones gemelos. Si muere, el pozo se cierra.',
   lumen:     'Haz continuo que apunta a donde estabas, no a donde estás. Muévete y fallará.',
   marcador:  'Marca su objetivo con un láser fino (los Strains cercanos son casi infalibles) y despliega Strains sin parar. Prioritario.',
-  arpon:     'Fija el objetivo con un rayo guía que pasa de amarillo a rojo y lo atrae. Rompe la línea de visión o salta.',
+  arpon:     'Cazador rápido: se te echa encima, te fija con un rayo guía que pasa de amarillo a rojo en un suspiro y te atrae. Rompe la línea de visión o salta.',
   sembrador: 'Deja minas explosivas, EMP, gravitatorias o de esporas. Se ven de cerca o con el escaneo.',
   parasito:  'Se adhiere al casco, ralentiza y corroe. Se suelta con boost, salto o escudo activo, o con la torreta y los vants.',
   egida:     'Protege con un escudo de luz a los aliados cercanos: reciben la mitad de daño. Prioritario.',
   medula:    'Cura a los aliados cercanos y huye de ti.',
   acechador: 'Invisible salvo de muy cerca o escaneado. Ataca por la espalda y se retira.',
-  bulbo:     'Kamikaze lento y enorme. Parpadea antes de explotar, también si lo matas demasiado cerca.',
+  cirial:    'Kamikaze que se multiplica. Se detiene, expulsa cuatro o cinco esporas y vuelve a por ti; ellas incuban, crecen y hacen lo mismo, hasta la cuarta generación. Todos explotan, también si los matas cerca. Destruye al mayor cuanto antes.',
   strainElite: 'El primer Incursor que vio un humano. Un Strain cinco veces más resistente que no se deshace al embestir. ' +
     'Nadie sabe si es un líder o solo un explorador.',
   matrizEnjambre: 'Nodriza lenta que pare Strains sin descanso. Sus aberturas solo se abren al generar: es entonces cuando más daño recibe.',
@@ -27,8 +27,8 @@ G.data.codex = {
   matrizSembradora: 'Deja un rastro de minas a su paso y suelta Sembradores. No la persigas a ciegas: escanea (F) antes.',
   matrizSimbionte: 'Lleva una Égida pegada que reduce a la mitad el daño que recibe. Cría Parásitos y Acechadores.',
   legionario1: 'Vástago. Una nave "espejo" con la mitad de los medios de la tuya: imita nuestros cazas, y su piloto no existe. Vuela siempre tan rápido como tú y dispara a donde vas a estar: cambia de rumbo.',
-  legionario2: 'Réplica. Copia la mejor nave que tengas, con sus mejoras, sus armas, sus habilidades y sus vants.',
+  legionario2: 'Réplica. Copia la mejor nave que tengas, con sus mejoras, sus armas, sus habilidades y sus vants, y la blinda más que a un Vástago. Piensa: esquiva tus disparos, se retira a recuperar el escudo y se te echa encima cuando te ve débil.',
 };
 
-// Tipos que cuentan para la entrada de otro (las formas mutadas).
-G.data.codexAlias = { strainFrenetico: 'espina' };
+// Tipos que cuentan para la entrada de otro (las formas mutadas y los nombres antiguos).
+G.data.codexAlias = { strainFrenetico: 'espina', bulbo: 'cirial' };

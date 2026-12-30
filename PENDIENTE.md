@@ -102,7 +102,7 @@ Hecha y probada (`tests/fase10.test.js`). Resumen:
 | Vants al empezar | La nave sale con todos desplegados; el ciclo de despliegue solo repone los perdidos. |
 | "En combate" (bot de reparación) | Daño recibido hace menos de 2 s, o algún enemigo a menos de 800 px. |
 | Strain que choca con un vant | Explota contra el vant y da créditos como si lo hubiera matado el jugador. |
-| Kamikazes que impactan (Strain, Bulbo al llegar) | No dan créditos. |
+| Kamikazes que impactan (Strain, Cirial al llegar) | No dan créditos. |
 | Bonus del Marcador | Se aplica a los Strains a menos de 700 px **del jugador**. |
 | Salvas de 2 (esporas del Cardo, pulsos de la Hidra) | Un disparo directo y otro con anticipación. Con disparos en V, un jugador quieto no recibía ninguno. |
 | Zona del Vórtice | Se centra en el jugador (con un desvío de hasta 60 px). Quien entra mientras está activa también queda atrapado. |

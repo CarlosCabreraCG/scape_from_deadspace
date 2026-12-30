@@ -2,7 +2,7 @@
 //  vortex  : pozo del Vórtice. Aviso de 1 s y después atrae al centro al jugador y a los aliados que estén dentro, con una
 //            fuerza que cae cada segundo (G.data.vortexPull). Sin barrera. Desaparece si muere el Vórtice.
 //  gravity : pozo de la mina gravitatoria. Ralentiza un 50 % y atrae al centro.
-//  blast   : detonación retardada (Bulbo). Parpadea y explota dañando al jugador y a los vants.
+//  blast   : detonación retardada (Cirial). Parpadea y explota dañando al jugador y a los vants.
 G.Hazards = class {
   constructor() {
     this.list = [];

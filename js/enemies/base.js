@@ -38,6 +38,7 @@ G.Enemy = class {
     this.lg = null;         // estado de las habilidades del legionario
     this.legionCfg = null;
     this.stalk = null;      // estado del Acechador
+    this.cir = null;        // estado del Cirial: { gen, state, t, k (tamaño), hp0 } (G.AI.cirial)
     this.wn = null;         // estado de la diana móvil (punto de origen y destino)
     this.shotI = 0;         // disparo en curso del patrón del arma (def.weapon.pattern)
     this.waitMult = 1;      // multiplicador del intervalo hasta el siguiente disparo (lo fija el patrón)
@@ -247,9 +248,9 @@ G.Enemy = class {
       if (pi > 0) { game.research += pi; game.toast(`${this.def.name} destruido: +${pi} PI`, '#c99bff'); }
       if (game.killsByType && !this.holo) game.killsByType[this.defId] = (game.killsByType[this.defId] || 0) + 1;
     }
-    // Bulbo: deja una detonación retardada (también si lo mata el jugador demasiado cerca).
-    const F = this.def.fuse;
-    if (F) game.hazards.add({ type: 'blast', x: this.x, y: this.y, r: F.radius, dmg: F.dmg * this.dmgScale, t: F.delay, maxT: F.delay });
+    // Cirial: deja una detonación retardada según su tamaño (también si lo mata el jugador demasiado cerca).
+    const F = this.def.fuse, k = this.radius / this.def.radius;
+    if (F) game.hazards.add({ type: 'blast', x: this.x, y: this.y, r: F.radius * k, dmg: F.dmg * k * this.dmgScale, t: F.delay, maxT: F.delay });
   }
 
   // Efectos de la habilidad (haces, rayos guía...) se dibujan aparte, por debajo de los enemigos.

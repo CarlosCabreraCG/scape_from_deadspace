@@ -8,7 +8,8 @@ G.Mirror = {
     const sys = ship.sys;
     // Definición propia de esta unidad (velocidad y giro de la nave copiada).
     e.def = Object.assign({}, e.def, { speed: ship.maxSpeed, accel: ship.accel, turnRate: ship.turnRate / G.util.DEG });
-    e.maxHp = e.hp = ship.hullMax * e.scale;
+    const tough = !game.mirrorPlain && L.tough;   // la arena S6 los quiere tal cual la nave copiada (salen hasta 4)
+    e.maxHp = e.hp = Math.max(tough ? e.maxHp : 0, ship.hullMax * e.scale);
     e.shieldMax = e.shieldHp = ship.shieldMax * e.scale;
     e.shieldRegen = ship.shieldRegen * e.scale;
     e.resist = ship.resist;
@@ -17,12 +18,49 @@ G.Mirror = {
     e.legionCfg.shield = !!sys.activeShield;
     e.legionCfg.missiles = !!(sys.missiles || sys.swarm);
     e.mirror = {
-      ship, dmg: ship.dmgMult * L.dmgFactor * game.enemyDmgMult,
+      ship, dmg: ship.dmgMult * L.dmgFactor * game.enemyDmgMult, gun: 1,   // gun: multiplicador extra de los cañones (tough)
+      aim: 0, retreatT: 0, retreatCd: 0,   // tácticas (L.smart)
       cycle: 0, fireCd: 0.6, ammo: ship.missileAmmoMax, reload: 0, missileCd: 2, missileSide: 1,
       turrets: ship.turrets.map(() => ({ angle: 0, cd: 0 })), specialCd: 4, teslaT: 0, ramT: 0, dashes: ship.dashMax, dashT: 0, droneT: 0,
       droneMax: ship.drones ? ship.drones.max : 0,
     };
+    if (tough) e.mirror.gun = Math.max(1, tough.minDps * e.dmgScale / this.gunDps(e.mirror, L));   // dmgScale ya lleva la dificultad
     for (let i = 0; i < e.mirror.droneMax; i++) this.spawnDrone(e, game, i);
+  },
+
+  // Daño por segundo de sus cañones si acierta todo (contando las pausas entre ráfagas).
+  gunDps(m, L) {
+    const W = G.data.weapons.laserCannon, K = G.data.weapons.link;
+    if (m.ship.sys.link) return K.dmg * K.soloMult * m.dmg / (K.interval * m.ship.cdMult);
+    const n = (G.data.cannonLayouts[m.ship.cannons] || G.data.cannonLayouts[1]).length;
+    return W.dmg * W.rate * n * m.dmg * L.fire[0] / (L.fire[0] + L.fire[1]);
+  },
+
+  // Distancia de combate según la situación: se retira a recuperar el escudo y presiona a un jugador débil.
+  tactics(e, dt, game, T) {
+    const m = e.mirror, p = game.player;
+    if (m.retreatCd > 0) m.retreatCd -= dt;
+    if (m.retreatT > 0) {
+      m.retreatT -= dt;
+      if (e.shieldHp > e.shieldMax * T.okShield) m.retreatT = 0;
+    }
+    const weak = p.shield <= 0 && p.hull < p.hullMax * 0.4;
+    if (m.retreatT <= 0 && m.retreatCd <= 0 && !weak && e.shieldMax > 0 && e.shieldHp < e.shieldMax * T.lowShield) {
+      m.retreatT = T.retreat; m.retreatCd = T.retreatCd;
+    }
+    e.def.keepDistance = m.retreatT > 0 ? T.far : weak ? T.near : T.mid;
+  },
+
+  // ¿Algún disparo del jugador le va a dar en menos de `react` s? Devuelve el lado (±1) de la bala en el que está; 0 si no hay peligro.
+  incoming(e, game, react) {
+    for (const b of game.projectiles.pool.active) {
+      if (b.team !== G.TEAM_PLAYER || b.deflected) continue;
+      const rx = e.x - b.x, ry = e.y - b.y, along = rx * b.dirX + ry * b.dirY;
+      if (along <= 0 || along > Math.hypot(b.vx, b.vy) * react) continue;
+      const cross = b.dirX * ry - b.dirY * rx;
+      if (Math.abs(cross) < e.radius + b.radius + 6) return cross < 0 ? -1 : 1;
+    }
+    return 0;
   },
 
   // Vant igual que los del jugador (casco, velocidad y arma).
@@ -43,6 +81,7 @@ G.Mirror = {
     const A = G.data.abilities, W = G.data.weapons, d = e.def;
 
     e.moveMult = lg.boostT > 0 ? A.boost.speedMult : 1;
+    if (L.smart) this.tactics(e, dt, game, L.smart);
     G.AI.kiteShooter(e, dt, game);
 
     // Regeneración en combate (Heraldo) y bot de reparación de la nave copiada.
@@ -64,18 +103,27 @@ G.Mirror = {
     if (!p.alive) return;
 
     const dist = G.vec.dist(e.x, e.y, p.x, p.y), dx = (p.x - e.x) / (dist || 1), dy = (p.y - e.y) / (dist || 1);
+    // Puntería: con `smart` dispara a donde va a estar el jugador (si ya lo tiene más o menos de frente).
+    m.aim = e.angle;
+    if (L.smart) {
+      const lead = G.AI.leadAngle(e, p, (sys.link ? W.link : W.laserCannon).projSpeed, 1);
+      if (Math.abs(U.angleDiff(e.angle, lead)) < 0.7) m.aim = lead;
+    }
     this.cannons(e, dt, game, dist);
     if (L.missiles) this.missiles(e, dt, game, dist);
     if (sys.turret) this.turret(e, dt, game, dist);
     if (sys.ram || sys.nova || sys.tesla || sys.vortex) this.special(e, dt, game, dist);
 
-    // Esquiva lateral; si la nave tiene mini-impulso, lo gasta como el jugador.
-    if (lg.dodgeCd <= 0 && dist < 700) {
-      const side = Math.random() < 0.5 ? -1 : 1, dash = m.dashes > 0;
+    // Esquiva lateral; si la nave tiene mini-impulso, lo gasta como el jugador. Con `smart`, solo cuando una bala le va a dar y
+    // hacia el lado que le aparta de ella (la bala viene del jugador: su dirección es -dx, -dy, de ahí el signo).
+    const threat = L.smart && lg.dodgeCd <= 0 ? this.incoming(e, game, L.smart.react) : 0;
+    if (lg.dodgeCd <= 0 && (L.smart ? threat : dist < 700)) {
+      const side = threat ? -threat : Math.random() < 0.5 ? -1 : 1, dash = m.dashes > 0;
       const v = dash ? S.maxSpeed * A.dash.speed : 320;
       if (dash) m.dashes--;
       e.vx += -dy * side * v; e.vy += dx * side * v;
-      lg.dodgeCd = U.rand(1.6, 3);
+      const every = L.smart ? L.smart.dodgeEvery : [1.6, 3];
+      lg.dodgeCd = U.rand(every[0], every[1]);
       game.particles.burst(e.x, e.y, 6, 40, 160, 0.25, 2, d.color, 'spark');
     }
     // Teletransporte: escapa del cuerpo a cuerpo.
@@ -104,7 +152,7 @@ G.Mirror = {
       if (m.fireCd > 0) m.fireCd -= dt;
       if (m.fireCd > 0 || dist > L.range * 0.8) return;
       m.fireCd = L.interval * m.ship.cdMult;
-      game.projectiles.spawn(e.x, e.y, e.angle, L.projSpeed, L.dmg * L.soloMult * m.dmg, L.range, L.radius, L.color, G.TEAM_ENEMY, L.length);
+      game.projectiles.spawn(e.x, e.y, m.aim, L.projSpeed, L.dmg * L.soloMult * m.dmg * m.gun, L.range, L.radius, L.color, G.TEAM_ENEMY, L.length);
       return;
     }
     m.cycle = (m.cycle + dt) % (on + off);
@@ -113,8 +161,8 @@ G.Mirror = {
     m.fireCd = 1 / W.rate;
     const ca = Math.cos(e.angle), sa = Math.sin(e.angle), nose = e.radius + 4;
     for (const c of G.data.cannonLayouts[m.ship.cannons] || G.data.cannonLayouts[1]) {
-      game.projectiles.spawn(e.x + ca * nose - sa * c.off, e.y + sa * nose + ca * c.off, e.angle + c.ang * G.util.DEG,
-        W.projSpeed, W.dmg * m.dmg, W.range, W.radius, e.def.color, G.TEAM_ENEMY, W.length);
+      game.projectiles.spawn(e.x + ca * nose - sa * c.off, e.y + sa * nose + ca * c.off, m.aim + c.ang * G.util.DEG,
+        W.projSpeed, W.dmg * m.dmg * m.gun, W.range, W.radius, e.def.color, G.TEAM_ENEMY, W.length);
     }
     G.Audio.at('enemyShot', e.x, e.y, 0.06);
   },
@@ -130,7 +178,7 @@ G.Mirror = {
     if (sys.swarm) {
       const n = m.ship.swarmCount;
       for (let k = 0; k < n; k++) {
-        const a = e.angle + (k - (n - 1) / 2) * V.spread;
+        const a = m.aim + (k - (n - 1) / 2) * V.spread;
         game.missiles.spawn(e.x, e.y, a, null, V, G.TEAM_ENEMY, m.dmg, { base: a, phase: k * 0.9, t: 0 });
       }
     }

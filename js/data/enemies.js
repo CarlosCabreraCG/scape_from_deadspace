@@ -147,11 +147,13 @@ G.data.enemies = {
 
   arpon: {
     name: 'Arpón', shape: 'arpon', color: '#ff7040',
-    radius: 20, hp: 140, speed: 80, accel: 160, turnRate: 120,
+    radius: 20, hp: 180, speed: 210, accel: 460, turnRate: 220,
     contactDmg: 12, credits: 22, research: 2, threat: true,
-    ai: 'kiteShooter', keepDistance: [450, 650],
+    ai: 'kiteShooter', keepDistance: [420, 600],
+    chase: { boost: 1.8, ramp: 300, giveUp: 1600, fade: 600, slack: 0.7 },   // acelera si el jugador se le escapa
     ability: 'harpoon',
-    harpoon: { range: 800, charge: 2.5, cooldown: 5, firstDelay: 2, dmg: 30, speed: 1400, radius: 6, pullDuration: 1, pullSpeed: 450, color: '#ff5030' },
+    // retry: s hasta volver a apuntar si pierde el blanco · chargeMove: fracción de velocidad mientras carga.
+    harpoon: { range: 850, charge: 1.4, cooldown: 3.2, firstDelay: 0.6, retry: 1, chargeMove: 0.4, dmg: 30, speed: 1400, radius: 6, pullDuration: 1, pullSpeed: 450, color: '#ff5030' },
   },
 
   sembrador: {
@@ -198,12 +200,19 @@ G.data.enemies = {
     strike: { dmg: 12, hits: 2, gap: 0.15, retreat: 1.5, behind: 60 },
   },
 
-  bulbo: {
-    name: 'Bulbo', shape: 'bulbo', color: '#ffd24a',
-    radius: 22, hp: 160, speed: 70, accel: 120, turnRate: 90,
-    contactDmg: 0, noContact: true, credits: 18, research: 2, threat: true,
-    ai: 'chaser', ability: 'fuse',
+  // Cirial: kamikaze que se reproduce. Ciclo (G.AI.cirial): espora lanzada -> se detiene a incubar mientras crece ->
+  // maduro, persigue; cada `interval` s se para `charge` s y expulsa `count` esporas de la generación siguiente.
+  // La última generación ya no se reproduce: solo persigue y explota. Casco, daño y radio van con el tamaño (e.cir.k).
+  cirial: {
+    name: 'Cirial', shape: 'cirial', color: '#ffd24a',
+    radius: 26, hp: 220, speed: 150, accel: 320, turnRate: 150,
+    contactDmg: 0, noContact: true, credits: 25, research: 2, threat: true,
+    ai: 'cirial', ability: 'fuse',
     fuse: { trigger: 70, delay: 1, radius: 140, dmg: 50 },
+    // sizes: tamaño maduro de cada generación (su longitud es el límite) · born: fracción del tamaño al nacer · agile: velocidad
+    // extra de los pequeños · max: Cirials vivos a la vez (sin sitio para una camada, espera). Las crías no dan créditos ni PI.
+    sow: { sizes: [1, 0.8, 0.64, 0.5], count: [4, 5], firstDelay: 3, interval: 9, charge: 1.6, max: 36,
+      born: 0.35, throwSpeed: 420, flight: 0.7, grow: 5, agile: 0.9 },
   },
 
   // ---------- De misión (Fase 6) ----------
@@ -304,12 +313,18 @@ G.data.enemies = {
   },
   // Réplica: casco, escudo, velocidad, armas, habilidades y vants salen de la mejor nave del jugador (G.Mirror).
   // dmgFactor reduce el daño de sus armas; fire = [s disparando, s de pausa].
+  // tough: como mínimo tiene el casco de su ficha (`hp`) y sus cañones hacen `minDps`: siempre por encima del Vástago.
+  // smart: anticipa el disparo, esquiva las balas que le van a dar (`react` s antes) y elige distancia (G.Mirror.tactics):
+  //   `mid` de normal, `far` si le queda poco escudo (hasta recuperarlo o `retreat` s) y `near` si el jugador está débil.
   legionario2: {
     name: 'Réplica', title: 'Legionario II — Réplica', shape: 'legionario', color: '#ff7ab0',
-    radius: 14, hp: 100, speed: 280, accel: 560, turnRate: 420,
+    radius: 14, hp: 1800, speed: 280, accel: 560, turnRate: 420,
     contactDmg: 8, credits: 300, research: 8, threat: true, mini: true,
     ai: 'legion', keepDistance: [320, 480],
-    legion: { mirror: true, dmgFactor: 0.3, fire: [1.2, 0.9], missileRange: 900 },
+    matchSpeed: 'min',   // al menos tan rápida como el jugador, aunque copie una nave lenta
+    legion: { mirror: true, dmgFactor: 0.4, fire: [1.4, 0.7], missileRange: 900, tough: { minDps: 45 },
+      smart: { react: 0.35, dodgeEvery: [0.7, 1.3], mid: [320, 480], far: [620, 760], near: [200, 320],
+        lowShield: 0.25, okShield: 0.7, retreat: 5, retreatCd: 9 } },
   },
   dronLegion: {
     name: 'Vant hostil', shape: 'dron', color: '#ff9acb',
@@ -353,7 +368,7 @@ G.data.enemies.dianaEspina = Object.assign({}, G.data.enemies.espina, {
 G.data.vortexPull = { pull: 900, decay: 0.75, ally: 260 };
 
 G.data.enemyOrder = ['strain', 'strainMega', 'espina', 'cardo', 'hidra', 'superHidra', 'vortice', 'lumen', 'marcador', 'arpon',
-  'sembrador', 'parasito', 'egida', 'medula', 'acechador', 'bulbo', 'strainElite', 'matrizEnjambre',
+  'sembrador', 'parasito', 'egida', 'medula', 'acechador', 'cirial', 'strainElite', 'matrizEnjambre',
   'matrizArtillera', 'matrizFocal', 'matrizSembradora', 'matrizSimbionte', 'legionario1', 'legionario2'];
 
 // Minas del Sembrador (DISENO.md 3.1).

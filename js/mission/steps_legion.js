@@ -28,7 +28,7 @@
       const tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
       if (g.map.inPlayable(tx, ty) && g.map.isFree(tx, ty, 40)) { x = tx; y = ty; break; }
     }
-    g.mirrorShip = L.ship; g.mirrorUpgrades = L.upgrades; g.mirrorDrones = L.drones;
+    g.mirrorShip = L.ship; g.mirrorUpgrades = L.upgrades; g.mirrorDrones = L.drones; g.mirrorPlain = A.copyHull;
     const e = g.spawnEnemy(defId, x, y);
     const ship = G.data.ships[L.ship];
     e.def.color = ship.color;          // se reconoce la nave copiada por su color
