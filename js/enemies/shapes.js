@@ -36,15 +36,30 @@ G.EnemyShapes = {
     }
   },
 
-  hidra(ctx, e, col) {
-    const r = e.radius;
+  // Hidra y Superhidra: melena de cilios (def.cilia; los que están atacando los dibuja la habilidad) y def.heads cabezas.
+  hidra(ctx, e, col, t) {
+    const r = e.radius, H = e.def.cilia, heads = e.def.heads || 3;
+    if (H) {
+      const lash = (e.ab2 && e.ab2.lash) || [];
+      ctx.strokeStyle = H.color; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, H.width * 0.3);
+      ctx.beginPath();
+      for (let i = 0; i < H.count; i++) {
+        if (lash.some((c) => c.i === i)) continue;
+        const a = i / H.count * Math.PI * 2, L = r * 0.7 + H.rest * (0.8 + 0.2 * Math.sin(i * 2.4));
+        const b = a + 0.16 * Math.sin(t * 2.2 + i * 1.3), d = a + 0.3 * Math.sin(t * 2.2 + i * 1.3 - 0.9);
+        ctx.moveTo(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7);
+        ctx.quadraticCurveTo(Math.cos(b) * (r * 0.7 + L) / 2, Math.sin(b) * (r * 0.7 + L) / 2, Math.cos(d) * L, Math.sin(d) * L);
+      }
+      ctx.stroke();
+    }
     ctx.fillStyle = col;
     ctx.strokeStyle = '#ffd0de';
     ctx.lineWidth = 1.5;
     // Cuerpo
     ctx.beginPath(); ctx.ellipse(-r * 0.2, 0, r * 0.9, r * 0.75, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    // Tres "cabezas"
-    for (const a of [-0.6, 0, 0.6]) {
+    // "Cabezas" en abanico
+    for (let h = 0; h < heads; h++) {
+      const a = (h - (heads - 1) / 2) * (heads > 3 ? 0.45 : 0.6);
       ctx.save(); ctx.rotate(a);
       ctx.beginPath(); ctx.moveTo(r * 0.4, -r * 0.18); ctx.lineTo(r * 1.25, 0); ctx.lineTo(r * 0.4, r * 0.18);
       ctx.closePath(); ctx.fill(); ctx.stroke();

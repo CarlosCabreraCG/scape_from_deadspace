@@ -66,6 +66,125 @@ G.EnemyAbilities = {
     },
   },
 
+  // Hidra y Superhidra: melena de cilios (def.cilia). En reposo son pelo (lo dibuja la forma 'hidra'); cada `interval` s
+  // algunos se iluminan (warn) y se estiran como tentáculos hasta `reach` px hacia el jugador o hacia donde va.
+  // Solo dañan los estirados y una vez por ataque: al tocar al jugador se recogen todos y no puede encadenarse.
+  // Estado: ab.phase ('' | warn | extend | hold | retract), ab.t, ab.k (0-1 estirado) y ab.lash [{ i, lead, aim, len }].
+  cilia: {
+    N: 16,   // tramos de cada tentáculo
+
+    update(e, dt, game) {
+      const C = e.def.cilia, p = game.player, S = e.ab;
+      if (S.t === undefined) { S.t = C.firstDelay * G.util.rand(0.7, 1.4); S.phase = ''; S.k = 0; S.lash = []; }
+      S.t -= dt;
+      if (!S.phase) {
+        if (S.t > 0) return;
+        if (!p.alive || G.vec.dist(e.x, e.y, p.x, p.y) > C.reach + e.radius) { S.t = 0.3; return; }
+        S.phase = 'warn'; S.t = C.warn; S.k = 0;
+        this.choose(e, C, p);
+      }
+      if (S.phase === 'warn') {
+        this.aim(e, C, p);   // sigue al jugador hasta el final del aviso; después la dirección queda fija
+        if (S.t <= 0) { S.phase = 'extend'; S.t = C.extend; }
+        return;
+      }
+      if (S.phase === 'extend') {
+        S.k = 1 - Math.max(0, S.t) / C.extend;
+        if (S.t <= 0) { S.phase = 'hold'; S.t = C.hold; }
+      } else if (S.phase === 'hold') {
+        if (S.t <= 0) { S.phase = 'retract'; S.t = C.retract; }
+      } else {
+        S.k = Math.min(S.k, Math.max(0, S.t) / C.retract);
+        if (S.t <= 0) { S.phase = ''; S.t = C.interval; S.lash = []; }
+        return;   // recogiéndose ya no hacen nada
+      }
+      if (p.alive && this.touches(e, C, p, game.time)) {
+        S.phase = 'retract'; S.t = C.retract;
+        if (p.takeDamage(C.dmg * e.dmgScale, game, false)) {   // con inmunidad o escudo activo no hay efecto
+          p.applyStatus('emp', { duration: C.emp });
+          game.toast('¡Cilios! Habilidades bloqueadas', C.color);
+          game.particles.burst(p.x, p.y, 10, 60, 220, 0.3, 2, C.color, 'spark');
+        }
+      }
+    },
+
+    // Los `lashes` cilios que mejor miran al jugador; el primero va a donde está y el último a donde estará.
+    choose(e, C, p) {
+      const to = Math.atan2(p.y - e.y, p.x - e.x), idx = [];
+      for (let i = 0; i < C.count; i++) idx.push(i);
+      const off = (i) => Math.abs(G.util.angleDiff(e.angle + i / C.count * Math.PI * 2, to));
+      idx.sort((a, b) => off(a) - off(b));
+      e.ab.lash = idx.slice(0, C.lashes).map((i, j) => ({ i, lead: C.lashes > 1 ? j / (C.lashes - 1) * C.lead : 0, aim: to, len: C.rest }));
+    },
+
+    aim(e, C, p) {
+      for (const c of e.ab.lash) {
+        const o = this.root(e, c.i, C), x = p.x + p.vx * c.lead, y = p.y + p.vy * c.lead;
+        c.aim = Math.atan2(y - o.y, x - o.x);
+        c.len = Math.min(C.reach, G.vec.dist(o.x, o.y, x, y) + 90);
+      }
+    },
+
+    root(e, i, C) {
+      const a = e.angle + i / C.count * Math.PI * 2, r = e.radius * 0.7;
+      return { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, a };
+    },
+
+    // Punto u (0-1) del tentáculo: sale hacia fuera del cuerpo, se curva hacia su objetivo y ondula.
+    point(e, c, C, u, time, o) {
+      const len = C.rest + (c.len - C.rest) * e.ab.k, v = 1 - u, q = len * 0.35;
+      const cx = Math.cos(c.aim), cy = Math.sin(c.aim);
+      const w = Math.min(26, len * 0.08) * Math.sin(u * 9 - time * 8 + c.i) * Math.sin(Math.PI * u);
+      return {
+        x: o.x + 2 * v * u * Math.cos(o.a) * q + u * u * cx * len - cy * w,
+        y: o.y + 2 * v * u * Math.sin(o.a) * q + u * u * cy * len + cx * w,
+      };
+    },
+
+    touches(e, C, p, time) {
+      for (const c of e.ab.lash) {
+        const o = this.root(e, c.i, C);
+        let a = o;
+        for (let n = 1; n <= this.N; n++) {
+          const b = this.point(e, c, C, n / this.N, time, o);
+          if (G.util.segCircle(a.x, a.y, b.x, b.y, p.x, p.y, p.hitRadius + C.width / 2)) return true;
+          a = b;
+        }
+      }
+      return false;
+    },
+
+    draw(ctx, e, game) {
+      const S = e.ab, C = e.def.cilia;
+      if (!S.phase) return;
+      const warn = S.phase === 'warn', glow = warn ? 1 - Math.max(0, S.t) / C.warn : 1;
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const c of S.lash) {
+        const o = this.root(e, c.i, C);
+        if (warn) {   // aviso: línea tenue hasta donde llegará
+          ctx.strokeStyle = C.color; ctx.globalAlpha = 0.1 + 0.3 * glow; ctx.lineWidth = 1.5; ctx.setLineDash([8, 10]);
+          ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x + Math.cos(c.aim) * c.len, o.y + Math.sin(c.aim) * c.len); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.globalAlpha = 1;
+        const pts = [o];
+        for (let n = 1; n <= this.N; n++) pts.push(this.point(e, c, C, n / this.N, game.time, o));
+        for (const [color, mult] of [[e.def.color, 1.5], [warn ? '#ffffff' : C.color, 0.7]]) {   // borde y centro, más finos hacia la punta
+          ctx.strokeStyle = color;
+          for (let n = 1; n <= this.N; n++) {
+            ctx.lineWidth = Math.max(1, C.width * mult * (1 - 0.75 * n / this.N));
+            ctx.beginPath(); ctx.moveTo(pts[n - 1].x, pts[n - 1].y); ctx.lineTo(pts[n].x, pts[n].y); ctx.stroke();
+          }
+        }
+        const tip = pts[this.N];
+        ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.4 + 0.6 * glow;
+        ctx.beginPath(); ctx.arc(tip.x, tip.y, C.width * 0.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    },
+  },
+
   // Vórtice: cada 14 s crea un área de 240 px (7 s) alrededor del jugador. Ver G.Hazards (vortex).
   vortex: {
     update(e, dt, game) {

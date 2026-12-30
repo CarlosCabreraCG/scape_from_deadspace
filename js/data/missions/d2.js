@@ -64,7 +64,7 @@ G.data.missionDefs.d2 = {
     ],
     outro: [
       ['okafor', 'He grabado las transmisiones. Tienen la misma estructura que el lenguaje Axion, pero invertido. Como si alguien lo hubiera escrito antes que nosotros.'],
-      ['ofelia', 'Descanso concedido. Mañana, Halcón-3 necesitará a todos sus pilotos.'],
+      ['ofelia', 'Descanso concedido. Mañana, el Módulo Kinsa necesitará a todos sus pilotos.'],
     ],
   },
 };

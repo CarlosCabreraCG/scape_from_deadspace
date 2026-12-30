@@ -35,3 +35,7 @@ Diseño (solo si hace falta, por sección con Grep): `DISENO.md` §3.
 - Enemigos de práctica del nivel de pruebas (`dianaMovil` con IA `wanderer`, `dianaStrain`, `dianaEspina`).
 
 - Lumen (reforzado): `turnRate` del haz 150°/s, `delay` 0,2 s, longitud 1100, 26 dps, `keepDistance` [600,820], 80 de casco y 150 de velocidad.
+
+## Notas (Hidra y Superhidra: cilios)
+- `ability2: 'cilia'` + `def.cilia` (`data/enemies.js`): melena de `count` pelos que dibuja la forma `hidra`; cada `interval` s, `lashes` de ellos avisan (`warn`) y se estiran hasta `reach` px, entre la posición del jugador y la prevista a `lead` s. Tocarlos hace `dmg` y aplica `emp` (sin boost, salto, escudo Q, especial ni misiles). Un golpe por ataque; el escudo activo o la inmunidad lo anulan. Solo afectan al jugador.
+- `superHidra`: misma forma con `heads: 5`. Sale en m07 (oleadas 5 y 8) y en la arena desde la 12.

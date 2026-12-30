@@ -1,4 +1,4 @@
-// Acto III (parte 2) — D3 "El emisario" y 10 "Hielo para Halcón-3" (DISENO.md 6). Las misiones 9 y 11 están en m09.js y m11.js.
+// Acto III (parte 2) — D3 "El emisario" y 10 "Hielo para el Módulo Kinsa" (DISENO.md 6). Las misiones 9 y 11 están en m09.js y m11.js.
 G.data = G.data || {};
 G.data.maps = G.data.maps || {};
 G.data.missionDefs = G.data.missionDefs || {};
@@ -11,7 +11,7 @@ G.data.maps.d3 = {
   start: { x: 2500, y: 3400 },
   radar: false,
   asteroids: { count: 40, clusters: 3, minR: 14, maxR: 50 },
-  pois: [{ id: 'base', kind: 'station', label: 'Halcón-3: hangar de visitantes', x: 2500, y: 2500, discovered: true }],
+  pois: [{ id: 'base', kind: 'station', label: 'Módulo Kinsa: hangar de visitantes', x: 2500, y: 2500, discovered: true }],
   pickups: [],
 };
 
@@ -45,12 +45,12 @@ G.data.missionDefs.d3 = {
     ],
     outro: [
       ['desconocido', 'Mi lanza de luz atraviesa a cuantos se pongan en la línea. Si tu casco cae a la mitad, levantaré un domo sobre ti. Una vez por llamada.'],
-      ['ofelia', 'Con Asil de nuestra parte, cambia el rumbo de la guerra. Descansa: mañana vamos a por hielo para Halcón-3.'],
+      ['ofelia', 'Con Asil de nuestra parte, cambia el rumbo de la guerra. Descansa: mañana vamos a por hielo para el Módulo Kinsa.'],
     ],
   },
 };
 
-// ---------------------------------------------------------------- Misión 10 — Hielo para Halcón-3
+// ---------------------------------------------------------------- Misión 10 — Hielo para el Módulo Kinsa
 // Hay que romper asteroides helados (HP 60; sueltan de 1 a 3 cubos), cada cubo ralentiza un 3 % (máx. 10 a la vez) y se
 // entregan en el colector de la base. Los Sembradores minan los campos de hielo. Decisión: tras los 20 cubos, la misión
 // espera 45 s más por si se quiere cumplir el objetivo secundario (entregar 30 en total).
@@ -60,7 +60,7 @@ G.data.maps.m10 = {
   radar: true,
   asteroids: { count: 420, clusters: 12, minR: 22, maxR: 100, iceFrac: 0.3 },
   pois: [
-    { id: 'colector', kind: 'station', label: 'Colector de Halcón-3', x: 1800, y: 9200, discovered: true },
+    { id: 'colector', kind: 'station', label: 'Colector del Módulo Kinsa', x: 1800, y: 9200, discovered: true },
     { id: 'campo1', kind: 'bio', label: 'Campo de hielo', x: 5200, y: 7600 },
     { id: 'campo2', kind: 'bio', label: 'Campo de hielo', x: 7800, y: 4800 },
     { id: 'campo3', kind: 'bio', label: 'Campo de hielo', x: 4000, y: 3600 },
@@ -102,7 +102,7 @@ G.data.missionDefs.m10 = {
   ],
   dialogues: {
     intro: [
-      ['ofelia', 'Halcón-3 necesita agua para sus reactores y los convoyes no llegan. El cinturón de hielo está cerca.'],
+      ['ofelia', 'El Módulo Kinsa necesita agua para sus reactores y los convoyes no llegan. El cinturón de hielo está cerca.'],
       ['okafor', 'Dispara a los asteroides helados: se rompen y sueltan cubos. Cada cubo que cargues te ralentiza un tres por ciento, hasta diez a la vez.'],
       ['sistema', 'Aviso: firmas de Sembradores en los campos de hielo. Minas en la zona.'],
       ['desconocido', 'Puedo ayudarte si me llamas (C). Pero cuida de las minas: mi luz las hace estallar.'],
@@ -111,7 +111,7 @@ G.data.missionDefs.m10 = {
       ['okafor', 'Veinte cubos entregados: con eso ya hay agua para un mes. Si te sobra tiempo, treinta serían un lujo.'],
     ],
     outro: [
-      ['ofelia', 'Misión cumplida. Halcón-3 tiene agua... y un amigo que no esperábamos.'],
+      ['ofelia', 'Misión cumplida. El Módulo Kinsa tiene agua... y un amigo que no esperábamos.'],
     ],
   },
 };

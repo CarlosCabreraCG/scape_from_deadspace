@@ -84,6 +84,28 @@ G.data.enemies = {
     weapon: { dmg: 14, interval: 2.2, burst: 3, burstGap: 0.15, projSpeed: 480, range: 760, spread: 3, radius: 6, color: '#ff7aa0' },
     ability: 'disruptPulse',
     pulse: { interval: 9, charge: 0.6, count: 2, speed: 380, radius: 9, color: '#9ab8ff', duration: 5 },
+    heads: 3,
+    // Cilios (G.EnemyAbilities.cilia): `count` pelos de `rest` px; cada `interval` s, `lashes` de ellos se estiran como
+    // tentáculos hasta `reach` px, repartidos entre donde está el jugador y donde estará dentro de `lead` s.
+    // Fases (s): warn (avisa y apunta) → extend → hold → retract. Tocarlos: `dmg` y `emp` s sin habilidades.
+    ability2: 'cilia',
+    cilia: { count: 16, rest: 22, width: 5, lashes: 2, reach: 520, interval: 6, firstDelay: 3, lead: 0.7,
+      warn: 0.7, extend: 0.3, hold: 0.6, retract: 0.6, dmg: 8, emp: 2.5, color: '#ff9fc0' },
+  },
+
+  // Superhidra: Hidra enorme de cinco cabezas y melena de cilios mucho más largos.
+  superHidra: {
+    name: 'Superhidra', shape: 'hidra', color: '#e03a78',
+    radius: 62, hp: 1500, speed: 85, accel: 150, turnRate: 80,
+    contactDmg: 35, credits: 150, research: 8, threat: true,
+    ai: 'kiteShooter', keepDistance: [380, 540],
+    weapon: { dmg: 16, interval: 2.4, burst: 5, burstGap: 0.13, projSpeed: 500, range: 860, spread: 5, radius: 7, color: '#ff7aa0' },
+    ability: 'disruptPulse',
+    pulse: { interval: 10, charge: 0.8, count: 4, speed: 380, radius: 11, color: '#9ab8ff', duration: 5 },
+    heads: 5,
+    ability2: 'cilia',
+    cilia: { count: 34, rest: 58, width: 9, lashes: 4, reach: 850, interval: 5, firstDelay: 3, lead: 0.9,
+      warn: 0.8, extend: 0.4, hold: 0.9, retract: 0.8, dmg: 14, emp: 3.5, color: '#ff8ab4' },
   },
 
   vortice: {
@@ -320,7 +342,7 @@ G.data.enemies.dianaEspina = Object.assign({}, G.data.enemies.espina, {
 // pull: aceleración sobre el jugador (px/s²; la Céfiro acelera 750) · ally: arrastre de naves aliadas (px/s).
 G.data.vortexPull = { pull: 900, decay: 0.75, ally: 260 };
 
-G.data.enemyOrder = ['strain', 'strainMega', 'espina', 'cardo', 'hidra', 'vortice', 'lumen', 'marcador', 'arpon',
+G.data.enemyOrder = ['strain', 'strainMega', 'espina', 'cardo', 'hidra', 'superHidra', 'vortice', 'lumen', 'marcador', 'arpon',
   'sembrador', 'parasito', 'egida', 'medula', 'acechador', 'bulbo', 'strainElite', 'matrizEnjambre',
   'matrizArtillera', 'matrizFocal', 'matrizSembradora', 'matrizSimbionte', 'legionario1', 'legionario2'];
 

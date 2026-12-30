@@ -227,7 +227,7 @@ console.log('--- D3: El emisario ---');
   check('Se activa el flag de Asil para el resto del juego', app.progress.data.flags.asil === true);
 }
 
-console.log('--- Misión 10: Hielo para Halcón-3 ---');
+console.log('--- Misión 10: Hielo para el Módulo Kinsa ---');
 {
   const app = newApp(); chain(app, 'm10'); app.progress.data.flags.asil = true; const g = start(app, 'm10'); talk(app);
   g.stopWaves();

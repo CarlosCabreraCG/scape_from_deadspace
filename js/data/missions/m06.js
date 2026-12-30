@@ -70,7 +70,7 @@ G.data.missionDefs.m06 = {
   ],
   dialogues: {
     intro: [
-      ['ofelia', 'Piloto, el Leviatán ha empezado a cargar energía. Calculamos cinco minutos antes de que dispare contra Halcón-3.'],
+      ['ofelia', 'Piloto, el Leviatán ha empezado a cargar energía. Calculamos cinco minutos antes de que dispare contra el Módulo Kinsa.'],
       ['liza', 'Marco y yo vamos con usted, Capitán. Vienen a por su nave: usted avance, nosotros disparamos.'],
       ['okafor', 'Las rocas que rodean su núcleo detienen los cañones, pero no los misiles. Rompe alguna para abrirte un flanco.'],
       ['okafor', 'El núcleo solo se abre cuatro segundos de cada doce. Cada placa que destruyas hará que encaje más daño.'],
@@ -78,7 +78,7 @@ G.data.missionDefs.m06 = {
     ],
     outro: [
       ['sistema', 'Núcleo del Leviatán destruido. Descarga de energía cancelada.'],
-      ['ofelia', 'Lo has conseguido. Halcón-3 sigue en pie... pero esa cosa es solo una de muchas.'],
+      ['ofelia', 'Lo has conseguido. El Módulo Kinsa sigue en pie... pero esa cosa es solo una de muchas.'],
     ],
   },
 };

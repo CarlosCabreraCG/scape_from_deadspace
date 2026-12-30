@@ -252,7 +252,7 @@ console.log('--- D2: Ecos ---');
   check('Recompensa 500', app.result.reward.credits === 500);
 }
 
-console.log('--- Misión 7: Defensa de Halcón-3 ---');
+console.log('--- Misión 7: Defensa del Módulo Kinsa ---');
 {
   const app = newApp(); chainTo(app, 'm06'); let g = prep(app, 'm07');
   const base = g.ally('halcon');
@@ -278,13 +278,13 @@ console.log('--- Misión 7: Defensa de Halcón-3 ---');
   check('Las 8 oleadas se completan', g.spawner.done && g.spawner.total === 8, `t=${(guard / 60).toFixed(0)} s`);
   check('Incluyen 2 Matrices Artilleras', sawArt === 2, `${sawArt}`);
   check('Parte de los enemigos va a por la base', targetBase > 0);
-  check('Hidra y Égida aparecen', ['hidra', 'egida'].every((t) => G.data.waveSets.m07.waves.some((w) => w.groups.some((q) => q.type === t))));
+  check('Hidra, Superhidra y Égida aparecen', ['hidra', 'superHidra', 'egida'].every((t) => G.data.waveSets.m07.waves.some((w) => w.groups.some((q) => q.type === t))));
   finish(app);
   check('Misión 7 cumplida con la base intacta: secundario cobrado', g.state === 'won' && g.sortie.secondaryDone.baseIntacta === true);
   // Fracaso si cae la base.
   leaveWon(app);
   g = prep(app, 'm07'); talk(app); g.ally('halcon').takeDamage(1e9, g); step(app, 3);
-  check('Si cae Halcón-3, misión fallida', g.state === 'failed' && /Halcón-3/.test(g.endReason));
+  check('Si cae el Módulo Kinsa, misión fallida', g.state === 'failed' && /Módulo Kinsa/.test(g.endReason));
   // Secundario perdido si la base baja del 50 %.
   leaveLost(app);
   const app2 = newApp(); chainTo(app2, 'm06'); g = prep(app2, 'm07'); g.ally('halcon').hp = 2000;

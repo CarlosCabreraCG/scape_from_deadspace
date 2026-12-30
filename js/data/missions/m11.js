@@ -47,7 +47,7 @@ G.data.missionDefs.m11 = {
       ['ofelia', 'Otra copia. Esta vez de la mejor que tenemos. Acaba con ella.'],
     ],
     outro: [
-      ['ofelia', 'Behemot abatido. Con esto, el frente de Halcón-3 queda a salvo.'],
+      ['ofelia', 'Behemot abatido. Con esto, el frente del Módulo Kinsa queda a salvo.'],
       ['desconocido', '···  bien hecho, hijo de la luz  ···  aún queda el Espacio Oscuro  ···'],
     ],
   },

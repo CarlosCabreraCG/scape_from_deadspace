@@ -369,9 +369,9 @@ Formato de cada misión: *objetivo principal · objetivos secundarios · enemigo
 - Hay una barra de energía del Leviatán; si se llena, la misión falla.
 - **Recompensa:** 2500 créditos.
 
-**7. Defensa de Halcón‑3**
+**7. Defensa del Módulo Kinsa**
 - **Objetivo:** proteger la base (HP 5000, con torretas aliadas) contra 8 oleadas, incluidas 2 Matrices Artilleras.
-- **Enemigos nuevos:** Hidra y Égida.
+- **Enemigos nuevos:** Hidra (con cilios que bloquean las habilidades al tocarlos), Superhidra y Égida.
 - **Secundario:** que la base termine con más del 50 % de vida.
 - Hay fragmentos de plano (Bastión) en restos dentro del mapa.
 - **Recompensa:** 3000 créditos.
@@ -404,7 +404,7 @@ Formato de cada misión: *objetivo principal · objetivos secundarios · enemigo
 - Asil explica que su pueblo libra **su propia guerra** contra los Incursores del Espacio Oscuro y que le enviaron como emisario.
 - Se desbloquea la **invocación de Asil (C)**, con un tutorial breve.
 
-**10. Hielo para Halcón‑3**
+**10. Hielo para el Módulo Kinsa**
 - **Objetivo:** recoger **20 cubos de hielo**:
   - Se rompen asteroides helados (HP 60) y cada uno suelta de 1 a 3 cubos.
   - Llevar cubos ralentiza un 3 % por cubo, hasta un máximo de 10 cubos a la vez.

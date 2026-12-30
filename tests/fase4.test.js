@@ -56,6 +56,28 @@ check('Carga el pulso (0,6 s) antes de dispararlo', e.ab.charge > 0);
 step(120);
 check('El pulso inhabilita escudo/torreta/vants 5 s', p.status.disabledT > 3.5, `t=${p.status.disabledT.toFixed(1)}`);
 
+console.log('--- Cilios (Hidra y Superhidra) ---');
+for (const [id, dist] of [['hidra', 400], ['superHidra', 700]]) {
+  const C = G.data.enemies[id].cilia, A = G.EnemyAbilities.cilia;
+  const ready = (d, vy = 0) => { p = fresh(); p.hull = p.hullMax = 1e6; p.shield = p.shieldMax = 0; e = freeze(spawn(id, d, 0)); e.ab.t = 99; e.fireCd = 1e9; step(1); e.ab.t = 99; e.ab2.t = 0.01; p.vy = vy; };
+  ready(dist); step(2);
+  check(`${id}: avisa antes de estirarse`, e.ab2.phase === 'warn' && e.ab2.lash.length === C.lashes && p.status.empT === 0);
+  const h0 = p.hull; step(Math.ceil((C.warn + C.extend + 0.1) * 60));
+  check(`${id}: al tocarlo, sin habilidades y con poco daño`, p.emp && h0 - p.hull > 0 && h0 - p.hull <= C.dmg * e.dmgScale + 1e-6, `-${(h0 - p.hull).toFixed(1)}, ${p.status.empT.toFixed(1)} s`);
+  const h1 = p.hull; step(Math.ceil(C.retract * 60) + 5);
+  check(`${id}: un solo golpe por ataque y se recoge`, p.hull === h1 && !e.ab2.phase && e.ab2.lash.length === 0);
+  // Límite de alcance: la punta nunca pasa de `reach` desde su raíz (más la curva y la onda).
+  ready(dist); e.ab = e.ab2; e.ab.phase = 'hold'; e.ab.k = 1; A.choose(e, C, p); p.x -= 5000; A.aim(e, C, p);
+  const o = A.root(e, e.ab2.lash[0].i, C), tip = A.point(e, e.ab2.lash[0], C, 1, 0, o);
+  check(`${id}: tienen un límite de largo`, Math.abs(G.vec.dist(o.x, o.y, tip.x, tip.y) - C.reach) < 1);
+  ready(C.reach + 400); step(60 * 3);
+  check(`${id}: fuera de alcance no ataca`, !e.ab2.phase && !p.emp);
+  // Con el jugador en movimiento, uno va a donde está y otro por delante.
+  ready(dist); step(1); e.ab = e.ab2; p.vx = 0; p.vy = 300; A.aim(e, C, p);
+  const L = e.ab2.lash;
+  check(`${id}: unos cilios apuntan al jugador y otros a donde irá`, L[0].lead === 0 && L[L.length - 1].lead === C.lead && Math.abs(G.util.angleDiff(L[0].aim, L[L.length - 1].aim)) > 0.1);
+}
+
 console.log('--- Vórtice ---');
 p = fresh('umbral'); p.hull = p.hullMax = 1e6;
 e = freeze(spawn('vortice', 480, 0)); e.ab.t = 0.01;

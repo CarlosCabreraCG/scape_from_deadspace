@@ -11,7 +11,7 @@ G.data.speakers = {
   vidal:   { name: 'Dr. Vidal',    color: '#c99bff', face: [' ▄▀▀▀▄▖ ', '▐ ×  ° ▌', '▐  ~~  ▌', ' ▀▄▄▄▄▀ ', ' ▐▓▓▓▓▌ '] },
   icaro:   { name: 'Lanzadera Ícaro', color: '#6fb7ff', face: ['  ▄██▄  ', ' ▐▀▀▀▀▌ ', '▄██████▄', ' ▀▌  ▐▀ ', '  ▀  ▀  '] },
   vega:    { name: 'Piloto Vega', color: '#ffd36b', face: [' ▄▀▀▀▀▄ ', '▐ ◉  ◉ ▌', '▐  ▬▬  ▌', ' ▀▄▄▄▄▀ ', ' ▐▒▒▒▒▌ '] },
-  halcon:  { name: 'Halcón-3',     color: '#9fffb0', face: ['  ▄██▄  ', ' ▐████▌ ', '▐██▀▀██▌', ' ▐████▌ ', '  ▀██▀  '] },
+  halcon:  { name: 'Módulo Kinsa',     color: '#9fffb0', face: ['  ▄██▄  ', ' ▐████▌ ', '▐██▀▀██▌', ' ▐████▌ ', '  ▀██▀  '] },
   asil:    { name: 'Asil', color: '#9fffb0', face: ['  ▄▀▀▄  ', ' ▐◉  ◉▌ ', ' ▐ ▾▾ ▌ ', '  ▀▄▄▀  ', '  ░░░░  '] },
   desconocido: { name: '??? (señal no humana)', color: '#c99bff', face: ['  ░░░░  ', ' ░ ◦◦ ░ ', ' ░  ▽ ░ ', '  ░░░░  ', '   ░░   '] },
   marco:   { name: 'Marco Rosso',   color: '#ffb36b', face: [' ▄▀▀▀▀▄ ', '▐ ■  ■ ▌', '▐  ──  ▌', ' ▀▄▄▄▄▀ ', ' ▐▓▓▓▓▌ '] },

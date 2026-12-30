@@ -58,7 +58,7 @@ G.data.missionDefs.m09 = {
     ],
     outro: [
       ['desconocido', 'Soy Asil. He seguido a estos Incursores durante mucho tiempo. Necesito hablar con vuestro mando.'],
-      ['ofelia', 'Aquí el comandante Ofelia. Llévala a Halcón-3, piloto. Quiero oír lo que tiene que decir.'],
+      ['ofelia', 'Aquí el comandante Ofelia. Llévala al Módulo Kinsa, piloto. Quiero oír lo que tiene que decir.'],
     ],
   },
 };

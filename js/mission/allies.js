@@ -18,7 +18,7 @@ G.data.allyKinds = {
   // Caza de escolta (misión 3): orbita alrededor de otro aliado (`guard`, p. ej. el Obregon) y dispara a los hostiles. Puede morir.
   escort:  { radius: 15, hp: 300, color: '#8fd3ff', follow: { dist: 230, speed: 420 },
     guns: { range: 850, dmg: 7, interval: 0.3, speed: 800, color: '#8fd3ff' } },
-  // Estación con torretas aliadas (Halcón-3): dispara al enemigo más cercano dentro de `range`.
+  // Estación con torretas aliadas (Módulo Kinsa): dispara al enemigo más cercano dentro de `range`.
   base:    { radius: 80, hp: 5000, color: '#9fffb0', guns: { range: 950, dmg: 11, interval: 0.16, speed: 800, color: '#9fffb0' } },
 };
 

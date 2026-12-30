@@ -63,7 +63,7 @@ G.Screens = {};
     layout(app, cam) {
       const W = [], pr = app.progress, d = pr.data, Dm = this.dims(cam);
       W.push(deco((ctx) => {
-        UI.text(ctx, cam.viewW < 900 ? 'HANGAR' : 'HANGAR · ESTACIÓN HALCÓN-3', Dm.m, Dm.titleY, { size: Dm.title, bold: true, color: '#e8f0ff' });
+        UI.text(ctx, cam.viewW < 900 ? 'HANGAR' : 'HANGAR · MÓDULO KINSA', Dm.m, Dm.titleY, { size: Dm.title, bold: true, color: '#e8f0ff' });
         UI.text(ctx, cam.viewW < 900 ? `${pr.creditsText()} CR · ${pr.researchText()} PI` : `CRÉDITOS ${pr.creditsText()}   ·   INVESTIGACIÓN ${pr.researchText()} PI`,
           cam.viewW - Dm.m, Dm.titleY - 4, { size: Dm.money, bold: true, color: '#ffd36b', align: 'right' });
         const stock = Object.keys(d.plans).filter((k) => d.plans[k] > 0).map((k) => `${G.data.planName(k)} ×${d.plans[k]}`);
