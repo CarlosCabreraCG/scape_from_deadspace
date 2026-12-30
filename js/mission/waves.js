@@ -4,6 +4,8 @@
 //   timeout : s máximos antes de pasar a la siguiente aunque queden enemigos (por defecto 45)
 //   clearAt : se da por superada cuando quedan <= clearAt enemigos de la oleada (por defecto 0)
 //   after   : pausa antes de la siguiente (por defecto 4 s)
+// Un grupo con `last: true` sale cuando ya no quedan enemigos de los demás grupos (o al agotarse `timeout`); desde ahí la
+// oleada solo termina al derrotarlo. `say`: diálogo de la misión que suena al salir ese grupo.
 // Opciones de un conjunto fijo: loop (al acabar la lista vuelve a empezar: oleadas sin fin), quiet (sin aviso de
 // "OLEADA n") y maxAlive (no empieza otra oleada mientras queden tantos enemigos suyos en juego).
 // Un conjunto (G.data.waveSets) puede ser una lista fija ({ waves: [...] }) o infinito ({ generator: 'arena' }).
@@ -75,11 +77,21 @@ G.WaveDirector = class {
     this.elapsed += dt;
     for (let i = this.queue.length - 1; i >= 0; i--) {
       const g = this.queue[i];
-      if (this.elapsed >= g.delay) { this.spawnGroup(game, g.type, g.count, this.members); this.queue.splice(i, 1); }
+      if (!g.last && this.elapsed >= g.delay) { this.spawnGroup(game, g.type, g.count, this.members); this.queue.splice(i, 1); }
     }
     const w = this.wave;
-    const alive = this.members.filter((e) => e.alive).length;
-    if (this.queue.length === 0 && (alive <= (w.clearAt || 0) || this.elapsed > (w.timeout || 45))) {
+    let alive = this.members.filter((e) => e.alive).length;
+    const late = this.elapsed > (w.timeout || 45);
+    if (this.queue.length && this.queue.every((g) => g.last) && (alive === 0 || late)) {   // grupo final
+      const out = [];
+      this.queue = this.queue.filter((g) => {
+        if (!this.spawnGroup(game, g.type, g.count, out).length) return true;   // sin sitio: se reintenta
+        if (g.say && game.mission) game.mission.say(g.say);
+        return false;
+      });
+      if (out.length) { this.members = out; this.finale = true; alive = out.length; }
+    }
+    if (this.queue.length === 0 && (alive <= (this.finale ? 0 : w.clearAt || 0) || (late && !this.finale))) {
       this.index++;
       if (this.index >= this.total) {
         this.state = 'done';
@@ -104,7 +116,8 @@ G.WaveDirector = class {
     this.state = 'running';
     this.elapsed = 0;
     this.members = [];
-    this.queue = this.wave.groups.map((g, i) => ({ type: g.type, count: g.count, delay: g.delay !== undefined ? g.delay : i * 1.5 }));
+    this.finale = false;         // ya ha salido el grupo final (`last`)
+    this.queue = this.wave.groups.map((g, i) => ({ type: g.type, count: g.count, last: !!g.last, say: g.say, delay: g.delay !== undefined ? g.delay : i * 1.5 }));
     if (!this.set.quiet) game.toast(`OLEADA ${this.number}${this.total < Infinity ? '/' + this.total : ''}`, '#ff8a6a');
   }
 
@@ -134,7 +147,7 @@ G.WaveDirector = class {
       const e = game.spawnEnemy(type, pt.x + U.rand(-spread, spread), pt.y + U.rand(-spread, spread));
       e.face(p.x, p.y);
       const al = this.allyTarget;
-      if (al && al.alive && Math.random() < this.allyFrac) { e.target = al; e.face(al.x, al.y); }
+      if (al && al.alive && !e.def.legion && Math.random() < this.allyFrac) { e.target = al; e.face(al.x, al.y); }
       list.push(e);
       if (out) out.push(e);
       if (this.set.maxAlive) this.spawned.add(e);

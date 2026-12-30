@@ -110,6 +110,17 @@ console.log('--- Legionarios (DISENO 3.4) ---');
   let near = 0, shots = 0, lastN = g.projectiles.count;
   for (let i = 0; i < 60 * 12; i++) { step(app); if (G.vec.dist(l1.x, l1.y, g.player.x, g.player.y) < 700) near++; if (g.projectiles.count > lastN) shots++; lastN = g.projectiles.count; }
   check('Vástago se mantiene a distancia y dispara', near > 600 && shots > 5, `cerca ${near}/720, disparos ${shots}`);
+  // Velocidad siempre igual a la del jugador y puntería adelantada.
+  { const pl = g.player, top = () => { l1.x = pl.x + 3000; l1.y = pl.y; l1.vx = l1.vy = 0; for (let i = 0; i < 240 && Math.hypot(l1.vx, l1.vy) < pl.topSpeed - 1; i++) { G.AI.kiteShooter(l1, 1 / 60, g); } return Math.hypot(l1.vx, l1.vy); };
+    const seen = [];
+    for (const [mv, mult] of [[280, 1], [420, 1], [420, 0.6]]) { pl.maxSpeed = mv; pl.status.slowT = mult < 1 ? 9 : 0; pl.status.slowMult = mult; step(app, 2); seen.push([top(), mv * mult]); }
+    check('Vástago: siempre a la velocidad del jugador', seen.every(([a, b]) => Math.abs(a - b) < 2), seen.map((s) => s.map((v) => v.toFixed(0)).join('=')).join(' '));
+    pl.status.slowT = 0; g.projectiles.pool.active.length = 0;
+    l1.x = pl.x + 400; l1.y = pl.y; pl.vx = 0; pl.vy = 250; l1.angle = Math.PI;
+    G.AI.shoot(l1, g, l1.def.weapon);
+    const b = g.projectiles.pool.active[g.projectiles.pool.active.length - 1], t = (pl.x - b.x) / b.vx;
+    check('Vástago: dispara a donde estará el jugador', t > 0 && Math.abs((b.y + b.vy * t) - (pl.y + pl.vy * t)) < 25, `error ${Math.abs((b.y + b.vy * t) - (pl.y + pl.vy * t)).toFixed(0)} px`);
+    pl.vy = 0; }
   check('Lleva nombre propio', l1.def.title === 'Legionario I — Vástago');
 
   // Réplica: copia la mejor nave que tenga el jugador.
@@ -274,11 +285,16 @@ console.log('--- Misión 7: Defensa del Módulo Kinsa ---');
   // Recorre las 8 oleadas eliminando a los enemigos al vuelo.
   g.startWaves('m07', { ally: base, frac: 0.45 });
   let sawArt = 0, seenWave = 0, guard = 0, targetBase = 0;   // se limpia cada segundo: aquí se prueba el guion, no el aguante de la base
-  const seen = new Set();
+  const seen = new Set(), vas = new Set(); let mega = 0, vasLate = true, vasBase = false;
   while (g.state === 'playing' && !g.spawner.done && guard++ < 60 * 60 * 12) {
     for (const e of g.enemies) {
       if (e.alive && e.defId === 'matrizArtillera' && !seen.has(e)) { seen.add(e); sawArt++; }
       if (e.alive && e.target === base) targetBase++;
+      if (e.defId === 'strainMega' && !seen.has(e)) { seen.add(e); mega++; }
+      if (e.defId === 'legionario1') {
+        if (!vas.has(e)) { vas.add(e); vasLate = vasLate && g.spawner.index === 7 && g.spawner.queue.length === 0 && !g.enemies.some((o) => o.alive && o.defId === 'superHidra'); }
+        vasBase = vasBase || !!e.target;
+      }
     }
     if (guard % 60 === 0) for (const e of g.enemies) if (e.alive) e.die(g, true);
     step(app);
@@ -286,6 +302,14 @@ console.log('--- Misión 7: Defensa del Módulo Kinsa ---');
   check('Las 8 oleadas se completan', g.spawner.done && g.spawner.total === 8, `t=${(guard / 60).toFixed(0)} s`);
   check('Incluyen 3 Matrices Artilleras', sawArt === 3, `${sawArt}`);
   check('Parte de los enemigos va a por la base', targetBase > 0);
+  check('Hay Mega-strains repartidos por las oleadas', mega >= 8 && mega < 80, `${mega}`);
+  check('Al final, tras los enemigos comunes, salen 2 Vástagos a por el jugador', vas.size === 2 && vasLate && !vasBase);
+  // Mientras quede un Vástago, la misión no termina aunque pase el tiempo de la oleada.
+  { const d = new G.WaveDirector('m07'); d.index = 7; d.t = 0; const keep = g.spawner; g.spawner = d; let n = 0;
+    while (!d.finale && n++ < 60 * 120) { if (n % 60 === 0) for (const e of g.enemies) if (e.alive) e.die(g, true); d.update(1 / 60, g); }
+    d.elapsed = 9999; d.update(1 / 60, g); const waits = d.finale && !d.done;
+    for (const e of d.members) e.die(g, true); d.update(1 / 60, g);
+    check('La oleada final solo acaba al derrotar a los Vástagos', waits && d.done); g.spawner = keep; }
   check('Hidra, Superhidra y Égida aparecen', ['hidra', 'superHidra', 'egida'].every((t) => G.data.waveSets.m07.waves.some((w) => w.groups.some((q) => q.type === t))));
   finish(app);
   check('Misión 7 cumplida con la base intacta: secundario cobrado', g.state === 'won' && g.sortie.secondaryDone.baseIntacta === true);

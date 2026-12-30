@@ -26,6 +26,9 @@ Diseño (solo si hace falta, por sección con Grep): `DISENO.md` §3.
 ## Notas (Mega-strain)
 - `strainMega`: `osc.catchUp` (acelera si el jugador se aleja), `contactSlow`, 4-5 embestidas. Sustituye Strains según `missionDef.megaStrain` (0–1) en `Game.spawnEnemy`. Despierto, no se congela al quedar lejos (`Chunks.relentless`).
 
+## Notas (Vástago)
+- `matchSpeed` (en `kiteShooter`): usa `player.topSpeed/topAccel` en vez de `def.speed`. Dispara con `pattern: [{ lead: 1 }]`. Los legionarios de una oleada nunca toman a un aliado como objetivo.
+
 ## Notas (embestida)
 - `def.osc` (Strain): `G.AI.oscillator` alterna perseguidor (vector perfecto) y precipitador (2-3 embestidas con error de puntería). Por unidad: `e.osc`, `e.mode`, `e.hold` (quieto, lo mueve el guion), `e.noSuicide`, `e.speedMult`. Strains latentes: `e.rock` + `e.emerge(game)`; `game.strains.alert()` despierta a los cercanos.
 

@@ -26,7 +26,7 @@ G.data.codex = {
   matrizFocal: 'Su haz da una vuelta completa cada diez segundos: hay que saltarlo, no huir de él. Cría Lumen y Marcadores.',
   matrizSembradora: 'Deja un rastro de minas a su paso y suelta Sembradores. No la persigas a ciegas: escanea (F) antes.',
   matrizSimbionte: 'Lleva una Égida pegada que reduce a la mitad el daño que recibe. Cría Parásitos y Acechadores.',
-  legionario1: 'Vástago. Una nave "espejo" con la mitad de los medios de la tuya: imitan nuestros cazas, y sus pilotos no existen.',
+  legionario1: 'Vástago. Una nave "espejo" con la mitad de los medios de la tuya: imita nuestros cazas, y su piloto no existe. Vuela siempre tan rápido como tú y dispara a donde vas a estar: cambia de rumbo.',
   legionario2: 'Réplica. Copia la mejor nave que tengas, con sus mejoras, sus armas, sus habilidades y sus vants.',
 };
 

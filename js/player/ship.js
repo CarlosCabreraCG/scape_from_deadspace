@@ -28,6 +28,7 @@ G.PlayerShip = class {
     this.dmgMult = 1 + L.weapons.dmg * up.weapons;       // mejora de Armamento
     this.cdMult = 1 - L.systems.cooldown * up.systems;   // mejora de Sistemas
     this.speedMult = 1;          // calculado a partir de los estados
+    this.topSpeed = this.maxSpeed; this.topAccel = this.accel;   // los de este instante (estados, boost...): los copia el Vástago
 
     this.hullMax = Math.round(def.hull * (1 + L.hull.hp * up.hull));
     this.hull = this.hullMax;
@@ -177,6 +178,7 @@ G.PlayerShip = class {
       let maxV = this.maxSpeed * this.speedMult, acc = this.accel * this.speedMult;
       if (this.boosting) { maxV *= A.speedMult; acc *= A.accelMult; }
       if (this.ramT > 0) { const R = G.data.abilities.ram; maxV *= R.speedMult; acc *= R.accelMult; }
+      this.topSpeed = maxV; this.topAccel = acc;
       const ax = input.axis();
       const n = G.vec.norm(ax.x, ax.y);
       if (n.x !== 0 || n.y !== 0) {

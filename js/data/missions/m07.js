@@ -26,6 +26,7 @@ G.data.maps.m07 = {
 };
 
 // 8 oleadas enormes y casi sin pausa; Artilleras en la 4.ª (1) y la 7.ª (2), Superhidras en la 5.ª (1) y la 8.ª (2).
+// Al caer los enemigos comunes de la 8.ª aparecen dos Vástagos: hay que derrotarlos para terminar.
 // Uno de cada cuatro enemigos va a por la base (allyFrac); el resto, a por el jugador.
 G.data.waveSets.m07 = {
   firstDelay: 8,
@@ -37,12 +38,14 @@ G.data.waveSets.m07 = {
     { groups: [{ type: 'superHidra', count: 1 }, { type: 'egida', count: 2, delay: 3 }, { type: 'strain', count: 26, delay: 5 }, { type: 'cardo', count: 4, delay: 9 }], timeout: 55, after: 5 },
     { groups: [{ type: 'strain', count: 36 }, { type: 'marcador', count: 3, delay: 3 }, { type: 'vortice', count: 3, delay: 4 }, { type: 'espina', count: 10, delay: 5 }], timeout: 45, after: 4 },
     { groups: [{ type: 'matrizArtillera', count: 2 }, { type: 'hidra', count: 3, delay: 6 }, { type: 'egida', count: 2, delay: 8 }, { type: 'cardo', count: 6, delay: 10 }, { type: 'strain', count: 20, delay: 14 }], timeout: 65, after: 6 },
-    { groups: [{ type: 'superHidra', count: 2 }, { type: 'hidra', count: 3, delay: 3 }, { type: 'strain', count: 40, delay: 4 }, { type: 'egida', count: 3, delay: 5 }, { type: 'cardo', count: 6, delay: 8 }, { type: 'espina', count: 8, delay: 12 }], timeout: 80, after: 6 },
+    { groups: [{ type: 'superHidra', count: 2 }, { type: 'hidra', count: 3, delay: 3 }, { type: 'strain', count: 40, delay: 4 }, { type: 'egida', count: 3, delay: 5 }, { type: 'cardo', count: 6, delay: 8 }, { type: 'espina', count: 8, delay: 12 },
+      { type: 'legionario1', count: 2, last: true, say: 'vastagos' }], timeout: 80, after: 6 },
   ],
 };
 
 G.data.missionDefs.m07 = {
   map: 'm07',
+  megaStrain: 0.12,   // más o menos 1 de cada 8 Strains sale como Mega-strain
   steps: [
     { type: 'call', fn: (g) => {
       const q = g.map.poi('base');
@@ -64,6 +67,9 @@ G.data.missionDefs.m07 = {
       ['sistema', 'Nuevos patrones: Hidra (pulso disruptor y cilios) y Égida (escudo de luz). Las Matrices Artilleras traen seis torretas y dejan minas a su paso.'],
       ['okafor', 'Destruye primero las Égidas: sin ellas, todo cae el doble de rápido. Y a las Matrices, solo cuando abren las aberturas.'],
       ['okafor', 'Cuidado con la melena de las Hidras: cuando se ilumina, sus cilios se estiran hacia usted o hacia donde va. Si lo tocan, se queda sin habilidades. Y viene una mucho más grande.'],
+    ],
+    vastagos: [
+      ['ofelia', 'Dos firmas más, y no son criaturas... ¡Vástagos! Se mueven tan rápido como usted y disparan a donde va a estar: no vuele en línea recta.'],
     ],
     outro: [
       ['halcon', 'Última oleada contenida. El Módulo Kinsa sigue en pie.'],

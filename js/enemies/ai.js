@@ -116,7 +116,8 @@ G.AI = {
     }
     // Persecución con ritmo: si el jugador se aleja (dist > far) acelera hasta C.boost veces; si se aleja demasiado, pierde el ritmo.
     const cm = d.chase && p.alive ? G.AI.chaseMult(d.chase, dist - d.keepDistance[1]) : 1;
-    G.AI.steer(e, mx, my, d.speed * e.moveMult * cm, d.accel * Math.max(1, cm), dt);
+    const pl = game.player, speed = d.matchSpeed ? pl.topSpeed : d.speed, accel = d.matchSpeed ? Math.max(d.accel, pl.topAccel) : d.accel;
+    G.AI.steer(e, mx, my, speed * e.moveMult * cm, accel * Math.max(1, cm), dt);
 
     if (p.alive) e.angle = U.turnTowards(e.angle, Math.atan2(dy, dx), d.turnRate * U.DEG * dt);
     G.AI.fireWeapon(e, dt, game, dist, p);

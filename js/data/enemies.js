@@ -296,9 +296,11 @@ G.data.enemies = {
     radius: 13, hp: 1200, speed: 250, accel: 520, turnRate: 360,
     contactDmg: 8, credits: 150, research: 5, threat: true, mini: true,
     ai: 'legion', keepDistance: [300, 460],
+    matchSpeed: true,   // se mueve siempre a la velocidad del jugador (mejoras, boost y ralentizaciones incluidas); `speed` es solo la ficha
     // strains: "misiles" vivos; lanza `count` Strains ya en modo precipitador (máx. `max` vivos a la vez, sin créditos).
     legion: { dodge: true, dodgeEvery: [1.6, 2.8], strains: { interval: 6, first: 3, count: 2, max: 6, range: 900 } },
-    weapon: { dmg: 8, interval: 0.5, projSpeed: 620, range: 760, spread: 3, radius: 4, color: '#ffb59a', twin: true },
+    weapon: { dmg: 8, interval: 0.5, projSpeed: 620, range: 760, spread: 1.5, radius: 4, color: '#ffb59a', twin: true,
+      pattern: [{ lead: 1 }] },   // apunta a donde estará el jugador
   },
   // Réplica: casco, escudo, velocidad, armas, habilidades y vants salen de la mejor nave del jugador (G.Mirror).
   // dmgFactor reduce el daño de sus armas; fire = [s disparando, s de pausa].
