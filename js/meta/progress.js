@@ -185,7 +185,7 @@ G.Progress = class {
   // ---------- Mejoras ----------
   upgradesOf(id) {
     const raw = this.data.upgrades[id];
-    const u = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, swarm: 0, ray: 0, turrets: 0, hive: 0, systems: 0 }, raw);
+    const u = Object.assign({ weapons: 0, cannons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, swarm: 0, ray: 0, turrets: 0, hive: 0, systems: 0 }, raw);
     // Guardados anteriores: en las naves que solo llevan misiles en grupo (Céfiro) su mejora era Arsenal.
     if (raw && raw.swarm === undefined && G.data.upgradeAvailable(id, 'swarm') && !G.data.upgradeAvailable(id, 'arsenal')) u.swarm = raw.arsenal || 0;
     // Guardados antiguos: los misiles y vants extra iban dentro de Sistemas.

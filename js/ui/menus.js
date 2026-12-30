@@ -340,7 +340,7 @@ G.Screens = {};
       const stats = [
         ['Casco', ship.hullMax], ['Escudo', ship.shieldMax ? `${ship.shieldMax} (+${Math.round(ship.shieldRegen * 10) / 10}/s)` : '—'],
         ['Resistencia', `${Math.round(ship.resist * 100)} %`], ['Velocidad', Math.round(ship.maxSpeed)],
-        ['Aceleración', Math.round(ship.accel)], ['Giro', `${def.turnRate}°/s`], def.systems.link ? ['Enlace', `${G.data.weapons.link.count + ship.upgrades.weapons} enemigos`] : ['Cañones', def.cannons],
+        ['Aceleración', Math.round(ship.accel)], ['Giro', `${def.turnRate}°/s`], def.systems.link ? ['Enlace', `${G.data.weapons.link.count + ship.upgrades.weapons} enemigos`] : ['Cañones', ship.cannons],
       ];
       if (ship.missileAmmoMax) stats.push(['Cargas de misil', ship.missileAmmoMax]);
       if (ship.swarmCount) stats.push(['Misiles por ráfaga', ship.swarmCount]);
@@ -378,6 +378,7 @@ G.Screens = {};
       const head = c ? 32 : 46, gap = c ? 4 : 8, top = A.y + head, lines = G.data.upgrades.order.filter((l) => G.data.upgradeAvailable(id, l)), n = lines.length, bh = Math.min(104, Math.floor((A.h - head) / n) - gap);
       const effect = {
         weapons: `Daño ×${ship.dmgMult.toFixed(2)}` + (ship.sys.link ? ` · enlaza ${G.data.weapons.link.count + ship.upgrades.weapons}` : ''),
+        cannons: `Cañones ${ship.cannons}`,
         hull: `Casco ${ship.hullMax} · Resistencia ${Math.round(ship.resist * 100)} %`,
         engines: `Velocidad ${Math.round(ship.maxSpeed)} · Aceleración ${Math.round(ship.accel)}`,
         shield: ship.shieldMax ? `Escudo ${ship.shieldMax} (+${Math.round(ship.shieldRegen * 10) / 10}/s)` : 'sin escudo',

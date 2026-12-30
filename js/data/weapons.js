@@ -126,4 +126,6 @@ G.data.cannonLayouts = {
   1: [{ off: 0, ang: 0 }],
   2: [{ off: -6, ang: 0 }, { off: 6, ang: 0 }],
   3: [{ off: 0, ang: 0 }, { off: -9, ang: -6 }, { off: 9, ang: 6 }],
+  4: [{ off: -4, ang: -1.5 }, { off: 4, ang: 1.5 }, { off: -11, ang: -6 }, { off: 11, ang: 6 }],
+  5: [{ off: 0, ang: 0 }, { off: -6, ang: -3 }, { off: 6, ang: 3 }, { off: -12, ang: -7 }, { off: 12, ang: 7 }],
 };

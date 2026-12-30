@@ -114,6 +114,16 @@ check('El Bastión lanza guiado y grupo a la vez gastando una sola carga', game.
   `misiles=${game.missiles.count} cargas=${p.missileAmmo}/${p.missileAmmoMax}`);
 const b2 = new G.PlayerShip('bastion', 0, 0, { swarm: 2 });
 check('Cada tipo se mejora por separado', b2.swarmCount === 6 && b2.swarmAoe === 1.5 && b2.missileAoe === 1 && b2.missileAmmoMax === 8);
+p = fresh('centinela'); aim(0, -500);
+check('Centinela: 200 de casco, 260 de velocidad y 3 cañones', p.hullMax === 200 && p.maxSpeed === 260 && p.cannons === 3);
+press('Space'); keys.add('Space'); step(1); keys.delete('Space');
+check('Centinela lanza guiado y grupo a la vez gastando una carga', game.missiles.count === 1 + p.swarmCount && p.missileAmmo === p.missileAmmoMax - 1, `misiles=${game.missiles.count}`);
+for (const [lvl, n] of [[0, 3], [1, 4], [2, 5], [3, 5]]) {
+  p = fresh('centinela'); const s5 = new G.PlayerShip('centinela', p.x, p.y, { cannons: lvl }), n0 = game.projectiles.count;
+  G.PlayerWeapons.fireCannons(s5, game);
+  check(`Cañones nivel ${lvl}: ${n} disparos`, s5.cannons === n && game.projectiles.count - n0 === n);
+}
+check('Solo el Centinela tiene la línea Cañones, de 2 niveles', G.data.shipOrder.filter((id) => G.data.upgradeAvailable(id, 'cannons')).join() === 'centinela' && G.data.upgradeMax('cannons') === 2);
 p = fresh('umbral'); aim(0, -500);
 const rayT = still(game.spawnEnemy('strain', p.x, p.y - 500)), mid = still(game.spawnEnemy('strain', p.x + 12, p.y - 250)),
   out = still(game.spawnEnemy('strain', p.x + 120, p.y - 250));

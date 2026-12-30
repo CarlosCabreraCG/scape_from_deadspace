@@ -9,6 +9,7 @@
 //   turret: { perArsenal: n } suma n torretas por nivel de Arsenal · missileAmmo: munición propia · outline: silueta propia
 //   missiles: true | { wave, ammo, perUp, volleyUp } (wave = ráfaga en onda sin guiado; volleyUp = hasta 3 misiles guiados por disparo según Arsenal)
 //   dash: ... | { charges, boost } (boost = s de boost de velocidad al usarlo) · cannon (fuera de systems): { dmg, range } multiplicadores de los cañones
+//   cannonsMax (fuera de systems): cañones a los que se llega con la línea de mejora 'cannons' (+1 por nivel)
 //   repairBot: true (los vants no son un sistema: toda nave tiene su slot, G.data.droneTypes) · dash: true | { charges } (mini-impulso con cargas, tecla de boost; `charges` sustituye las de abilities.dash)
 G.data = G.data || {};
 
@@ -28,9 +29,9 @@ G.data.ships = {
   cefiro:    { name: 'Céfiro',    hull: 85,  shield: 30,  shieldRegen: 8,  resist: 0.00, maxSpeed: 360, accel: 750, turnRate: 720, cannons: 2, color: '#ffe38f',
                systems: { dash: { charges: 6, boost: 1.2 }, swarm: { ammo: 6, perUp: 3 } }, cannon: { dmg: 1.3, range: 1.4 }, price: 2500, research: 25, unlock: { mission: 'm02' }, upgradeBase: 400, researchBase: 8,
                desc: 'La más rápida. Cada mini-impulso da un golpe de velocidad; ráfagas de misiles en grupo y cañones de mayor alcance y daño.' },
-  centinela: { name: 'Centinela', hull: 170, shield: 60,  shieldRegen: 6,  resist: 0.15, maxSpeed: 230, accel: 380, turnRate: 360, cannons: 2, color: '#ffb08f',
-               systems: { turret: true, missiles: true, dash: { charges: 4 } }, price: 3500, research: 45, unlock: { mission: 'm03' }, upgradeBase: 550, researchBase: 10,
-               desc: 'Blindada y lenta. Dos cañones, misiles y una torreta automática que cubre los flancos.' },
+  centinela: { name: 'Centinela', hull: 200, shield: 60,  shieldRegen: 6,  resist: 0.15, maxSpeed: 260, accel: 380, turnRate: 360, cannons: 3, cannonsMax: 5, color: '#ffb08f',
+               systems: { turret: true, missiles: true, swarm: true, dash: { charges: 4 } }, price: 3500, research: 45, unlock: { mission: 'm03' }, upgradeBase: 550, researchBase: 10,
+               desc: 'Blindada. Tres cañones ampliables a cinco, misiles guiados y en grupo, y una torreta automática que cubre los flancos.' },
   umbral:    { name: 'Umbral',    hull: 110, shield: 40,  shieldRegen: 8,  resist: 0.05, maxSpeed: 300, accel: 560, turnRate: 600, cannons: 2, color: '#c99bff',
                systems: { ray: true, teleport: true, boost: { duration: 1.5 }, dash: { charges: 4 } }, price: 4000, research: 60, unlock: { mission: 'm03' }, upgradeBase: 600, researchBase: 12,
                desc: 'Prototipo con salto corto y un rayo instantáneo de partículas Axion.' },

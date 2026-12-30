@@ -91,7 +91,7 @@ vigia.price = 0
 
 # lanza   hull=110 shield=30  shieldRegen=6  resist=0.05 maxSpeed=290 accel=520 turnRate=540 cannons=2  systems: misiles          price=1500  (desbloq: m01)
 # cefiro  hull=85  shield=30  shieldRegen=8  resist=0.00 maxSpeed=360 accel=750 turnRate=720 cannons=2  systems: boost 2.5 s     price=2500  (desbloq: m02)
-# centinela hull=170 shield=60 shieldRegen=6 resist=0.15 maxSpeed=230 accel=380 turnRate=360 cannons=2  systems: torreta         price=3500  (desbloq: m03)
+# centinela hull=200 shield=60 shieldRegen=6 resist=0.15 maxSpeed=260 accel=380 turnRate=360 cannons=3 (mejorable a 5)  systems: torreta+misiles guiados+en grupo         price=3500  (desbloq: m03)
 # umbral  hull=110 shield=40  shieldRegen=8  resist=0.05 maxSpeed=300 accel=560 turnRate=600 cannons=2  systems: teleport+boost 1.5 s price=4000 (desbloq: m03)
 # colmena hull=140 shield=50  shieldRegen=7  resist=0.10 maxSpeed=260 accel=460 turnRate=450 cannons=1  systems: 4 vants+bot     price=5500  (3 fragmentos)
 # bastion hull=230 shield=80  shieldRegen=8  resist=0.25 maxSpeed=220 accel=360 turnRate=360 cannons=3  systems: misiles+escudo Q+bot price=7500 (3 fragmentos)

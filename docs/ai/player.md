@@ -16,7 +16,8 @@ Pregunta antes de mirar: `js/game.js` (bucle `update`), `js/world/projectiles.js
 Ya no son un sistema de nave: `new G.PlayerShip(..., loadout)` los crea si hay `loadout` (ver `docs/ai/planos.md`).
 
 ## Misiles, rayo y Colmena
-- `sys.missiles` (guiado, línea `arsenal`) y `sys.swarm` (en grupo, línea `swarm`): cargas compartidas; con ambos (Bastión) cada disparo lanza los dos.
+- `sys.missiles` (guiado, línea `arsenal`) y `sys.swarm` (en grupo, línea `swarm`): cargas compartidas; con ambos (Bastión, Centinela) cada disparo lanza los dos.
+- `def.cannonsMax` (Centinela: 3 → 5) activa la línea `cannons` (+1 cañón por nivel, `ship.cannons`); disposiciones en `cannonLayouts` (1 a 5).
 - `sys.ray` (Umbral, línea `ray`): `PlayerWeapons.updateRay`, datos en `weapons.ray`. Los legionarios no lo copian.
 - Colmena: `turret: { base: 2, upgrade: 1 }` (línea `turrets`) y `hive` (línea `hive`, `ship.hiveBonus`, reposición de vants ×0,5).
 - Las líneas de cada nave: `G.data.upgradeAvailable`; tope `upgradeMax`; nombre `upgradeText`.

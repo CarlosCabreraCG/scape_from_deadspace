@@ -7,9 +7,10 @@ G.data = G.data || {};
 G.data.upgrades = {
   maxLevel: 3,
   costMult: [1, 2, 3.5, 5],   // coste del nivel 1, 2, 3 (y 4, en las líneas con `max`) = base de la nave × esto
-  order: ['weapons', 'hull', 'shield', 'engines', 'arsenal', 'swarm', 'ray', 'turrets', 'hive', 'systems'],
+  order: ['weapons', 'cannons', 'hull', 'shield', 'engines', 'arsenal', 'swarm', 'ray', 'turrets', 'hive', 'systems'],
   lines: {
     weapons: { name: 'Armamento', desc: '+15 % de daño en todas las armas por nivel.', dmg: 0.15, pay: { credits: 1, research: 1 } },
+    cannons: { name: 'Cañones',   desc: '+1 cañón por nivel.', max: 2, pay: { credits: 1, research: 1 } },
     hull:    { name: 'Casco',     desc: '+15 % de casco y +3 % de resistencia por nivel.', hp: 0.15, resist: 0.03, pay: { credits: 1, research: 0 } },
     shield:  { name: 'Escudo',    desc: '+20 % de escudo y +15 % de regeneración por nivel.', hp: 0.20, regen: 0.15, pay: { credits: 1, research: 1 } },
     engines: { name: 'Motores',   desc: '+7 % de velocidad máxima y +10 % de aceleración por nivel.', speed: 0.07, accel: 0.10, pay: { credits: 1, research: 1 } },
@@ -26,6 +27,7 @@ G.data.upgrades = {
 G.data.upgradeAvailable = function (shipId, line) {
   const s = G.data.ships[shipId], sys = s.systems;
   if (line === 'shield') return s.shield > 0;
+  if (line === 'cannons') return (s.cannonsMax || 0) > s.cannons;
   if (line === 'arsenal') return !!sys.missiles || !!(sys.turret && sys.turret.perArsenal);
   if (line === 'swarm') return !!sys.swarm;
   if (line === 'ray') return !!sys.ray;

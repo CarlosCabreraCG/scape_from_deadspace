@@ -4,7 +4,7 @@ G.PlayerShip = class {
   // upgrades: niveles comprados { weapons, hull, engines, systems } (DISENO.md 2.4). Opcional.
   constructor(shipId, x = 0, y = 0, upgrades = null, loadout = null) {
     const def = G.data.ships[shipId], C = G.data.shipCommon, L = G.data.upgrades.lines;
-    const up = Object.assign({ weapons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, swarm: 0, ray: 0, turrets: 0, hive: 0, systems: 0 }, upgrades);
+    const up = Object.assign({ weapons: 0, cannons: 0, hull: 0, shield: 0, engines: 0, arsenal: 0, swarm: 0, ray: 0, turrets: 0, hive: 0, systems: 0 }, upgrades);
     this.upgrades = up;
     this.id = shipId;
     this.def = def;
@@ -23,7 +23,7 @@ G.PlayerShip = class {
     this.maxSpeed = def.maxSpeed * (1 + L.engines.speed * up.engines);
     this.accel = def.accel * (1 + L.engines.accel * up.engines);
     this.turnRate = def.turnRate * G.util.DEG;
-    this.cannons = def.cannons;
+    this.cannons = Math.min(def.cannonsMax || def.cannons, def.cannons + up.cannons);
     this.resist = Math.min(0.75, def.resist + L.hull.resist * up.hull);
     this.dmgMult = 1 + L.weapons.dmg * up.weapons;       // mejora de Armamento
     this.cdMult = 1 - L.systems.cooldown * up.systems;   // mejora de Sistemas
