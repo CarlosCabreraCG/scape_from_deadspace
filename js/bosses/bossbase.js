@@ -7,6 +7,8 @@
 //   · torreta (role 'turret') : enemigos menores (IA de torreta) pegados al casco.
 //   · caparazón (role 'shell'): anillo de rocas destruibles alrededor de cada núcleo (def.boss.shell.count); no vuelven.
 //     Detiene balas y rayo; los misiles lo atraviesan (def.missileThrough).
+//   · anillos (role 'orbit')  : capas de rocas que giran alrededor de todo el cuerpo (def.boss.orbit, Leviatán) y vuelven
+//     a formarse a los `regen` s de romperse.
 // El cuerpo (def.noHit) no recibe disparos: los proyectiles lo atraviesan y llegan a las partes.
 //
 // Reglas del núcleo (def.boss.coreRule):
@@ -22,7 +24,7 @@
 G.Boss = {
   init(e, game) {
     e.bs = {
-      phase: 1, rate: 1, t: 0, open: false, cycleT: 0, timers: {}, parts: [], kids: [], vortices: [],
+      phase: 1, rate: 1, t: 0, open: false, cycleT: 0, timers: {}, parts: [], kids: [], army: [], vortices: [],
       beam: { state: 'idle', t: 0, base: 0, cur: 0 }, charge: { state: 'idle', t: 0, dx: 1, dy: 0, hit: false },
       scream: { state: 'idle', t: 0 },
     };
@@ -49,6 +51,43 @@ G.Boss = {
       k.radius = radius;
       core.unit.shells.push(k);
     }
+  },
+
+  // Anillos de rocas que giran alrededor del cuerpo. Se crean en el primer paso, cuando la misión ya ha puesto sus `bossOpts`.
+  updateOrbit(e, game, O) {
+    const bs = e.bs;
+    if (!bs.orbit) {
+      bs.orbit = [];
+      for (const L of O.layers) {
+        for (let i = 0; i < L.count; i++) {
+          const rec = { cfg: { type: O.type, role: 'orbit', dx: 0, dy: 0 }, L, a: (i / L.count) * Math.PI * 2, unit: null, deadAt: null };
+          bs.orbit.push(rec); bs.parts.push(rec);
+          this.spawnRock(e, game, rec);
+        }
+      }
+    }
+    for (const r of bs.orbit) {
+      if (r.unit.alive) { this.placeRock(e, r); continue; }
+      if (r.deadAt === null) r.deadAt = game.time;
+      if (game.time - r.deadAt < O.regen) continue;
+      this.spawnRock(e, game, r);
+      game.particles.emit(r.unit.x, r.unit.y, 0, 0, 0.4, r.unit.radius, e.def.color, 'ring', 0);
+    }
+  },
+
+  spawnRock(e, game, r) {
+    const k = this.spawnPart(e, game, r.cfg, r);
+    k.radius = r.L.dist * Math.sin(Math.PI / r.L.count) - 2;   // casi tocándose
+    this.placeRock(e, r);
+    const c = Math.cos(e.angle), s = Math.sin(e.angle);
+    k.x = k.prevX = e.x + k.offX * c - k.offY * s; k.y = k.prevY = e.y + k.offX * s + k.offY * c;
+  },
+
+  // El ángulo es del mundo: el anillo no gira con el cuerpo.
+  placeRock(e, r) {
+    const a = r.a + r.L.spin * G.util.DEG * e.bs.t - e.angle;
+    r.unit.offX = Math.cos(a) * r.L.dist; r.unit.offY = Math.sin(a) * r.L.dist;
+    r.unit.angle = r.a * 3 + e.bs.t * 0.3;
   },
 
   // ¿El mismo tramo (o punto) que toca el núcleo toca antes su caparazón? Evita que un impacto se cuele a través.
@@ -84,7 +123,7 @@ G.Boss = {
     for (const r of cores) { max += r.unit.maxHp; if (r.unit.alive) hp += Math.max(0, r.unit.hp); }
     e.maxHp = max; e.hp = hp;
     if (!this.live(e, 'core').length) {
-      for (const k of bs.kids.concat(bs.vortices)) if (k.alive) k.die(game, false);
+      for (const k of bs.kids.concat(bs.army, bs.vortices)) if (k.alive) k.die(game, false);
       game.camera.shake(1);
       game.toast(`¡${e.def.name} destruido!`, '#9fffb0');
       e.die(game, true);
@@ -103,6 +142,7 @@ G.Boss = {
     }
 
     this.updateCores(e, dt, game, B);
+    if (B.orbit) this.updateOrbit(e, game, B.orbit);
 
     this.move(e, dt, game, B);
     if (B.passive || !p.alive) return;
@@ -214,6 +254,28 @@ G.Boss = {
         k.speed = 220;
         if (e.tag) k.tag = e.tag + 'Cria';
         bs.kids.push(k);
+      }
+    }
+
+    // Ejército: columnas de Strains y Strains de élite que salen en formación por los dos costados.
+    const Ar = B.army;
+    if (Ar && this.due(e, 'army', Ar.every, dt, Ar.first)) {
+      bs.army = bs.army.filter((k) => k.alive);
+      const c = Math.cos(e.angle), s = Math.sin(e.angle), room = Ar.max - bs.army.length;
+      let i = 0;
+      for (const u of Ar.units) {
+        for (let j = 0; j < u.count && i < room; j++, i++) {
+          const side = i % 2 ? 1 : -1, slot = i >> 1, lx = (slot % 5 - 2) * 48, ly = side * (e.radius * 0.8 + Math.floor(slot / 5) * 48);
+          const k = game.spawnEnemy(u.type, e.x + lx * c - ly * s, e.y + lx * s + ly * c);
+          k.heading = k.angle = e.angle + side * Math.PI / 4;
+          k.speed = 220; k.credits = 0; k.research = 0;
+          if (e.tag) k.tag = e.tag + 'Cria';
+          bs.army.push(k);
+        }
+      }
+      if (i) {
+        game.toast(`¡${e.def.name} despliega su ejército!`, '#ff4fd8'); G.Audio.play('alarm', 1);
+        game.particles.emit(e.x, e.y, 0, 0, 0.6, e.radius * 1.5, '#ff4fd8', 'ring', 0);
       }
     }
 

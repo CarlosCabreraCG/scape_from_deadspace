@@ -15,6 +15,7 @@ G.data.codex = {
   arpon:     'Cazador rápido: se te echa encima, te fija con un rayo guía que pasa de amarillo a rojo en un suspiro y te atrae. Rompe la línea de visión o salta.',
   sembrador: 'Deja minas explosivas, EMP, gravitatorias o de esporas. Se ven de cerca o con el escaneo.',
   parasito:  'Se adhiere al casco, ralentiza y corroe. Se suelta con boost, salto o escudo activo, o con la torreta y los vants.',
+  megaParasito: 'Muerde los circuitos de disparo: cañones, misiles y rayo quedan mudos 1,5 s, una y otra vez. Hacen falta tres impulsos, con dos segundos entre cada uno, para arrancárselo. La torreta y los vants también lo alcanzan.',
   egida:     'Protege con un escudo de luz a los aliados cercanos: reciben la mitad de daño. Prioritario.',
   medula:    'Cura a los aliados cercanos y huye de ti.',
   acechador: 'Invisible salvo de muy cerca o escaneado. Ataca por la espalda y se retira.',

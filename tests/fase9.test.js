@@ -55,20 +55,32 @@ console.log('--- Asil (invocación con C) ---');
   const hull0 = 100; g.player.hullMax = hull0; g.player.hull = hull0;
   press(app, 'KeyC');
   const A = g.asil;
-  check('C invoca a Asil: 40 s en el mapa', A.present && Math.abs(A.t - 40) < 0.2 && g.ally('asil'));
+  check('C invoca a Asil: solo unos segundos en el mapa', A.present && A.t <= 10 && Math.abs(A.t - G.data.asil.duration) < 0.2 && g.ally('asil'));
   press(app, 'KeyC');
   check('No se puede invocar dos veces', g.allies.filter((a) => a.kind === 'asil').length === 1);
   step(app, 60 * 5);
   const asil = g.ally('asil');
   check('Asil acompaña al jugador', asil && G.vec.dist(asil.x, asil.y, g.player.x, g.player.y) < 600);
 
-  // Lanza de luz: perfora a todos los enemigos de su línea (35 de daño).
+  // Ondas en área y rayos.
+  A.t = 1000;
   const px = asil.x, py = asil.y;
   const foes = [0, 1, 2].map((i) => { const e = g.spawnEnemy('cardo', px + 420 + i * 50, py); e.awake = true; e.vx = e.vy = 0; e.moveMult = 0; return e; });
   const hp0 = foes.map((e) => e.hp);
   let guard = 0; while (guard++ < 60 && foes.every((e) => e.hp === hp0[foes.indexOf(e)])) { for (const e of foes) { e.x = px + 420 + foes.indexOf(e) * 50; e.y = py; e.vx = e.vy = 0; } step(app); }
   step(app, 40);
-  check('La lanza de luz hace daño a los enemigos', foes.some((e, i) => e.hp < hp0[i] || !e.alive));
+  step(app, 60);
+  check('Ondas y rayos destruyen a los tres enemigos en menos de 3 s', foes.every((e) => !e.alive), foes.map((e, i) => `${hp0[i].toFixed(0)}→${e.hp.toFixed(0)}`).join(' '));
+  {
+    const K = G.data.allyKinds.asil, ring = [];
+    g.enemies.length = 0; asil.novas.length = 0; asil.novaCd = 0; asil.rayCd = 0; asil.rayTargets = [];
+    for (let i = 0; i < 12; i++) { const e = g.spawnEnemy('superHidra', asil.x + Math.cos(i) * 400, asil.y + Math.sin(i) * 400); e.hp = e.maxHp = 1e6; ring.push(e); }
+    step(app, 40);
+    const lost = ring.map((e) => 1e6 - e.hp);
+    check('La onda alcanza a todos los de su radio', lost.every((d) => d >= K.nova.dmg * 0.99));
+    check('Lanza varios rayos a la vez', asil.rayTargets.length === K.rays.count && lost.filter((d) => d > K.nova.dmg * 1.5).length >= K.rays.count);
+    g.enemies.length = 0; asil.novas.length = 0; asil.rayTargets = [];
+  }
   const lance = (() => { const b = g.projectiles.spawn(0, 0, 0, 10, 35, 100, 7, '#fff', G.TEAM_PLAYER, 60); b.pierce = true; return b; })();
   check('Los proyectiles perforantes existen (pierce)', lance.pierce === true);
   g.projectiles.pool.active.length = 0;
@@ -91,15 +103,17 @@ console.log('--- Asil (invocación con C) ---');
 
   // Señuelo: ~30 % de los enemigos la toman como objetivo.
   g.enemies.length = 0;
+  const KA = G.data.allyKinds.asil, dmgA = KA.nova.dmg, dpsA = KA.rays.dps; KA.nova.dmg = KA.rays.dps = 0;   // que no los mate durante la medida
   for (let i = 0; i < 200; i++) { const e = g.spawnEnemy('strain', g.player.x + 300 + (i % 20) * 30, g.player.y + 200 + Math.floor(i / 20) * 30); e.awake = true; }
   step(app, 100);
   const frac = g.enemies.filter((e) => e.target === g.ally('asil')).length / Math.max(1, g.enemies.length);   // los kamikazes que chocan ya no cuentan
   check('El 30 % de los enemigos la toma como señuelo', frac > 0.2 && frac < 0.4, `${(frac * 100).toFixed(0)} %`);
 
+  KA.nova.dmg = dmgA; KA.rays.dps = dpsA;
   // Fin del tiempo: se marcha y entra en enfriamiento de 90 s.
   g.enemies.length = 0;
   A.t = 0.05; step(app, 5);
-  check('A los 40 s se marcha y el enfriamiento es de 90 s', !A.present && Math.abs(A.cd - 90) < 1);
+  check('Al acabar su tiempo se marcha y el enfriamiento es de 90 s', !A.present && Math.abs(A.cd - 90) < 1);
   press(app, 'KeyC');
   check('No se puede invocar en enfriamiento', !A.present);
   A.cd = 0; press(app, 'KeyC');
@@ -238,8 +252,11 @@ console.log('--- Misión 10: Hielo para el Módulo Kinsa ---');
   check('A los 20 cubos termina la entrega', g.delivered.hielo === 20 && g.mission.cur.def.type !== 'deliver');
   talk(app);
   g.inventory.hielo = 10; step(app, 5); tp(app, col.x, col.y, 3);
-  check('Hay 45 s para el secundario: 30 cubos en total', g.delivered.hielo === 30 && g.sortie.secondaryDone.treinta === true);
-  step(app, 60 * 46); finish(app);
+  check('Durante el asalto final aún se puede cumplir el secundario: 30 cubos', g.delivered.hielo === 30 && g.sortie.secondaryDone.treinta === true);
+  check('El asalto final tiene punto de control y recuerda lo entregado', g.spawner.setId === 'm10final' && g.mission.checkpoint.delivered.hielo === 20);
+  let n = 0; while (!g.spawner.done && g.state === 'playing' && n++ < 60 * 400) { step(app); if (n % 20 === 0) for (const e of g.enemies) if (e.alive && !e.parent) e.die(g, true); }
+  check('Lo cierra una Réplica', g.killsByType.legionario2 === 1);
+  finish(app);
   check('Misión 10 cumplida', g.state === 'won');
   step(app, 80); press(app, 'Enter');
   check('Recompensa 3500 (+600 del secundario)', app.result.reward.credits === 3500);

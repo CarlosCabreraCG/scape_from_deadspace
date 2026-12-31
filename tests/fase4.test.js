@@ -183,6 +183,26 @@ check('Adherido a la Centinela…', e.attached);
 step(60 * 2);
 check('…la torreta lo elimina', !e.alive);
 
+console.log('--- Megaparásito ---');
+p = fresh('cefiro'); p.hull = p.hullMax = 1e6; p.shieldMax = p.shield = 0;
+e = spawn('megaParasito', 60, 0); step(20);
+check('Se adhiere y bloquea los disparadores 1,5 s', e.attached && p.jammed && p.status.jamT > 1 && p.status.jamT <= 1.5);
+{
+  const shots = () => game.projectiles.pool.active.filter((q) => q.team === G.TEAM_PLAYER).length;
+  input.mouse.worldX = p.x + 500; input.mouse.worldY = p.y; mouse[0] = true;
+  game.projectiles.pool.active.length = 0; step(10);
+  check('Con los disparadores bloqueados no sale ningún disparo', p.jammed && shots() === 0);
+  let g0 = 0; while (p.jammed && g0++ < 120) step(1);
+  step(20); check('Pasados 1,5 s vuelve a disparar', !p.jammed && shots() > 0);
+  g0 = 0; while (!p.jammed && g0++ < 240) step(1);
+  check('Mientras siga pegado, vuelve a bloquearlos', p.jammed); mouse[0] = false;
+  p.dashCharges = 6;
+  press('ShiftLeft'); step(1); check('Primer impulso: aflojado 1/3', e.attached && e.shakes === 1);
+  step(60); press('ShiftLeft'); step(1); check('Un impulso antes de 2 s no cuenta', e.attached && e.shakes === 1);
+  step(65); press('ShiftLeft'); step(1); check('Segundo impulso', e.attached && e.shakes === 2);
+  step(125); p.dashCharges = 6; press('ShiftLeft'); step(1); check('El tercero lo arranca', !e.attached && p.mega === null);
+}
+
 console.log('--- Égida y Médula ---');
 p = fresh();
 const g1 = freeze(spawn('egida', 500, 0)), al = freeze(spawn('espina', 560, 0));

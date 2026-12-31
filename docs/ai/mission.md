@@ -32,6 +32,8 @@ Pregunta antes de mirar: `js/game.js`, `js/app.js`, `js/enemies/`, `docs`/`DISEN
 
 ## Notas (Fase 9)
 - Pasos: `scanTerminal`, `deliver`, `asilMode`, `asilCall`, `ensureBoss` (jefe + flota + oscuridad con punto de control), `waitBoss`. Definición de misión: `asil: 'always'|'locked'`, `dark: true`.
+- Asil (`allyKinds.asil`): `nova` (ondas en área) y `rays` (rayos continuos); se queda `G.data.asil.duration` s. En modo `always` su daño baja a `alwaysPower`. Cualquier aliado admite `stay` (s) y `stayMsg` para marcharse solo.
+- `m10`: guarniciones (`m10Guard`), oleadas sin fin `m10` / `m10b` (desde 10 cubos) y asalto `m10final`. El punto de control guarda `game.delivered`.
 - Aliados: `asil`, `wing`. Misiones del Acto III/IV en `act3.js` y `act4.js` (+ la Supervivencia `sv`).
 
 

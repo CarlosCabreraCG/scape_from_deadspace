@@ -174,6 +174,17 @@ G.data.enemies = {
     attach: { dps: 3, slow: 0.15, minMult: 0.4, detachCooldown: 1 },
   },
 
+  // Megaparásito: además de roer, bloquea los disparadores (cañones, misiles y rayo) `jam.duration` s al adherirse y cada
+  // `jam.every` s mientras siga pegado (reloj común: varios a la vez no lo encadenan). No se suelta a la primera: hacen falta
+  // `shakes` impulsos (dash, boost, salto...) separados al menos `shakeGap` s; los que lleguen antes no cuentan.
+  megaParasito: {
+    name: 'Megaparásito', shape: 'parasito', color: '#ff5ad0',
+    radius: 13, hp: 90, speed: 320, accel: 900, turnRate: 220,
+    contactDmg: 0, credits: 15, research: 1, threat: true,
+    ai: 'chaser', trail: true,
+    attach: { dps: 5, slow: 0.1, minMult: 0.4, detachCooldown: 4, shakes: 3, shakeGap: 2, jam: { duration: 1.5, every: 3.5 } },
+  },
+
   egida: {
     name: 'Égida', shape: 'egida', color: '#6fb7ff',
     radius: 32, hp: 90, speed: 120, accel: 240, turnRate: 150,
@@ -368,7 +379,7 @@ G.data.enemies.dianaEspina = Object.assign({}, G.data.enemies.espina, {
 G.data.vortexPull = { pull: 900, decay: 0.75, ally: 260 };
 
 G.data.enemyOrder = ['strain', 'strainMega', 'espina', 'cardo', 'hidra', 'superHidra', 'vortice', 'lumen', 'marcador', 'arpon',
-  'sembrador', 'parasito', 'egida', 'medula', 'acechador', 'cirial', 'strainElite', 'matrizEnjambre',
+  'sembrador', 'parasito', 'megaParasito', 'egida', 'medula', 'acechador', 'cirial', 'strainElite', 'matrizEnjambre',
   'matrizArtillera', 'matrizFocal', 'matrizSembradora', 'matrizSimbionte', 'legionario1', 'legionario2'];
 
 // Minas del Sembrador (DISENO.md 3.1).

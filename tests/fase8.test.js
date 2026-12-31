@@ -105,6 +105,7 @@ console.log('--- Leviatán: 3 fases y ataques ---');
   godMode(g);
   step(app, 60 * 25);
   check('Lanza oleadas de Strains por los costados (tope 24)', b.bs.kids.length > 0 && b.bs.kids.filter((k) => k.alive).length <= 24);
+  check('Despliega un ejército de Strains y Strains de élite', b.bs.army.length > 20 && g.enemies.some((e) => e.defId === 'strainElite') && b.bs.army.filter((k) => k.alive).length <= b.def.boss.army.max);
   check('Lanza lluvia de esporas lentas', g.projectiles.pool.active.some((q) => q.style === 'spore') || b.bs.timers.spores > 0);
   check('En la fase 1 no libera Vórtices', !g.enemies.some((e) => e.defId === 'vortice'));
 
@@ -238,6 +239,27 @@ console.log('--- Misión 6: Contra el reloj ---');
   check('Punto de control al empezar la carrera', g.mission.checkpoint && g.mission.steps[g.mission.checkpoint.index].enemy === 'leviatan');
 }
 
+// ------------------------------------------------------------------ Anillos de rocas
+console.log('--- Leviatán: dos capas de rocas que se regeneran ---');
+{
+  const { app, g } = sim();
+  const b = g.spawnEnemy('leviatan', g.player.x + 1200, g.player.y), O = b.def.boss.orbit;
+  step(app, 3);
+  const rocks = parts(b, 'orbit');
+  check('Dos capas de rocas alrededor del cuerpo', O.layers.length === 2 && rocks.length === O.layers[0].count + O.layers[1].count && rocks.every((r) => r.unit.alive));
+  check('Cada capa a su distancia, por fuera del cuerpo', rocks.every((r) => Math.abs(G.vec.dist(r.unit.x, r.unit.y, b.x, b.y) - r.L.dist) < 5 && r.L.dist - r.unit.radius > b.radius));
+  const ang = () => Math.atan2(rocks[0].unit.y - b.y, rocks[0].unit.x - b.x), a0 = ang();
+  step(app, 60);
+  const turn = (ang() - a0) / G.util.DEG;
+  check('Los anillos giran', Math.abs(turn - O.layers[0].spin) < 1, `${turn.toFixed(1)}°/s`);
+  const u = rocks[0].unit; u.die(g, true); step(app, 60 * (O.regen - 2));
+  check('Una roca rota deja hueco', !rocks[0].unit.alive);
+  step(app, 60 * 3);
+  check('Y vuelve a formarse pasado el tiempo', rocks[0].unit.alive && rocks[0].unit !== u && rocks[0].unit.hp === rocks[0].unit.maxHp);
+  const c = g.spawnEnemy('leviatan', g.player.x - 1200, g.player.y); c.bsOpts = { passive: true, orbit: null }; step(app, 3);
+  check('Una misión puede quitarlos (nivel 6)', parts(c, 'orbit').length === 0);
+}
+
 // ------------------------------------------------------------------ Misiles y caparazón
 console.log('--- Los misiles atraviesan el caparazón ---');
 for (const id of ['leviatan', 'behemot']) {
@@ -266,9 +288,22 @@ console.log('--- Misión 9: Gemelos ---');
 {
   const app = newApp(); chain(app, 'm09');
   launch(app, 'm09'); const g = app.game; godMode(g); step(app, 2); talk(app); step(app, 3);
+  // Vacía una tanda finita de oleadas eliminando a todos (salvo a los jefes) en cuanto salen.
+  const sweep = () => {
+    let n = 0, k = 0; const id = g.spawner.setId;
+    while (g.spawner.setId === id && !g.spawner.done && g.state === 'playing' && n++ < 60 * 400) {
+      step(app);
+      if (n % 20 === 0) for (const e of g.enemies) if (e.alive && !e.def.boss && !e.parent) { e.die(g, true); k++; }
+    }
+    return k;
+  };
+  check('Empieza con el cerco: aún no hay Leviatanes', g.spawner.setId === 'm09cerco' && !g.enemies.some((e) => e.defId === 'leviatan'));
+  const k0 = sweep(); step(app, 3); talk(app);
+  check('El cerco son 5 oleadas con más de 200 enemigos', k0 > 200, `${k0} bajas`);
   let levs = g.enemies.filter((e) => e.defId === 'leviatan');
   check('Aparece un solo Leviatán (nivel 9)', levs.length === 1 && g.level === 9 && g.bossBar && g.bossBar.tag === 'leviatan');
   const b1 = levs[0];
+  check('Con el Leviatán llegan oleadas sin fin', g.spawner.setId === 'm09uno' && g.spawner.total === Infinity);
   step(app, 120);
   check('Mientras el primero esté sobre el 50 %, no llega el segundo', g.enemies.filter((e) => e.defId === 'leviatan').length === 1);
   const c1 = coreOf(b1); c1.hp = c1.maxHp * 0.45; step(app, 5);
@@ -284,9 +319,16 @@ console.log('--- Misión 9: Gemelos ---');
   const hp0 = foe.hp; step(app, 60);
   check('Asil ataca a los Incursores', !foe.alive || foe.hp < hp0 || foe.transformed);
   check('Asil acompaña al jugador', G.vec.dist(asil.x, asil.y, g.player.x, g.player.y) < 700);
+  step(app, Math.ceil(60 * G.data.asil.duration));
+  check('Asil solo se queda unos segundos', !g.ally('asil') && g.state === 'playing');
   // Destruir a los dos.
   for (const b of g.enemies.filter((e) => e.defId === 'leviatan' && e.alive)) coreOf(b).die(g, true);
-  step(app, 5); finish(app);
+  step(app, 5); talk(app);
+  check('Tras los gemelos, contraataque con punto de control', g.spawner.setId === 'm09final' && g.mission.checkpoint.index === g.mission.index);
+  check('Salieron parásitos y Megaparásitos', g.killsByType.parasito > 0 && g.killsByType.megaParasito > 0);
+  const k1 = sweep();
+  check('El contraataque termina con los Vástagos', k1 > 150 && g.killsByType.legionario1 === 2, `${k1} bajas`);
+  step(app, 3); finish(app);
   check('Misión 9 cumplida con los dos Leviatanes destruidos', g.state === 'won' && !g.enemies.some((e) => e.defId === 'leviatan' && e.alive));
   step(app, 80); press(app, 'Enter');
   check('Recompensa 4000', app.result.reward.credits === 4000);

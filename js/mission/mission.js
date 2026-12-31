@@ -140,6 +140,7 @@ G.Mission = class {
       index,
       vars: JSON.parse(JSON.stringify(this.vars)),
       inventory: Object.assign({}, g.inventory),
+      delivered: Object.assign({}, g.delivered),
       radar: g.radarEnabled,
       pois: g.map.pois.filter((q) => q.discovered).map((q) => q.id),
       poiKinds: g.map.pois.map((q) => [q.id, q.kind, q.label]),
@@ -155,6 +156,7 @@ G.Mission = class {
     this.vars = JSON.parse(JSON.stringify(sn.vars));
     delete this.vars.scanFrom;   // el escáner es nuevo (cuenta desde 0)
     g.inventory = Object.assign({}, sn.inventory);
+    g.delivered = Object.assign({}, sn.delivered);
     g.radarEnabled = sn.radar;
     for (const [id, kind, label] of sn.poiKinds) { const q = map.poi(id); if (q) { q.kind = kind; q.label = label; } }
     for (const q of map.pois) q.discovered = sn.pois.includes(q.id);

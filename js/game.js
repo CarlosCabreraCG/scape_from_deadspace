@@ -152,11 +152,20 @@ G.Game = class {
     for (const d of dr.list) if (d.alive && G.vec.dist(x, y, d.x, d.y) < r) dr.damage(d, dmg, this);
   }
 
-  // Suelta a todos los parásitos adheridos (boost, teletransporte, escudo activo).
-  detachParasites() {
+  // Suelta a los parásitos adheridos (impulso, boost, teletransporte, escudo activo). Los Megaparásitos (attach.shakes)
+  // necesitan varios, separados al menos `shakeGap` s. force: suelta a todos.
+  detachParasites(force = false) {
     const p = this.player;
     for (const e of this.enemies) {
       if (!e.attached) continue;
+      const A = e.def.attach;
+      if (A.shakes && !force) {
+        if (e.shakeT > 0) continue;   // demasiado pronto: no cuenta
+        e.shakes++; e.shakeT = A.shakeGap;
+        this.particles.burst(e.x, e.y, 5, 60, 180, 0.3, 2, e.def.color, 'spark');
+        if (e.shakes < A.shakes) continue;
+        this.toast('¡Megaparásito arrancado!', '#9fffb0');
+      }
       e.attached = false;
       e.detachCd = e.def.attach.detachCooldown;
       const d = Math.hypot(e.offX, e.offY) || 1;
@@ -405,11 +414,24 @@ G.Game = class {
   // Parásitos adheridos: daño continuo y ralentización (−15 % por parásito).
   updateParasites(dt) {
     const p = this.player;
-    let n = 0, dps = 0, slow = 0, minMult = 1;
+    let n = 0, dps = 0, slow = 0, minMult = 1, mega = null;
     for (const e of this.enemies) {
       if (!e.alive || !e.attached) continue;
       const A = e.def.attach;
       n++; dps += A.dps * e.dmgScale; slow += A.slow; minMult = Math.min(minMult, A.minMult);
+      if (A.shakes) {
+        if (e.shakeT > 0) e.shakeT -= dt;
+        if (!mega || e.shakes < mega.shakes) mega = e;   // el que más falta por arrancar (lo muestra el HUD)
+      }
+    }
+    p.mega = mega;
+    if (p.jamCd > 0) p.jamCd -= dt;
+    if (mega && p.alive && !p.safe && p.jamCd <= 0) {
+      const J = mega.def.attach.jam;
+      p.jamCd = J.every;
+      p.applyStatus('jam', { duration: J.duration });
+      this.particles.emit(p.x, p.y, 0, 0, 0.3, 45, mega.def.color, 'ring', 0);
+      G.Audio.play('hit', 0.2);
     }
     p.parasites = n;
     p.parasiteMult = n ? Math.max(minMult, 1 - slow) : 1;
@@ -484,7 +506,7 @@ G.Game = class {
       const ships = G.data.shipOrder;
       this.shipId = ships[(ships.indexOf(this.shipId) + 1) % ships.length];
       const old = this.player;
-      this.detachParasites();
+      this.detachParasites(true);
       this.upgrades = null; // nave de prueba: sin mejoras
       this.player = new G.PlayerShip(this.shipId, old.x, old.y);
       this.player.vx = old.vx; this.player.vy = old.vy; this.player.angle = old.angle;
@@ -533,9 +555,10 @@ G.Game = class {
       // Parásito: se adhiere al casco
       if (e.def.attach) {
         if (e.detachCd <= 0 && p.shieldQT <= 0) {
-          e.attached = true;
+          e.attached = true; e.shakes = 0; e.shakeT = 0;
           e.offX = nx * (p.hitRadius + 3); e.offY = ny * (p.hitRadius + 3);
-          this.toast(`¡Parásito adherido! (boost, salto o escudo [${G.Keys.label(G.Keys.code('shield'))}] para soltarlo)`, e.def.color);
+          if (e.def.attach.shakes) this.toast(`¡Megaparásito adherido! ${e.def.attach.shakes} impulsos [${G.Keys.label(G.Keys.code('boost'))}], con ${e.def.attach.shakeGap} s entre cada uno, para arrancarlo`, e.def.color);
+          else this.toast(`¡Parásito adherido! (boost, salto o escudo [${G.Keys.label(G.Keys.code('shield'))}] para soltarlo)`, e.def.color);
         }
         continue;
       }

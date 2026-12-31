@@ -79,9 +79,11 @@ G.PlayerShip = class {
     this.dronesGranted = false;
 
     // Estados alterados
-    this.status = { slowT: 0, slowMult: 1, disabledT: 0, empT: 0, pullT: 0, pullX: 0, pullY: 0, pullSpeed: 0 };
+    this.status = { slowT: 0, slowMult: 1, disabledT: 0, empT: 0, jamT: 0, pullT: 0, pullX: 0, pullY: 0, pullSpeed: 0 };
     this.parasites = 0;          // parásitos adheridos (los calcula Game)
     this.parasiteMult = 1;       // multiplicador de velocidad por parásitos
+    this.mega = null;            // Megaparásito adherido (el que más falta por arrancar) y s hasta su próximo bloqueo
+    this.jamCd = 0;
     this.cargoMult = 1;          // multiplicador de velocidad por la carga (cubos de hielo, misión 10)
     this.dome = null;            // domo protector de Asil: { hp, t }
     this.lastTeleportTime = -Infinity;
@@ -104,9 +106,10 @@ G.PlayerShip = class {
 
   get disabled() { return this.status.disabledT > 0; }   // escudo, torreta y vants fuera de servicio
   get emp() { return this.status.empT > 0; }             // boost, teletransporte, escudo Q y misiles bloqueados
+  get jammed() { return this.status.jamT > 0; }         // disparadores bloqueados (Megaparásito): cañones, misiles y rayo
   get boosting() { return this.boostT > 0; }
 
-  // type: 'slow' {duration, mult} · 'disable' {duration} · 'emp' {duration} · 'pull' {duration, x, y, speed}
+  // type: 'slow' {duration, mult} · 'disable' {duration} · 'emp' {duration} · 'jam' {duration} · 'pull' {duration, x, y, speed}
   applyStatus(type, o = {}) {
     const s = this.status;
     switch (type) {
@@ -115,6 +118,7 @@ G.PlayerShip = class {
         s.slowT = Math.max(s.slowT, o.duration);
         s.slowMult = o.mult;
         break;
+      case 'jam': s.jamT = Math.max(s.jamT, o.duration); break;
       case 'disable':
         s.disabledT = Math.max(s.disabledT, o.duration);
         this.shieldQT = 0;
@@ -135,6 +139,7 @@ G.PlayerShip = class {
     if (s.slowT > 0) s.slowT = Math.max(0, s.slowT - dt);
     if (s.disabledT > 0) s.disabledT = Math.max(0, s.disabledT - dt);
     if (s.empT > 0) s.empT = Math.max(0, s.empT - dt);
+    if (s.jamT > 0) s.jamT = Math.max(0, s.jamT - dt);
     if (s.pullT > 0) s.pullT = Math.max(0, s.pullT - dt);
     if (this.boostT > 0) this.boostT = Math.max(0, this.boostT - dt);
     if (this.dashCharges < this.dashMax) {
@@ -202,7 +207,7 @@ G.PlayerShip = class {
     // --- Armas ---
     const interval = this.sys.link ? G.data.weapons.link.interval * this.cdMult : 1 / G.data.weapons.laserCannon.rate;
     this.fireCd -= dt;
-    if (input.mouseDown(0) && !this.weaponsLocked) {
+    if (input.mouseDown(0) && !this.weaponsLocked && !this.jammed) {
       while (this.fireCd <= 0) {
         G.PlayerWeapons.fireCannons(this, game);
         this.fireCd += interval;
@@ -210,7 +215,7 @@ G.PlayerShip = class {
     } else if (this.fireCd < 0) {
       this.fireCd = 0;
     }
-    if (!this.weaponsLocked) {
+    if (!this.weaponsLocked && !this.jammed) {
       G.PlayerWeapons.updateMissiles(this, dt, game);
       G.PlayerWeapons.updateRay(this, game);
     }

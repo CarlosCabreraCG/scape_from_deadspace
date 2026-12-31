@@ -1,6 +1,6 @@
 // Asil (DISENO.md 5): nave orgánica y luminosa, aliada del jugador desde el nivel 10.
-// Se invoca con C, tiene un enfriamiento de 90 s y permanece 40 s en el mapa. Habilidades (están en G.MissionAlly, kind
-// 'asil'): lanza de luz que perfora enemigos (35 de daño) y disparos de energía. Además, este control se encarga de:
+// Se invoca con C, tiene un enfriamiento de 90 s y solo permanece `duration` s en el mapa, pero arrasa: ondas destructivas
+// en área y varios rayos continuos a la vez (G.data.allyKinds.asil, G.MissionAlly.fireAsil). Además, este control se encarga de:
 //   · Domo protector: 5 s sobre el jugador (absorbe 150 de daño), una vez por invocación; se activa solo cuando el
 //     casco baja del 50 %.
 //   · Señuelo: el 30 % de los enemigos cercanos la toman como objetivo (Enemy.target, G.AI.targetOf).
@@ -8,7 +8,8 @@
 // Modos (los pone el guion con el paso `asil`): 'normal' (invocable), 'always' (siempre presente, sin enfriamiento ni
 // tiempo límite; misión 12) y 'locked' (no se puede invocar; misión 16).
 G.data = G.data || {};
-G.data.asil = { cooldown: 90, duration: 40, decoyFrac: 0.3, domeHp: 150, domeTime: 5, domeAt: 0.5 };
+// alwaysPower: parte de su daño cuando el guion la deja siempre presente (si no, ganaría sola las misiones 12 y 17).
+G.data.asil = { cooldown: 90, duration: 8, alwaysPower: 0.12, decoyFrac: 0.3, domeHp: 150, domeTime: 5, domeAt: 0.5 };
 
 G.AsilControl = class {
   constructor() {

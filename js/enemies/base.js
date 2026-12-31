@@ -75,6 +75,7 @@ G.Enemy = class {
     // Parásito
     this.attached = false;
     this.detachCd = 0;
+    this.shakes = 0; this.shakeT = 0;   // Megaparásito: impulsos que ya lo han aflojado y s hasta que cuente el siguiente
     this.offX = 0; this.offY = 0;
 
     // Acechador

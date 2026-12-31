@@ -103,6 +103,8 @@ G.HUD = {
     if (st.disabledT > 0) tags.push([`SISTEMAS INHABILITADOS ${st.disabledT.toFixed(1)}`, '#ff6a6a']);
     if (st.empT > 0) tags.push([`EMP ${st.empT.toFixed(1)}`, '#ff6a6a']);
     if (st.pullT > 0) tags.push(['ATRAÍDO', '#ff6a8a']);
+    if (st.jamT > 0) tags.push([`DISPARADORES BLOQUEADOS ${st.jamT.toFixed(1)}`, '#ff5ad0']);
+    if (p.mega) tags.push([`MEGAPARÁSITO: impulso ${p.mega.shakes}/${p.mega.def.attach.shakes}${p.mega.shakeT > 0 ? ` · espera ${p.mega.shakeT.toFixed(1)}` : ' · ¡AHORA!'}`, '#ff5ad0']);
     if (p.parasites > 0) tags.push([`PARÁSITOS ×${p.parasites}`, '#c6ff3a']);
     if (game.marked) tags.push(['MARCADO', '#ff4040']);
     if (p.repairing) tags.push(['REPARANDO', '#5dff8a']);

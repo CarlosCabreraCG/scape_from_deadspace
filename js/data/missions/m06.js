@@ -60,7 +60,7 @@ G.data.missionDefs.m06 = {
     { type: 'spawn', enemy: 'marcador', at: { x: 7000, y: 3600 }, dormant: true, wake: 900, tag: 'guardia' },
     { type: 'spawn', enemy: 'strain', count: 8, at: { x: 8200, y: 2800 }, dormant: true, wake: 900, tag: 'guardia' },
     { type: 'spawn', enemy: 'sembrador', at: { x: 9000, y: 2400 }, dormant: true, wake: 900, tag: 'guardia' },
-    { type: 'spawn', enemy: 'leviatan', at: { poi: 'leviatan' }, tag: 'leviatan', bossOpts: { passive: true }, say: 'intro', checkpoint: true },
+    { type: 'spawn', enemy: 'leviatan', at: { poi: 'leviatan' }, tag: 'leviatan', bossOpts: { passive: true, orbit: null, keep: 700 }, say: 'intro', checkpoint: true },
     // Después del punto de control, para que compañeros y oleadas vuelvan también al reintentar.
     { type: 'call', fn: (g) => { for (const c of G.data.m06Escorts) g.addAlly(Object.assign({}, c, { x: g.player.x + Math.cos(c.orbit) * 200, y: g.player.y + Math.sin(c.orbit) * 200 })); } },
     { type: 'waves', waveSet: 'm06' },

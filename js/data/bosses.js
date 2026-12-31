@@ -12,6 +12,11 @@ Object.assign(G.data.enemies, {
     name: 'Caparazón', shape: 'caparazon', color: '#8d7fa6', role: 'shell',
     radius: 60, hp: 250, speed: 0, accel: 0, turnRate: 0, contactDmg: 0, noContact: true, missileThrough: true, credits: 10, ai: 'inert',
   },
+  // Roca de los anillos que giran alrededor del Leviatán (def.boss.orbit). Sin créditos: vuelven a formarse.
+  rocaLeviatan: {
+    name: 'Roca orbital', shape: 'caparazon', color: '#b088d8', role: 'orbit',
+    radius: 66, hp: 220, speed: 0, accel: 0, turnRate: 0, contactDmg: 0, noContact: true, missileThrough: true, credits: 0, ai: 'inert',
+  },
   placaLeviatan: {
     name: 'Placa del Leviatán', shape: 'placa', color: '#9a4ad8', role: 'plate',
     radius: 40, hp: 300, speed: 0, accel: 0, turnRate: 0, contactDmg: 0, noContact: true, credits: 20, ai: 'inert',
@@ -42,13 +47,16 @@ Object.assign(G.data.enemies, {
 
   // ---------- Leviatán (niveles 6 y 9) ----------
   // Placas de 300, núcleo de 2000 que solo se expone en ventanas de 4 s cada 12 s, 4 torretas tipo Espina.
+  // orbit: dos anillos de rocas alrededor de todo el cuerpo que giran en sentidos opuestos (`spin`, grados/s); cada roca
+  // destruida vuelve a formarse a los `regen` s. Detienen balas y rayo; los misiles pasan. Una misión los quita con bossOpts { orbit: null }.
   leviatan: {
     name: 'Leviatán', shape: 'leviatan', color: '#c04aff',
     radius: 300, hp: 1, speed: 38, accel: 30, turnRate: 16,
     contactDmg: 0, noContact: true, noHit: true, credits: 600, threat: true,
     ai: 'boss', ability: 'bossFx',
     boss: {
-      kind: 'leviatan', shell: { count: 6 }, coreRule: 'window', window: { closed: 8, open: 4 }, phases: [0.6, 0.25], enrage: 1.5, keep: 700,
+      kind: 'leviatan', shell: { count: 6 }, coreRule: 'window', window: { closed: 8, open: 4 }, phases: [0.6, 0.25], enrage: 1.5, keep: 850,
+      orbit: { type: 'rocaLeviatan', regen: 14, layers: [{ count: 20, dist: 440, spin: 7 }, { count: 26, dist: 580, spin: -5 }] },
       parts: [
         { type: 'nucleoLeviatan', role: 'core', index: 0, dx: 190, dy: 0 },
         { type: 'placaLeviatan', role: 'plate', dx: 60, dy: -195 },   { type: 'placaLeviatan', role: 'plate', dx: 60, dy: 195 },
@@ -60,6 +68,8 @@ Object.assign(G.data.enemies, {
       beam: { every: 9, warn: 1.5, sweep: 2.2, arc: 120, dps: 40, length: 1000, width: 9, color: '#ff4a9a' },
       spores: { every: 7, count: 9, fan: 70, speed: 230, dmg: 6, color: '#d4ff4a', slowMult: 0.6, slowDuration: 3 },
       strains: { every: 15, count: 8, max: 24 },
+      // Ejército: dos columnas que salen de sus costados en formación. `max` vivos por Leviatán; sin créditos.
+      army: { every: 26, first: 8, max: 56, units: [{ type: 'strain', count: 28 }, { type: 'strainElite', count: 6 }] },
       vortex: { every: 20, max: 2 },
       pulse: { every: 10, count: 2, speed: 380, duration: 5 },
     },
@@ -94,7 +104,7 @@ Object.assign(G.data.enemies, {
 // pruebas y la prueba de rendimiento, que generan muchos de cada tipo.)
 G.data.codexOrder = G.data.enemyOrder.concat(['leviatan', 'behemot']);
 
-G.data.codex.leviatan = 'Manta de metal vivo del tamaño de una estación. Solo su núcleo es vulnerable y solo lo abre un instante: las placas lo protegen, el haz avisa antes de barrer.';
+G.data.codex.leviatan = 'Manta de metal vivo del tamaño de una estación. Solo su núcleo es vulnerable y solo lo abre un instante. Dos anillos de rocas giran a su alrededor y vuelven a formarse; las placas lo protegen, el haz avisa antes de barrer.';
 G.data.codex.behemot = 'Evolución del Leviatán: tres núcleos y una armadura que vuelve a crecer a los 20 s. Grita para apagar tus sistemas y embiste en línea recta.';
 
 // =====================================================================================================

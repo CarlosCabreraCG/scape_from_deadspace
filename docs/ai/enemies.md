@@ -48,3 +48,6 @@ Diseño (solo si hace falta, por sección con Grep): `DISENO.md` §3.
 - `ability2: 'cilia'` + `def.cilia` (`data/enemies.js`): melena de `count` pelos que dibuja la forma `hidra`; cada `interval` s, `lashes` de ellos avisan (`warn`) y se estiran hasta `reach` px, entre la posición del jugador y la prevista a `lead` s. Tocarlos hace `dmg` y aplica `emp` (sin boost, salto, escudo Q, especial ni misiles). Un golpe por ataque; el escudo activo o la inmunidad lo anulan. Solo afectan al jugador.
 - Matriz Artillera: 6 torretas, `fringe` (cilios fijos, solo dibujo: `G.drawFringe`, compartido con la Hidra) y `ability2: 'mines'` con `minSpeed` (solo suelta minas en movimiento, por detrás). `keepDistance` en la IA `drifter`: se acerca a esa franja y la rodea.
 - `superHidra`: misma forma con `heads: 5`. Sale en m07 (oleadas 5 y 8) y en la arena desde la 12.
+
+## Megaparásito
+`megaParasito` (`attach.shakes/shakeGap/jam`): pegado al casco aplica el estado `jam` (`ship.jammed`: ni cañones ni misiles ni rayo) 1,5 s cada 3,5 s. `Game.detachParasites()` cuenta un impulso por uso (dash, boost, salto, escudo o especial) si pasaron 2 s desde el anterior; al tercero lo suelta. La torreta y los vants pueden matarlo.

@@ -83,7 +83,7 @@ G.data.missionDefs.m13 = {
     intro: [
       ['ofelia', 'La primera Progenitora. Mide más de mil doscientos metros: es casi un escenario en sí misma.'],
       ['asil', 'Sus cuatro úteros producen Matrices. Mientras uno viva, el corazón está protegido. Y la rodean ocho torretas de haz.'],
-      ['asil', 'Llámame con C cuando la lluvia de Matrices sea demasiado densa. Mi lanza atraviesa a las crías.'],
+      ['asil', 'Llámame con C cuando la lluvia de Matrices sea demasiado densa. Mis ondas barrerán a las crías.'],
     ],
     outro: [
       ['asil', 'La primera ha caído. Quedan dos más, y la Reina.'],
