@@ -203,11 +203,7 @@ G.App = class {
     if (!n) return;
     ctx.save();
     ctx.globalAlpha = Math.min(1, n.t * 2);
-    ctx.font = G.UI.font(14, true);
-    const w = ctx.measureText(n.text).width + 30, y = cam.viewH - 78;
-    ctx.fillStyle = 'rgba(0,0,0,0.75)';
-    ctx.fillRect(cam.viewW / 2 - w / 2, y, w, 30);
-    G.UI.text(ctx, n.text, cam.viewW / 2, y + 15, { size: 14, bold: true, color: n.color, align: 'center', baseline: 'middle' });
+    G.UI.toast(ctx, n.text, n.color, cam.viewW / 2, cam.viewH - 80, cam.viewW - 24);
     ctx.restore();
   }
 };

@@ -7,7 +7,7 @@ G.HUD = {
     this.touch = !!(G.Touch && G.Touch.active);
     const small = Math.min(cam.viewW, cam.viewH * 16 / 9);   // ancho útil (en pantallas bajas manda la altura)
     this.barW = small < 900 ? 130 : 200;
-    this.statsWidth = this.barW + 130;
+    this.statsWidth = this.barW + 134;
     G.Minimap.R = Math.round(G.util.clamp(Math.min(cam.viewW, cam.viewH) * 0.125, this.touch ? 46 : 56, 90));
     G.Minimap.margin = this.touch ? 10 : 16;
     this.hurtVignette(ctx, game, cam);
@@ -28,28 +28,35 @@ G.HUD = {
 
     if (game.bigMap) G.BigMap.draw(ctx, game, cam);
     const t = this.touch;   // en táctil los avisos y botones de G.Touch dicen qué tocar
-    if (game.state === 'paused') this.overlay(ctx, cam, 'PAUSA', t ? '' : 'Esc para continuar');
+    if (game.state === 'paused') { ctx.fillStyle = 'rgba(0,0,10,0.6)'; ctx.fillRect(0, 0, cam.viewW, cam.viewH); }   // el panel lo pone G.Screens.pause
     const cp = game.mission && game.mission.checkpoint ? ' desde el punto de control' : '';
     if (game.state === 'dead' && game.deadT > 1) {
       this.overlay(ctx, cam, 'NAVE DESTRUIDA',
-        `Bajas: ${game.kills} · Créditos: +${game.credits} · Investigación: +${game.research}` + (t ? '' : `   —   Enter reintentar${cp} · Esc volver al hangar`));
+        `Bajas: ${game.kills} · Créditos: +${game.credits} · Investigación: +${game.research}` + (t ? '' : `   —   Enter reintentar${cp} · Esc volver al hangar`), '#ff6a6a', 'kills');
     }
     if (game.state === 'failed' && game.deadT > 1) {
-      this.overlay(ctx, cam, 'MISIÓN FALLIDA', game.endReason + (t ? '' : `   —   Enter reintentar${cp} · Esc volver al hangar`), '#ff8a6a');
+      this.overlay(ctx, cam, 'MISIÓN FALLIDA', game.endReason + (t ? '' : `   —   Enter reintentar${cp} · Esc volver al hangar`), '#ff8a6a', 'state:failed');
     }
     if (game.state === 'won') {
-      this.overlay(ctx, cam, 'MISIÓN CUMPLIDA', game.deadT > 1.2 && !t ? 'Enter para continuar' : '', '#5dff8a');
+      this.overlay(ctx, cam, 'MISIÓN CUMPLIDA', game.deadT > 1.2 && !t ? 'Enter para continuar' : '', '#5dff8a', 'record');
     }
   },
 
   hurtVignette(ctx, game, cam) {
     if (game.hurtFlash <= 0) return;
-    const g = ctx.createRadialGradient(cam.viewW / 2, cam.viewH / 2, Math.min(cam.viewW, cam.viewH) * 0.35,
-      cam.viewW / 2, cam.viewH / 2, Math.max(cam.viewW, cam.viewH) * 0.75);
-    g.addColorStop(0, 'rgba(255,0,0,0)');
-    g.addColorStop(1, `rgba(255,30,30,${0.45 * game.hurtFlash})`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, cam.viewW, cam.viewH);
+    // El gradiente se crea una vez por tamaño de pantalla; la intensidad va en globalAlpha.
+    const w = cam.viewW, h = cam.viewH;
+    if (!this._hurt || this._hurtW !== w || this._hurtH !== h) {
+      const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+      g.addColorStop(0, 'rgba(255,30,30,0)');
+      g.addColorStop(1, 'rgba(255,30,30,0.45)');
+      this._hurt = g; this._hurtW = w; this._hurtH = h;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, game.hurtFlash);
+    ctx.fillStyle = this._hurt;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
   },
 
   // --- Arriba a la izquierda: nave, casco, escudo, créditos y habilidades ---
@@ -59,26 +66,26 @@ G.HUD = {
     ctx.font = '12px Consolas, monospace';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
+    G.Icons.draw(ctx, 'ship:' + p.id, x + 7, y + 3, 15, p.color);
     ctx.fillStyle = p.color;
-    ctx.fillText(p.name.toUpperCase(), x, y + 4);
+    ctx.fillText(p.name.toUpperCase(), x + 19, y + 4);
 
     this.bar(ctx, x, y + 18, bw, 10, p.hull / p.hullMax, p.hull / p.hullMax > 0.3 ? '#5dff8a' : '#ff4a4a', 'CASCO',
-      `${Math.ceil(p.hull)}/${p.hullMax}`);
+      `${Math.ceil(p.hull)}/${p.hullMax}`, 'upg:hull');
     let yy = y + 36;
     if (p.shieldMax > 0) {
-      this.bar(ctx, x, yy, bw, 8, p.shield / p.shieldMax, '#6fdcff', 'ESCUDO', `${Math.floor(p.shield)}/${p.shieldMax}`);
+      this.bar(ctx, x, yy, bw, 8, p.shield / p.shieldMax, '#6fdcff', 'ESCUDO', `${Math.floor(p.shield)}/${p.shieldMax}`, 'upg:shield');
       yy += 18;
     }
     if (p.ramT > 0) {   // barras extra del modo bala
-      this.bar(ctx, x, yy, bw, 6, p.ramHull / p.ramHullMax, '#ffb45e', 'CASCO+', `${Math.ceil(p.ramHull)} · ${p.ramT.toFixed(1)} s`);
-      this.bar(ctx, x, yy + 12, bw, 6, p.ramShield / p.ramShieldMax, '#ffe38f', 'ESC.+', `${Math.ceil(p.ramShield)}`);
+      this.bar(ctx, x, yy, bw, 6, p.ramHull / p.ramHullMax, '#ffb45e', 'CASCO+', `${Math.ceil(p.ramHull)} · ${p.ramT.toFixed(1)} s`, 'sys:ram');
+      this.bar(ctx, x, yy + 12, bw, 6, p.ramShield / p.ramShieldMax, '#ffe38f', 'ESC.+', `${Math.ceil(p.ramShield)}`, 'upg:shield');
       yy += 30;
     }
 
-    ctx.fillStyle = '#ffd36b';
-    ctx.fillText(`CRÉDITOS +${game.credits}`, x, yy + 4);
-    ctx.fillStyle = '#c99bff';
-    ctx.fillText(`${bw < 200 ? 'INV.' : 'INVESTIGACIÓN'} +${game.research}`, x + 130, yy + 4);
+    this.count(ctx, 'credits', x, yy + 4, `+${game.credits}`, '#ffd36b');
+    this.count(ctx, 'research', x + 82, yy + 4, `+${game.research}`, '#c99bff');
+    this.count(ctx, 'kills', x + 150, yy + 4, game.kills, '#ff8a6a');
     ctx.fillStyle = '#b0bcd8';
     const sp = game.spawner;
     let waves = 'OFF';
@@ -87,14 +94,14 @@ G.HUD = {
       else if (sp.state === 'waiting') waves = `${sp.number} en ${Math.ceil(sp.t)} s`;
       else waves = `${sp.number} (${sp.remaining})`;
     }
-    ctx.fillText(`BAJAS ${game.kills}   ENEMIGOS ${game.enemies.length}${sp.setId ? `   OLEADA ${waves}` : ''}`, x, yy + 20);
+    ctx.fillText(`ENEMIGOS ${game.enemies.length}${sp.setId ? `   OLEADA ${waves}` : ''}`, x, yy + 20);
 
     // Habilidades
     let ax = x;
     const abil = this.touch ? [] : this.abilityList(game), tagY = yy + (this.touch ? 40 : 86);   // en táctil van en los botones y joysticks
     for (const it of abil) {
       this.ability(ctx, ax, yy + 34, it);
-      ax += 42;
+      ax += 46;
     }
 
     // Estados alterados
@@ -117,6 +124,13 @@ G.HUD = {
     this.asilPanel(ctx, game, cam);
   },
 
+  // Icono y cantidad (créditos, investigación, bajas).
+  count(ctx, icon, x, y, t, color) {
+    G.Icons.draw(ctx, icon, x + 7, y - 1, 15, color);
+    ctx.fillStyle = color;
+    ctx.fillText(t, x + 19, y);
+  },
+
   // Estado de Asil (abajo a la derecha, sobre los vants): lista, en el mapa (tiempo) o en enfriamiento.
   asilPanel(ctx, game, cam) {
     const A = game.asil;
@@ -130,7 +144,8 @@ G.HUD = {
     const frac = A.mode === 'always' ? 1 : A.present ? A.t / G.data.asil.duration : A.cd > 0 ? 1 - A.cd / G.data.asil.cooldown : 1;
     const txt = A.mode === 'locked' ? 'ASIL · no disponible' : A.mode === 'always' ? 'ASIL · presente'
       : A.present ? `ASIL · ${Math.ceil(A.t)} s` : A.cd > 0 ? `ASIL · ${Math.ceil(A.cd)} s` : 'ASIL [' + G.Keys.label(G.Keys.code('asil')) + '] lista';
-    ctx.fillText(txt, x + 10, y + 13);
+    G.Icons.draw(ctx, 'asil', x + 16, y + 13, 16, A.mode === 'locked' ? '#5a6478' : '#9fffb0');
+    ctx.fillText(txt, x + 29, y + 13);
     ctx.fillStyle = 'rgba(159,255,176,0.2)'; ctx.fillRect(x + 10, y + 26, w - 20, 5);
     ctx.fillStyle = A.mode === 'locked' ? '#5a6478' : '#9fffb0'; ctx.fillRect(x + 10, y + 26, (w - 20) * Math.max(0, Math.min(1, frac)), 5);
     ctx.restore();
@@ -142,27 +157,27 @@ G.HUD = {
     const cdItem = (key, label, cd, total, extra = {}) =>
       Object.assign({ key, label, frac: cd > 0 ? 1 - cd / total : 1, secs: cd > 0 ? Math.ceil(cd) : null }, extra);
     const sc = game.scanner;
-    const KL = (a) => (this.touch ? '' : G.Keys.label(G.Keys.code(a)).toUpperCase());   // en táctil, sin teclas
-    const list = [cdItem(KL('scan'), 'ESCANEO', sc.cd, sc.cooldown)];
-    if (sys.ray) list.push(cdItem(KL('missile'), 'RAYO', p.cd.ray, W.ray.cooldown * p.cdMult, { blocked: p.emp }));
+    const KL = (a) => (this.touch ? '' : G.Keys.label(G.Keys.code(a)).toUpperCase().replace(' IZQ.', '').replace(' DER.', ' D'));   // en táctil, sin teclas
+    const list = [cdItem(KL('scan'), 'ESCANEO', sc.cd, sc.cooldown, { icon: 'scan' })];
+    if (sys.ray) list.push(cdItem(KL('missile'), 'RAYO', p.cd.ray, W.ray.cooldown * p.cdMult, { icon: 'weapon:ray', blocked: p.emp }));
     if (sys.missiles || sys.swarm) {
       const frac = p.missileAmmo > 0 ? 1 : p.missileReloadT / W.missile.reload;
-      list.push({ key: KL('missile'), label: `MISIL ${p.missileAmmo}`, frac, secs: null, blocked: p.emp });
+      list.push({ key: KL('missile'), icon: sys.missiles ? 'weapon:missile' : 'weapon:waveMissile', label: `MISIL ${p.missileAmmo}`, frac, secs: null, blocked: p.emp });
     }
     if (sys.dash) {
       const D = A.dash, none = p.dashCharges <= 0;
-      list.push({ key: KL('boost'), label: `IMPULSO ${p.dashCharges}`, frac: none ? p.dashT / D.recharge : 1, secs: null, blocked: p.emp });
+      list.push({ key: KL('boost'), icon: 'sys:dash', label: `IMPULSO ${p.dashCharges}`, frac: none ? p.dashT / D.recharge : 1, secs: null, blocked: p.emp });
     }
-    if (sys.boost) list.push(cdItem(KL('boost'), 'BOOST', p.cd.boost, A.boost.cooldown * p.cdMult, { active: p.boosting, blocked: p.emp }));
-    if (sys.teleport) list.push(cdItem(KL('teleport'), 'SALTO', p.cd.teleport, A.teleport.cooldown * p.cdMult, { blocked: p.emp }));
+    if (sys.boost) list.push(cdItem(KL('boost'), 'BOOST', p.cd.boost, A.boost.cooldown * p.cdMult, { icon: 'sys:boost', active: p.boosting, blocked: p.emp }));
+    if (sys.teleport) list.push(cdItem(KL('teleport'), 'SALTO', p.cd.teleport, A.teleport.cooldown * p.cdMult, { icon: 'sys:teleport', blocked: p.emp }));
     if (sys.activeShield) {
       list.push(cdItem(KL('shield'), 'ESCUDO', p.cd.shield, A.activeShield.cooldown * p.cdMult,
-        { active: p.shieldQT > 0, blocked: p.emp || p.disabled }));
+        { icon: 'sys:activeShield', active: p.shieldQT > 0, blocked: p.emp || p.disabled }));
     }
     if (sys.ram || sys.nova || sys.tesla || sys.vortex) {
       const key = sys.ram ? 'ram' : sys.nova ? 'nova' : sys.tesla ? 'tesla' : 'vortex';
       list.push(cdItem(KL('shield'), { ram: 'BALA', nova: 'NOVA', tesla: 'TESLA', vortex: 'VÓRTICE' }[key], p.cd.special, A[key].cooldown * p.cdMult,
-        { active: p.ramT > 0 || p.teslaT > 0 || !!p.vortex, blocked: p.emp || (sys.tesla && p.disabled) }));
+        { icon: 'sys:' + key, active: p.ramT > 0 || p.teslaT > 0 || !!p.vortex, blocked: p.emp || (sys.tesla && p.disabled) }));
     }
     return list;
   },
@@ -171,7 +186,7 @@ G.HUD = {
   dronePanel(ctx, game, cam) {
     const dr = game.player.drones;
     if (!dr) return;
-    const w = Math.max(170, 110 + dr.max * 15), h = 54, x = cam.viewW - w - 16, y = cam.viewH - h - 16;
+    const w = Math.max(170, 124 + dr.max * 15), h = 54, x = cam.viewW - w - 16, y = cam.viewH - h - 16;
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.fillRect(x, y, w, h);
@@ -181,10 +196,11 @@ G.HUD = {
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#8fffe0';
-    ctx.fillText(`VANTS ${dr.count}/${dr.max}`, x + 10, y + 14);
+    G.Icons.draw(ctx, 'weapon:drone', x + 16, y + 14, 15, '#8fffe0');
+    ctx.fillText(`VANTS ${dr.count}/${dr.max}`, x + 28, y + 14);
     for (let i = 0; i < dr.max; i++) {
       ctx.fillStyle = i < dr.count ? (game.player.disabled ? '#5b7a74' : '#8fffe0') : 'rgba(143,255,224,0.15)';
-      ctx.fillRect(x + 100 + i * 15, y + 9, 10, 10);
+      ctx.fillRect(x + 114 + i * 15, y + 9, 10, 10);
     }
     ctx.fillStyle = dr.auto ? '#5dff8a' : '#9fb3d9';
     ctx.fillText(`AUTO (${G.Keys.label(G.Keys.code('drones'))}): ${dr.auto ? 'ON' : 'OFF'}`, x + 10, y + 34);
@@ -195,7 +211,7 @@ G.HUD = {
     ctx.restore();
   },
 
-  bar(ctx, x, y, w, h, frac, color, label, value) {
+  bar(ctx, x, y, w, h, frac, color, label, value, icon) {
     frac = G.util.clamp(frac, 0, 1);
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
     ctx.fillRect(x + 58, y - h / 2, w, h);
@@ -205,36 +221,41 @@ G.HUD = {
     ctx.strokeRect(x + 58 + 0.5, y - h / 2 + 0.5, w - 1, h - 1);
     ctx.fillStyle = '#d8e2f5';
     ctx.textAlign = 'left';
-    ctx.fillText(label, x, y);
+    G.Icons.draw(ctx, icon, x + 7, y, 14, color);
+    ctx.font = '10px Consolas, monospace';
+    ctx.fillText(label, x + 18, y + 1);
+    ctx.font = '12px Consolas, monospace';
     ctx.fillText(value, x + 64 + w, y);
   },
 
-  // Icono de habilidad con relleno de enfriamiento. it: { key, label, frac (1 = lista), secs, active, blocked }
+  // Habilidad: icono con relleno de enfriamiento y su tecla debajo; mientras se enfría, los segundos.
+  // it: { key, icon, label, frac (1 = lista), secs, active, blocked }
   ability(ctx, x, y, it) {
-    const s = 32, ready = it.frac >= 1 && !it.blocked;
+    const s = 36, ready = it.frac >= 1 && !it.blocked, f = G.util.clamp(it.frac, 0, 1);
+    const col = it.blocked ? '#ff8a8a' : it.active ? '#ffffff' : ready ? '#6fe6ff' : '#7f9bb0';
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(x, y, s, s);
-    ctx.fillStyle = it.active ? 'rgba(255,255,255,0.45)' : ready ? 'rgba(110,230,255,0.35)' : 'rgba(110,230,255,0.15)';
-    const f = G.util.clamp(it.frac, 0, 1);
-    ctx.fillRect(x, y + s * (1 - f), s, s * f);
-    ctx.strokeStyle = it.blocked ? '#ff5a5a' : ready ? '#6fe6ff' : 'rgba(255,255,255,0.3)';
-    ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
-    ctx.fillStyle = '#e8f0ff';
-    const txt = it.secs ? String(it.secs) : it.key;
-    let fs = it.key.length > 2 && !it.secs ? 9 : 13;
-    ctx.font = `bold ${fs}px Consolas, monospace`;
-    while (fs > 6 && ctx.measureText(txt).width > s - 4) ctx.font = `bold ${--fs}px Consolas, monospace`;   // que quepa en el icono
+    G.UI.box(ctx, x, y, s, s, 6, 'rgba(0,0,0,0.55)', it.blocked ? '#ff5a5a' : ready ? '#6fe6ff' : 'rgba(255,255,255,0.3)');
+    ctx.fillStyle = it.active ? 'rgba(255,255,255,0.4)' : ready ? 'rgba(110,230,255,0.22)' : 'rgba(110,230,255,0.14)';
+    ctx.fillRect(x + 1, y + 1 + (s - 2) * (1 - f), s - 2, (s - 2) * f);
+    if (it.secs) ctx.globalAlpha = 0.35;
+    G.Icons.draw(ctx, it.icon, x + s / 2, y + 14, 20, col);
+    ctx.globalAlpha = 1;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(txt, x + s / 2, y + s / 2 + 1);
+    ctx.fillStyle = '#ffffff';
+    if (it.secs) { ctx.font = 'bold 15px Consolas, monospace'; ctx.fillText(String(it.secs), x + s / 2, y + 15); }
+    let fs = 9;
+    ctx.font = `bold ${fs}px Consolas, monospace`;
+    while (fs > 6 && ctx.measureText(it.key).width > s - 4) ctx.font = `bold ${--fs}px Consolas, monospace`;   // que quepa en el icono
+    ctx.fillStyle = '#e8f0ff';
+    ctx.fillText(it.key, x + s / 2, y + s - 6);
     if (it.blocked) {
       ctx.strokeStyle = 'rgba(255,90,90,0.8)';
       ctx.beginPath(); ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + s - 4, y + s - 4); ctx.stroke();
     }
     ctx.font = '9px Consolas, monospace';
     ctx.fillStyle = '#9fb3d9';
-    ctx.fillText(it.label, x + s / 2, y + s + 8);
+    ctx.fillText(it.label, x + s / 2, y + s + 7);
     ctx.restore();
   },
 
@@ -253,22 +274,22 @@ G.HUD = {
     ctx.save();
     const L = this.objectiveLayout(ctx, cam, text);
     const x = cam.viewW / 2, w = L.w, hh = L.lines.length * L.lh + 10, y = L.y;
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.fillRect(x - w / 2, y - 13, w, hh);
-    ctx.strokeStyle = urgent ? `rgba(255,90,90,${0.5 + 0.5 * Math.sin(game.time * 8)})` : 'rgba(255,226,74,0.5)';
-    ctx.strokeRect(x - w / 2 + 0.5, y - 12.5, w - 1, hh - 1);
+    G.UI.box(ctx, x - w / 2, y - 13, w, hh, 7, 'rgba(0,0,0,0.5)', urgent ? '#ff5a5a' : 'rgba(255,226,74,0.5)', urgent && Math.sin(game.time * 8) > 0 ? 2 : 1);
+    G.Icons.draw(ctx, 'objective', x - w / 2 + 16, y - 13 + hh / 2, 16, urgent ? '#ff8a6a' : '#ffe24a');
     ctx.fillStyle = urgent ? '#ff8a6a' : '#ffe24a';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    L.lines.forEach((l, i) => ctx.fillText(l, x, y + 1 + i * L.lh));
+    L.lines.forEach((l, i) => ctx.fillText(l, x + 9, y + 1 + i * L.lh));
 
     // Secundarios
     let yy = y + hh;
     const secs = game.mission ? game.mission.secondary : [];
     ctx.font = `${L.size < 14 ? 11 : 12}px Consolas, monospace`;
     for (const s of secs) {
-      ctx.fillStyle = s.done ? '#5dff8a' : s.failed ? '#7a6a6a' : '#b0bcd8';
-      ctx.fillText(`${s.done ? '✓' : s.failed ? '✗' : '◇'} Secundario: ${s.def.text}`, x, yy);
+      const t = `Secundario: ${s.def.text}`, col = s.done ? '#5dff8a' : s.failed ? '#7a6a6a' : '#b0bcd8';
+      G.Icons.draw(ctx, s.done ? 'state:done' : s.failed ? 'state:failed' : 'secondary', x - ctx.measureText(t).width / 2 - 5, yy - 1, 12, col);
+      ctx.fillStyle = col;
+      ctx.fillText(t, x + 6, yy);
       yy += 16;
     }
     ctx.restore();
@@ -288,11 +309,15 @@ G.HUD = {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ff6a8a';
-    ctx.fillText((B.name || 'Jefe').toUpperCase(), cam.viewW / 2, y + 6);
+    const name = (B.name || 'Jefe').toUpperCase();
+    ctx.fillText(name, cam.viewW / 2, y + 6);
+    G.Icons.draw(ctx, 'boss', cam.viewW / 2 - ctx.measureText(name).width / 2 - 15, y + 5, 17, '#ff6a8a');
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(x, y + 16, w, 10);
     ctx.fillStyle = '#ff3a6a';
     ctx.fillRect(x, y + 16, w * hp / max, 10);
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';   // marcas cada cuarto de vida
+    for (let i = 1; i < 4; i++) ctx.fillRect(x + w * i / 4, y + 16, 1, 10);
     ctx.strokeStyle = 'rgba(255,255,255,0.3)';
     ctx.strokeRect(x + 0.5, y + 16.5, w - 1, 9);
     ctx.restore();
@@ -306,17 +331,17 @@ G.HUD = {
     const avail = cam.viewW - 2 * (this.statsWidth + 10);
     for (const size of [14, 13, 12]) {
       ctx.font = `bold ${size}px Consolas, monospace`;
-      const one = ctx.measureText(text).width + 30;
+      const one = ctx.measureText(text).width + 50;
       if (one <= Math.max(avail, 0)) return { size, lines: [text], lh: size + 6, w: one, y: 22 };
     }
     const size = 12, lh = 18;
     ctx.font = `bold ${size}px Consolas, monospace`;
     if (avail >= 240) {
-      const lines = G.UI.wrap(ctx, text, avail - 30);
-      if (lines.length <= 2) return { size, lines, lh, w: Math.max(...lines.map((l) => ctx.measureText(l).width)) + 30, y: 22 };
+      const lines = G.UI.wrap(ctx, text, avail - 50);
+      if (lines.length <= 2) return { size, lines, lh, w: Math.max(...lines.map((l) => ctx.measureText(l).width)) + 50, y: 22 };
     }
-    const maxW = Math.min(cam.viewW - 32, 560), lines = G.UI.wrap(ctx, text, maxW - 30);
-    return { size, lines, lh, w: Math.max(...lines.map((l) => ctx.measureText(l).width)) + 30, y: this.statsBottom || 150 };
+    const maxW = Math.min(cam.viewW - 32, 560), lines = G.UI.wrap(ctx, text, maxW - 50);
+    return { size, lines, lh, w: Math.max(...lines.map((l) => ctx.measureText(l).width)) + 50, y: this.statsBottom || 150 };
   },
 
   toasts(ctx, game, cam, top) {
@@ -392,7 +417,7 @@ G.HUD = {
     // #/dev
     // Se centra en el espacio entre el minimapa y el panel de vants.
     const left = G.Minimap.margin * 2 + G.Minimap.R * 2;
-    const avail = cam.viewW - left - 16 - (this._dronePanelVisible ? Math.max(190, 130 + game.player.drones.max * 15) : 0);
+    const avail = cam.viewW - left - 16 - (this._dronePanelVisible ? Math.max(190, 144 + game.player.drones.max * 15) : 0);
     ctx.save();
     ctx.font = '11px Consolas, monospace';
     const tw = Math.max(...lines.map((l) => ctx.measureText(l).width));
@@ -417,20 +442,25 @@ G.HUD = {
     ctx.restore();
   },
 
-  overlay(ctx, cam, title, sub, color = '#e8f0ff') {
+  // Fin de partida: velo, banda central con icono y título, y una línea con el resumen y las teclas.
+  overlay(ctx, cam, title, sub, color, icon) {
+    const cx = cam.viewW / 2, cy = cam.viewH / 2;
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,10,0.55)';
     ctx.fillRect(0, 0, cam.viewW, cam.viewH);
+    ctx.fillStyle = 'rgba(4,10,22,0.75)';
+    ctx.fillRect(0, cy - 46, cam.viewW, 90);
+    ctx.fillStyle = G.UI.alpha(color, 0.6);
+    ctx.fillRect(0, cy - 46, cam.viewW, 1);
+    ctx.fillRect(0, cy + 43, cam.viewW, 1);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = color;
     ctx.font = 'bold 34px Consolas, monospace';
-    ctx.fillText(title, cam.viewW / 2, cam.viewH / 2 - 16);
-    ctx.font = '14px Consolas, monospace';
-    const tw = ctx.measureText(sub).width, max = cam.viewW - 24;
-    if (tw > max) ctx.font = `${Math.max(9, Math.floor(14 * max / tw))}px Consolas, monospace`;   // que quepa en ventanas estrechas
-    ctx.fillStyle = '#9fb3d9';
-    ctx.fillText(sub, cam.viewW / 2, cam.viewH / 2 + 22);
+    const w = ctx.measureText(title).width;
+    G.Icons.draw(ctx, icon, cx - w / 2 - 8, cy - 14, 40, color);
+    ctx.fillStyle = color;
+    ctx.fillText(title, cx + 22, cy - 14);
+    G.UI.text(ctx, sub, cx, cy + 24, { size: 14, color: '#9fb3d9', align: 'center', baseline: 'middle', maxW: cam.viewW - 24 });
     ctx.restore();
   },
 };
