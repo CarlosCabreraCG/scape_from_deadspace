@@ -146,7 +146,7 @@ G.Chunks = class {
       let tot = 0; for (const e of pool) tot += e.weight;
       let r = rng() * tot, pick = pool[0];
       for (const e of pool) { r -= e.weight; if (r <= 0) { pick = e; break; } }
-      const n = 1 + Math.floor(rng() * 3);
+      const n = Math.min(pick.max || 3, 1 + Math.floor(rng() * 3));
       const q = pos();
       if (!q) return;
       for (let i = 0; i < n; i++) g.spawnEnemy(pick.id, q.x + (rng() - 0.5) * 120, q.y + (rng() - 0.5) * 120);

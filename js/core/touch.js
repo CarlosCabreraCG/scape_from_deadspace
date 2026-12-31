@@ -55,7 +55,7 @@ G.Touch = {
   // Textos del guion que citan teclas, dichos para el control táctil.
   words: [
     [/Mueve la nave con W, A, S y D\. Apuntas con el ratón/, 'Mueve la nave con el joystick izquierdo. Apuntas con el derecho'],
-    [/use click derecho para disparar/, 'use el joystick derecho para disparar'],
+    [/use clic izquierdo para disparar/, 'use el joystick derecho para disparar'],
     [/Utiliza SHIFT para/, 'Empuja el joystick izquierdo hasta el borde para'],
     [/R activa su ataque/, 'El botón VANT activa su ataque'],
     [/al cursor/, 'a donde apuntes'],

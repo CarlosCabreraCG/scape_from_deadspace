@@ -622,8 +622,6 @@ Cada fase debe terminar **jugable** y con sus criterios de aceptación cumplidos
 ## 10. Pendientes y decisiones abiertas
 - **Rehacer los niveles 5–17, D2, D3 y las secundarias** (Fase 11) con la metodología de `docs/ai/niveles.md`. Es la tarea principal pendiente.
 - **Reescribir la historia de Axion / Halley‑9** (m04, m05, Umbral, `campaign.js`, `codex.js`, diálogos) para que enlace con el Acto I vigente (ALDE → Jaktfalk → BISMO → Obregon). Hoy esos textos son del diseño viejo.
-- **Decidir la renumeración de la campaña:** `d1` es el 3.er nivel y `m03` el 4.º, pero conservan sus ids y etiquetas ("D1", "3"). Renumerar tocaría guardados, desbloqueos de `ships.js` y tests.
+- **Decidido:** la campaña **no se renumera**; `d1` (3.er nivel) y `m03` (4.º) conservan ids y etiquetas.
 - **Decididos:** apuntar con el ratón (no con teclas); el nivel 1 se gana **huyendo hasta la fila 0** (ya no hay "aguantar oleadas"); nombres de enemigos y naves, los del código.
-- Pantalla de lectura de bitácoras (`data/logs.js`): los objetos desbloquean textos, pero aún no hay interfaz.
-- Texto del tutorial del nivel 1: dice "click derecho para disparar" y el disparo es con el **clic izquierdo** (revisar al pulir diálogos).
 - Si se querrán sprites dibujados por el usuario: definir el tamaño y el formato (PNG con transparencia, orientados hacia la derecha = ángulo 0).

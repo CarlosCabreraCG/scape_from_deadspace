@@ -312,7 +312,7 @@ contact
    5.   6.0 s  piloto: Comandante, el objeto empezó a acelerar a mi posición, ¡es m…
    6.   4.0 s  ofelia: Recibio, esquive el asteroide y reaunde la búsqueada
    7.   3.1 s  piloto: ¡No es un asteroide! ¡Me persigue!
-   8.   4.1 s  sistema: Habilitando cañones, use click derecho para disparar.
+   8.   4.1 s  sistema: Habilitando cañones, use clic izquierdo para disparar.
       total 32.3 s
 
 afterElite

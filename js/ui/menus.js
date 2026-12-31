@@ -50,7 +50,7 @@ G.Screens = {};
 
   // ---------------------------------------------------------------- Hangar
   G.Screens.hangar = {
-    tabs: [['missions', 'MISIONES'], ['ships', 'NAVES'], ['upgrades', 'MEJORAS'], ['drones', 'VANTS'], ['codex', 'CÓDICE'], ['controls', 'CONTROLES'], ['options', 'OPCIONES']],
+    tabs: [['missions', 'MISIONES'], ['ships', 'NAVES'], ['upgrades', 'MEJORAS'], ['drones', 'VANTS'], ['codex', 'CÓDICE'], ['logs', 'BITÁCORAS'], ['controls', 'CONTROLES'], ['options', 'OPCIONES']],
 
     // Medidas de la cabecera: normal o compacta (pantallas bajas o estrechas, p. ej. móviles en horizontal).
     dims(cam) {
@@ -557,6 +557,33 @@ G.Screens = {};
       }
     },
 
+    // --- Pestaña BITÁCORAS: textos desbloqueados con objetos (G.data.logs) ---
+    logs(app, A, W) {
+      const ids = Object.keys(G.data.logs), got = app.progress.data.logs || {}, rowH = rowOf(A.c, 30, 26);
+      const listW = Math.min(320, Math.floor(A.w * 0.3)), cur = app.sel.log || ids[0];
+      W.push(deco((ctx) => UI.text(ctx, `Recuperadas: ${ids.filter((id) => got[id]).length}/${ids.length}`, A.x, A.y, { size: 12, color: '#9fb3d9' })));
+      const rows = this.listRows(app, 'logs', ids.length, A.h - 40, rowH);
+      for (let i = rows.start; i < rows.end; i++) {
+        const id = ids[i];
+        W.push({ x: A.x, y: A.y + 22 + (i - rows.start) * rowH, w: listW, h: rowH - 4, selected: cur === id,
+          onClick: () => { app.sel.log = id; },
+          draw: (ctx, w, hover) => this.row(ctx, w, hover, got[id] ? G.data.logs[id].title : '???', got[id] ? '' : '—', got[id] ? '#e8f0ff' : '#5a6478') });
+      }
+      this.scrollHint(W, A.x, A.y + A.h - 14, listW, rows);
+      const L = G.data.logs[cur], D = { x: A.x + listW + 20, y: A.y, w: A.w - listW - 20, h: A.h };
+      W.push(deco((ctx) => {
+        UI.panel(ctx, D.x, D.y, D.w, D.h);
+        ctx.save();
+        UI.clip(ctx, D.x, D.y, D.w, D.h);
+        try {
+          const k = got[cur], y = D.y + (A.c ? 12 : 18);
+          UI.text(ctx, k ? L.title.toUpperCase() : '???', D.x + 20, y, { size: A.c ? 16 : 22, bold: true, color: k ? '#6fe6ff' : '#5a6478' });
+          UI.paragraph(ctx, k ? L.text : 'Bitácora sin recuperar. ' + (L.hint || ''), D.x + 20, y + (A.c ? 28 : 44), D.w - 40,
+            { size: A.c ? 11 : 14, color: k ? '#e8f0ff' : '#9fb3d9' });
+        } finally { ctx.restore(); }
+      }));
+    },
+
     // --- Pestaña CONTROLES: reasignar teclas (clic en una acción y pulsar la nueva tecla) ---
     controls(app, A, W) {
       if (touch()) {
@@ -664,6 +691,7 @@ G.Screens = {};
       const m = G.data.missionById(r.missionId), R = m && m.rewards;
       if (r.reward && r.reward.first && R && R.freeUpgrade) notes.push([`Mejora de ${G.data.upgrades.lines[R.freeUpgrade].name} nivel 1 gratis`, '#5dff8a']);
       if (r.newCodex.length) notes.push(['Nuevas entradas del códice: ' + r.newCodex.map((id) => G.data.enemies[id].name).join(', '), '#6fe6ff']);
+      if (r.logs && r.logs.length) notes.push(['Nueva bitácora: ' + r.logs.map((id) => G.data.logs[id].title).join(', '), '#6fe6ff']);
       const c = cam.viewH < 560, lh = c ? 18 : 26, pad = c ? 24 : 40, bh = c ? 34 : 42;
       const w = Math.min(560, cam.viewW - 24), h = Math.min(cam.viewH - 16, (c ? 110 : 170) + lines.length * lh + notes.length * (c ? 30 : 40));
       const x = cam.viewW / 2 - w / 2, y = cam.viewH / 2 - h / 2;

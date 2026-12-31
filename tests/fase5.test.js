@@ -148,8 +148,17 @@ check('Mejorar en la pestaña MEJORAS', click(app, `MEJORAR · ${G.data.costText
   Object.values(app.progress.upgradesOf('lanza')).reduce((a, n) => a + n, 0) === 1);
 app.setTab('options');
 check('Dificultad en OPCIONES', click(app, 'Difícil ×1.3') && app.progress.options.difficulty === 'hard');
-for (const t of ['missions', 'ships', 'upgrades', 'codex', 'options']) { app.setTab(t); input.wheel = 3; step(app); }
+for (const t of ['missions', 'ships', 'upgrades', 'codex', 'logs', 'options']) { app.setTab(t); input.wheel = 3; step(app); }
 check('Todas las pestañas se construyen sin errores', true);
+{
+  const texts = [], ctx = new Proxy({}, { get: (t, k) => k === 'measureText' ? (s) => ({ width: s.length * 7 }) : k === 'fillText' ? (s) => texts.push(s) : k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
+  const read = () => { texts.length = 0; const W = []; G.Screens.hangar.logs(app, { x: 0, y: 0, w: 1200, h: 600, c: false }, W); W.forEach((w) => w.draw(ctx, w, false)); return texts.join(' '); };
+  const had = app.progress.data.logs;
+  app.progress.data.logs = {}; const no = read();
+  app.progress.data.logs = { alde: true }; const yes = read();
+  app.progress.data.logs = had;
+  check('BITÁCORAS: bloqueada da la pista sin destripar; recuperada se lee', /\?\?\?/.test(no) && /caja negra/.test(no) && !/ENTRADA/.test(no) && /ENTRADA 4/.test(yes));
+}
 
 app = new G.App(input, cam, storage);
 check('Al recargar: CONTINUAR y todo conservado', app.hasSave && click(app, 'CONTINUAR') && app.screen === 'hangar' &&

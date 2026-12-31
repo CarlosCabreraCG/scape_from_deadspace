@@ -127,13 +127,14 @@ Hecha y probada (`tests/fase10.test.js`). Resumen:
 - **Misión 9:** cerco de 5 oleadas → gemelos con oleadas sin fin y visita breve de Asil → contraataque de 4 oleadas con dos Vástagos.
 - **Misión 10:** guarniciones, oleadas sin fin (más duras desde los 10 cubos) y asalto final con una Réplica; ya no hay espera de 45 s.
 - **Enemigos nuevos:** Megaparásito y Macro-acechador. **Égida** rehecha (coraza ×20, escudos de 200 y cúpula hexagonal).
+- **Niveles 11–17:** Megaparásitos y Macro-acechadores en las oleadas y en el anillo exterior; los jefes (11, 13, 15 y 17 hasta la fase 2) traen emboscadas sin fin.
+- **Bitácoras:** pestaña propia en el hangar y aviso en los resultados. Solo hay una escrita (ALDE).
 - **`?dev`:** todas las misiones abiertas.
 
 ## Pendiente
 
 - **Probar jugando** la dificultad de los niveles 7, 9, 10 y 11 (la Égida nueva también endurece el 7 y el 11). Solo están comprobados con pruebas automáticas, sin partidas humanas.
-- Decidir si Megaparásitos y Macro-acechadores aparecen también en los niveles 11–17.
-- El resto de lo abierto (rehacer niveles, historia de Axion/Halley-9, numeración, pantalla de bitácoras) está en `DISENO.md`, sección 10.
+- El resto de lo abierto (rehacer niveles, historia de Axion/Halley-9) está en `DISENO.md`, sección 10.
 
 ## Limitaciones conocidas
 

@@ -137,12 +137,12 @@ G.data.missionDefs = G.data.missionDefs || {};
       ['piloto', 'Comandante, el objeto empezó a acelerar a mi posición, ¡es mucho más grande que las cápsulas!'],
       ['ofelia', 'Recibio, esquive el asteroide y reanude la búsqueada'],
       ['piloto', '¡No es un asteroide! ¡Me persigue!'],
-      ['sistema', 'Habilitando cañones, use click derecho para disparar.']
+      ['sistema', 'Habilitando cañones, use clic izquierdo para disparar.']
     ],
     // Alternativa: el objeto toca al jugador en mitad del contacto (reemplaza el resto de líneas).
     contactHit: [
       ['piloto', '¡El objeto me atacó!', 1.6],
-      ['sistema', 'Habilitando cañones, use click derecho para disparar.']
+      ['sistema', 'Habilitando cañones, use clic izquierdo para disparar.']
     ],
     // Tras destruir al primer Strain: primero se escanean SUS restos y luego, con el segundo escaneo, toda el área.
     afterElite: [

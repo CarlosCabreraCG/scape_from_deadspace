@@ -264,6 +264,13 @@ console.log('--- Misión 10: Hielo para el Módulo Kinsa ---');
   check('Recompensa 3500 (+600 del secundario)', app.result.reward.credits === 3500);
 }
 
+console.log('--- Niveles 11 a 17: Megaparásito y Macro-acechador ---');
+for (const id of ['m11', 'm12', 'm13', 'm14', 'm15', 'm16', 'm17']) {
+  const types = new Set();
+  for (const s of G.data.missionDefs[id].steps) if (s.waveSet) for (const w of G.data.waveSets[s.waveSet].waves) for (const q of w.groups) types.add(q.type);
+  check(`${id}: las oleadas traen Megaparásitos y Macro-acechadores`, types.has('megaParasito') && types.has('macroAcechador'));
+}
+
 console.log('--- Misión 12: Emboscada ---');
 {
   const app = newApp(); chain(app, 'm12'); app.progress.data.flags.asil = true; const g = start(app, 'm12'); talk(app);

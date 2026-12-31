@@ -48,6 +48,8 @@ G.data.world = {
     { id: 'cardo', minLevel: 3, weight: 3 },
     { id: 'acechador', minLevel: 5, weight: 2 },
     { id: 'hidra', minLevel: 6, weight: 1 },
+    { id: 'megaParasito', minLevel: 11, weight: 2 },
+    { id: 'macroAcechador', minLevel: 11, weight: 1, max: 1 },   // max: tope por cuadro (por defecto 3)
   ],
   tokensDefault: 1,       // fichas coleccionables por mapa (si el mapa no define `tokens`)
   tokenReward: null,      // PENDIENTE: id de la nave que se desbloquea con todas las fichas (ver G.Progress.tokenCount)

@@ -23,6 +23,16 @@ G.data.maps.m11 = {
   ],
 };
 
+// Emboscadas sin fin mientras dura el combate con el Behemot.
+G.data.waveSets = G.data.waveSets || {};
+G.data.waveSets.m11 = {
+  firstDelay: 20, loop: true, quiet: true, maxAlive: 24,
+  waves: [
+    { groups: [{ type: 'megaParasito', count: 2 }, { type: 'strain', count: 8, delay: 2 }], timeout: 25, after: 12 },
+    { groups: [{ type: 'macroAcechador', count: 1 }, { type: 'espina', count: 4, delay: 3 }], timeout: 30, after: 12 },
+  ],
+};
+
 G.data.missionDefs.m11 = {
   map: 'm11',
   steps: [
@@ -30,9 +40,11 @@ G.data.missionDefs.m11 = {
     { type: 'spawn', enemy: 'behemot', at: { poi: 'nido' }, tag: 'behemot', checkpoint: true },
     { type: 'spawn', enemy: 'egida', count: 2, at: { poi: 'nido' }, dist: 520, tag: 'escolta' },
     { type: 'call', fn: (g) => { g.bossBar = { tag: 'behemot', name: 'Behemot' }; } },
+    { type: 'waves', waveSet: 'm11' },
     { type: 'waitBoss', tag: 'behemot', phase: 2, text: 'Destruye al Behemot (rompe las placas y ataca los núcleos)' },
     { type: 'spawn', enemy: 'legionario2', at: 'player', dist: 1000, tag: 'replica', say: 'replica' },
     { type: 'boss', tag: 'behemot', name: 'Behemot' },
+    { type: 'waves', waveSet: null },
     { type: 'killAll', tag: 'replica', text: 'Derrota a la Réplica' },
     { type: 'dialogue', id: 'outro', final: true },
   ],

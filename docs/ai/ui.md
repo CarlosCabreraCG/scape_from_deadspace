@@ -4,7 +4,7 @@
 | `hud.js` | `G.HUD`: barras, habilidades, objetivo, barra de jefe, avisos, indicadores de borde |
 | `minimap.js` | `G.Minimap`, `G.BigMap`, `G.MapIcons` |
 | `widgets.js` | `G.UI`: botones, paneles, texto, párrafos (canvas, sin DOM) |
-| `menus.js` | `G.Screens`: menú, hangar (5 pestañas), resultados, pausa |
+| `menus.js` | `G.Screens`: menú, hangar (8 pestañas, `hangar.tabs`), resultados, pausa |
 
 Todo se dibuja en canvas con `ctx`; la entrada llega por `G.Input`. Los menús leen/modifican el estado vía `G.App`/`G.Progress` (no guardan estado propio).
 Pregunta antes de mirar: `js/app.js`, `js/meta/progress.js`, `js/data/*` (textos/precios).

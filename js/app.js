@@ -16,7 +16,7 @@ G.App = class {
     G.Audio.setVolume(this.progress.options.volume);   // volumen guardado
     G.Keys.load(this.progress.options.keys);           // controles guardados
     this.sel = { mission: 'sim', ship: this.progress.data.currentShip, upgradeShip: null, codex: G.data.enemyOrder[0] };
-    this.scroll = { missions: 0, ships: 0, codex: 0 };
+    this.scroll = { missions: 0, ships: 0, codex: 0, logs: 0 };
     this.confirm = null;       // confirmación de dos pasos { id, t }
     this.rebind = null;        // acción cuya tecla se está reasignando (pestaña CONTROLES)
     this.notice = null;        // aviso breve en los menús { text, color, t }

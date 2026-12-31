@@ -41,7 +41,7 @@ Pregunta antes de mirar: `js/game.js`, `js/app.js`, `js/enemies/`, `docs`/`DISEN
 - `js/mission/steps_m01.js`: pasos `lockWeapons`, `reachY`, `scanPulse`, `strainField`, `propulsion`, `blackBox` (secundaria con progreso en `m.vars.bb`), `blackBoxEvent`. `findPoi` admite `hint` (flecha). POIs con `hidden` / `scanOnly` / `glow` (esquirlas) en `data/maps.js` y `world/map.js`.
 - `js/mission/strains.js` (`G.StrainDirector`, `game.strains`): individuales (a veces escondidos en asteroides), hordas y dispersos, siempre en el borde de los 11 × 11 cuadros. Mapa con `wildEnemies: false` apaga los enemigos del anillo.
 - Fin de misión: ya no se congela; la nave pasa a `safe` (sin daño) y sigue controlable. `game.startPropulsion()` bloquea el control (animación del motor experimental).
-- Bitácoras (`data/logs.js`): los objetos de `G.data.logItems` desbloquean textos en `data.logs`. Aún no hay pantalla de lectura.
+- Bitácoras (`data/logs.js`): los objetos de `G.data.logItems` desbloquean textos en `data.logs`. Se leen en la pestaña BITÁCORAS del hangar; `hint` dice cómo conseguirla.
 
 - Mapas: `def.layout(map, sortie)` recoloca POI al crear la partida (nivel 1: restos aleatorios, guardados en `sortie.m01Layout`). Diálogos: tercer elemento de línea = tiempo en pantalla; `dialogue.skipTo(n)`; paso `dialogue` con `skipWhen: 'scan'`; paso `ambush` (Strains perseguidores cerca del jugador). Ver `docs.md` > "Control de tiempos de diálogos".
 - Objetivo compuesto: un secundario con `overlay(s, m, g, o)` añade su línea al objetivo principal (caja negra: "Recogiendo caja negra" + % + círculo en `objective.zones`) hasta recogerla o hasta `scanPulse` con `hideBlackBox`. Paso `shardsAtDeath` (esquirlas donde murió el primer Strain). El reintento del nivel 1 vuelve al punto de control justo antes del segundo escaneo.
@@ -60,7 +60,7 @@ Pregunta antes de mirar: `js/game.js`, `js/app.js`, `js/enemies/`, `docs`/`DISEN
 - Se reescribió `data/missions/d1.js` (id `d1`, tipo `rest`; el título del catálogo es "BISMO y campo de pruebas"). Flujo: intro (firmas en los cascos) → BISMO (Okafor, Liza, Marco) → Farlon (vants acoplados, hangar) → campo de tiro (dianas móviles → drones que imitan Strain/Espina) → Okafor sobre las especificaciones → simulador de vants (otra ronda) → cierre de Okafor: muestras orgánicas, siguiente misión = destruir una criatura y traer sus restos.
 - Enemigos de práctica (`data/enemies.js`): `dianaMovil` (IA `wanderer`, deambula en `wander.radius`), `dianaStrain` y `dianaEspina` (copias casi inofensivas; se spawnean con `holo: true`). Hablante nuevo: `farlon` (`mission/dialogue.js`).
 - Mapa 10000 × 8000 con `wildEnemies: false` (solo hay imitaciones). Los lugares están lejos a propósito para que los diálogos (`wait: false`) suenen durante cada trayecto. `layout` suelta créditos por la ruta solo si `sortie.firstTime !== false` (`G.App.startSortie` lo pone con `!progress.isDone(id)`): no hay créditos infinitos al repetir. Los vants se acoplan solo al llegar al simulador.
-- Pendiente de decidir: renumerar la campaña (este nivel hoy sigue como `d1`; `m03` sigue siendo Halley-9).
+- Decidido: la campaña no se renumera (`d1` y `m03` conservan ids y etiquetas).
 
 ## Notas (nivel 3 `m03` = Escolta del Obregon)
 - Reemplaza a "Estación Halley-9" (mapa `obregon`, 12000 × 12000, `wildEnemies: false`). Ofelia (intro durante el vuelo) → encuentro con el Obregon (`meet`) → 4 pasos `escortRoute` (uno por tramo, con punto de control) → `outro` en escena.

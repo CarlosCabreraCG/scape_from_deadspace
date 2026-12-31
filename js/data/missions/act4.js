@@ -41,10 +41,10 @@ G.data.waveSets.m12 = {
     { groups: [{ type: 'acechador', count: 2 }, { type: 'strain', count: 8, delay: 3 }], timeout: 40, after: 8 },
     { groups: [{ type: 'medula', count: 1 }, { type: 'espina', count: 4, delay: 2 }, { type: 'strain', count: 8, delay: 4 }], timeout: 40, after: 8 },
     { groups: [{ type: 'acechador', count: 3 }, { type: 'cardo', count: 2, delay: 3 }], timeout: 40, after: 8 },
-    { groups: [{ type: 'medula', count: 2 }, { type: 'hidra', count: 1, delay: 2 }, { type: 'strain', count: 10, delay: 4 }], timeout: 45, after: 8 },
-    { groups: [{ type: 'acechador', count: 3 }, { type: 'egida', count: 1, delay: 2 }, { type: 'espina', count: 4, delay: 3 }], timeout: 45, after: 8 },
+    { groups: [{ type: 'medula', count: 2 }, { type: 'hidra', count: 1, delay: 2 }, { type: 'megaParasito', count: 2, delay: 3 }, { type: 'strain', count: 10, delay: 4 }], timeout: 45, after: 8 },
+    { groups: [{ type: 'acechador', count: 3 }, { type: 'egida', count: 1, delay: 2 }, { type: 'espina', count: 4, delay: 3 }, { type: 'macroAcechador', count: 1, delay: 5 }], timeout: 45, after: 8 },
     { groups: [{ type: 'hidra', count: 2 }, { type: 'medula', count: 1, delay: 2 }, { type: 'acechador', count: 2, delay: 3 }, { type: 'strain', count: 12, delay: 4 }], timeout: 45, after: 8 },
-    { groups: [{ type: 'hidra', count: 2 }, { type: 'vortice', count: 1, delay: 2 }, { type: 'medula', count: 2, delay: 3 }, { type: 'acechador', count: 4, delay: 4 }, { type: 'strain', count: 16, delay: 5 }], timeout: 55, after: 5 },
+    { groups: [{ type: 'hidra', count: 2 }, { type: 'vortice', count: 1, delay: 2 }, { type: 'medula', count: 2, delay: 3 }, { type: 'acechador', count: 4, delay: 4 }, { type: 'strain', count: 16, delay: 5 }, { type: 'megaParasito', count: 3, delay: 6 }, { type: 'macroAcechador', count: 1, delay: 8 }], timeout: 55, after: 5 },
   ],
 };
 G.data.missionDefs.m12 = {
@@ -69,6 +69,14 @@ G.data.missionDefs.m12 = {
 };
 
 // ---------------------------------------------------------------- 13 — Progenitora Alfa
+// Emboscadas sin fin durante los jefes del acto (13, 15 y las dos primeras fases de la 17).
+G.data.waveSets.act4Boss = {
+  firstDelay: 25, loop: true, quiet: true, maxAlive: 16,
+  waves: [
+    { groups: [{ type: 'megaParasito', count: 2 }, { type: 'parasito', count: 4, delay: 2 }], timeout: 25, after: 15 },
+    { groups: [{ type: 'macroAcechador', count: 1 }], timeout: 30, after: 15 },
+  ],
+};
 act4Map('m13', 1313, 16000, 16000, { x: 2000, y: 14000 }, { pois: [{ id: 'alfa', kind: 'bio', label: 'Progenitora Alfa', x: 11000, y: 6500, discovered: true }] });
 G.data.missionDefs.m13 = {
   map: 'm13',
@@ -76,6 +84,7 @@ G.data.missionDefs.m13 = {
     { type: 'dialogue', id: 'intro' },
     { type: 'spawn', enemy: 'progenitoraAlfa', at: { poi: 'alfa' }, tag: 'alfa', checkpoint: true },
     { type: 'call', fn: (g) => { g.bossBar = { tag: 'alfa', name: 'Progenitora Alfa' }; } },
+    { type: 'waves', waveSet: 'act4Boss' },
     { type: 'boss', tag: 'alfa', name: 'la Progenitora Alfa', text: 'Destruye los 4 úteros y después el corazón' },
     { type: 'dialogue', id: 'outro', final: true },
   ],
@@ -103,8 +112,8 @@ G.data.waveSets.m14 = {
   firstDelay: 50,
   waves: [
     { groups: [{ type: 'strain', count: 10 }, { type: 'acechador', count: 2, delay: 3 }], timeout: 40, after: 35 },
-    { groups: [{ type: 'espina', count: 4 }, { type: 'medula', count: 1, delay: 2 }], timeout: 40, after: 35 },
-    { groups: [{ type: 'acechador', count: 3 }, { type: 'hidra', count: 1, delay: 3 }, { type: 'strain', count: 8, delay: 4 }], timeout: 45, after: 35 },
+    { groups: [{ type: 'espina', count: 4 }, { type: 'medula', count: 1, delay: 2 }, { type: 'megaParasito', count: 2, delay: 4 }], timeout: 40, after: 35 },
+    { groups: [{ type: 'acechador', count: 3 }, { type: 'hidra', count: 1, delay: 3 }, { type: 'strain', count: 8, delay: 4 }, { type: 'macroAcechador', count: 1, delay: 6 }], timeout: 45, after: 35 },
   ],
 };
 G.data.missionDefs.m14 = {
@@ -151,6 +160,7 @@ G.data.missionDefs.m15 = {
     { type: 'dialogue', id: 'intro' },
     { type: 'spawn', enemy: 'progenitoraBeta', at: { poi: 'beta' }, tag: 'beta', checkpoint: true },
     { type: 'call', fn: (g) => { g.bossBar = { tag: 'beta', name: 'Progenitora Beta' }; } },
+    { type: 'waves', waveSet: 'act4Boss' },
     { type: 'boss', tag: 'beta', name: 'la Progenitora Beta', text: 'Destruye los 3 faros-ancla a la vez y ataca el corazón' },
     { type: 'dialogue', id: 'outro', final: true },
   ],
@@ -178,8 +188,8 @@ G.data.waveSets.m16 = {
   firstDelay: 75,   // el Heraldo llega a los ~75 s
   waves: [
     { groups: [{ type: 'legionario3', count: 1 }, { type: 'strain', count: 8, delay: 3 }], timeout: 90, after: 30 },
-    { groups: [{ type: 'acechador', count: 3 }, { type: 'espina', count: 4, delay: 2 }], timeout: 50, after: 30 },
-    { groups: [{ type: 'hidra', count: 1 }, { type: 'strain', count: 12, delay: 3 }], timeout: 50, after: 30 },
+    { groups: [{ type: 'macroAcechador', count: 1 }, { type: 'espina', count: 4, delay: 2 }], timeout: 50, after: 30 },
+    { groups: [{ type: 'hidra', count: 1 }, { type: 'strain', count: 12, delay: 3 }, { type: 'megaParasito', count: 3, delay: 5 }], timeout: 50, after: 30 },
   ],
 };
 G.data.missionDefs.m16 = {
@@ -218,14 +228,17 @@ G.data.missionDefs.m17 = {
     { type: 'dialogue', id: 'intro' },
     // Fase 1 — Coraza (úteros + faros-ancla + torretas Lumen). Punto de control al empezar cada fase.
     { type: 'ensureBoss', enemy: 'corazonOscuro', tag: 'reina', poi: 'corazon', name: 'Corazón Oscuro', fleet: 4, startHp: 1, dark: false, checkpoint: true },
+    { type: 'waves', waveSet: 'act4Boss' },
     { type: 'waitBoss', tag: 'reina', phase: 2, text: 'Fase 1 — Coraza: destruye los úteros y los faros-ancla, y ataca el corazón' },
     // Fase 2 — Despertar: el escenario se oscurece y aparecen Acechadores.
     { type: 'dialogue', id: 'despertar', wait: false },
     { type: 'ensureBoss', enemy: 'corazonOscuro', tag: 'reina', poi: 'corazon', name: 'Corazón Oscuro', fleet: 4, startHp: 0.55, dark: true, checkpoint: true },
+    { type: 'waves', waveSet: 'act4Boss' },
     { type: 'waitBoss', tag: 'reina', phase: 3, text: 'Fase 2 — Despertar: escanea (F); la luz de tus disparos te guía' },
     // Fase 3 — Colapso: la Reina absorbe a sus criaturas; cordones y el asalto final al núcleo.
     { type: 'dialogue', id: 'colapso', wait: false },
     { type: 'ensureBoss', enemy: 'corazonOscuro', tag: 'reina', poi: 'corazon', name: 'Corazón Oscuro', fleet: 4, startHp: 0.22, dark: false, checkpoint: true },
+    { type: 'waves', waveSet: null },   // la Reina se cura con las criaturas: aquí solo las suyas
     { type: 'boss', tag: 'reina', name: 'el Corazón Oscuro', text: 'Fase 3 — Colapso: destruye los cordones y acaba con su corazón' },
     { type: 'dialogue', id: 'final', final: true },
   ],

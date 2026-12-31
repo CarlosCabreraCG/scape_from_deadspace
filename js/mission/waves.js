@@ -35,7 +35,7 @@ G.data.waveSets = Object.assign(G.data.waveSets || {}, {
 G.data.arenaCosts = {
   strain: [1, 1], espina: [2, 1], cardo: [4, 2], parasito: [1, 3], lumen: [4, 3], sembrador: [5, 4],
   marcador: [4, 4], vortice: [6, 5], acechador: [4, 5], macroAcechador: [16, 9], egida: [5, 6], medula: [5, 6], arpon: [9, 7],
-  cirial: [12, 8], hidra: [9, 8], superHidra: [28, 12],
+  megaParasito: [7, 9], cirial: [12, 8], hidra: [9, 8], superHidra: [28, 12],
 };
 
 G.WaveDirector = class {
