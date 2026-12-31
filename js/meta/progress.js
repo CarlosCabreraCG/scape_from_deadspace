@@ -265,6 +265,7 @@ G.Progress = class {
     if (this.isDone(id)) return 'done';
     const m = G.data.missionById(id);
     if (!m) return 'locked';
+    if (G.devUnlimited) return 'available';   // desarrollador: todas las misiones abiertas
     return m.requires.every((r) => this.isDone(r)) ? 'available' : 'locked';
   }
 

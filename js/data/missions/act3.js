@@ -89,7 +89,7 @@ G.data.waveSets.m10b = {
   firstDelay: 5, loop: true, quiet: true, maxAlive: 75,
   waves: [
     { groups: [{ type: 'superHidra', count: 1 }, { type: 'strain', count: 32, delay: 3 }, { type: 'arpon', count: 3, delay: 6 }], timeout: 20, clearAt: 10, after: 2.5 },
-    { groups: [{ type: 'lumen', count: 4 }, { type: 'egida', count: 3, delay: 2 }, { type: 'strainMega', count: 14, delay: 4 }, { type: 'cardo', count: 6, delay: 6 }], timeout: 20, clearAt: 8, after: 2.5 },
+    { groups: [{ type: 'lumen', count: 4 }, { type: 'egida', count: 3, delay: 2 }, { type: 'strainMega', count: 14, delay: 4 }, { type: 'cardo', count: 6, delay: 6 }, { type: 'macroAcechador', count: 1, delay: 9 }], timeout: 20, clearAt: 8, after: 2.5 },
     { groups: [{ type: 'sembrador', count: 3 }, { type: 'vortice', count: 3, delay: 2 }, { type: 'strain', count: 34, delay: 4 }, { type: 'espina', count: 10, delay: 7 }], timeout: 20, clearAt: 10, after: 2.5 },
     { groups: [{ type: 'cirial', count: 4 }, { type: 'hidra', count: 4, delay: 3 }, { type: 'arpon', count: 4, delay: 5 }, { type: 'strain', count: 24, delay: 7 }], timeout: 22, clearAt: 8, after: 2.5 },
   ],
@@ -99,7 +99,7 @@ G.data.waveSets.m10final = {
   firstDelay: 6, maxAlive: 75,
   waves: [
     { groups: [{ type: 'strain', count: 46 }, { type: 'espina', count: 14, delay: 3 }, { type: 'arpon', count: 4, delay: 6 }, { type: 'strainMega', count: 8, delay: 8 }], timeout: 32, clearAt: 6, after: 3 },
-    { groups: [{ type: 'superHidra', count: 2 }, { type: 'egida', count: 3, delay: 3 }, { type: 'cardo', count: 8, delay: 5 }, { type: 'strain', count: 30, delay: 8 }], timeout: 50, clearAt: 6, after: 3 },
+    { groups: [{ type: 'superHidra', count: 2 }, { type: 'egida', count: 3, delay: 3 }, { type: 'cardo', count: 8, delay: 5 }, { type: 'strain', count: 30, delay: 8 }, { type: 'macroAcechador', count: 2, delay: 12 }], timeout: 50, clearAt: 6, after: 3 },
     { groups: [{ type: 'matrizArtillera', count: 2 }, { type: 'cirial', count: 4, delay: 4 }, { type: 'lumen', count: 4, delay: 7 }, { type: 'strain', count: 34, delay: 10 }], timeout: 60, clearAt: 8, after: 4 },
     { groups: [{ type: 'superHidra', count: 2 }, { type: 'hidra', count: 4, delay: 3 }, { type: 'strainMega', count: 16, delay: 5 }, { type: 'arpon', count: 5, delay: 8 }, { type: 'strain', count: 40, delay: 10 },
       { type: 'legionario2', count: 1, last: true, say: 'replica' }], timeout: 70 },

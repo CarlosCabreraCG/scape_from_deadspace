@@ -209,6 +209,24 @@ G.EnemyShapes = {
     ctx.beginPath(); ctx.moveTo(-r * 0.2, -r * 0.5); ctx.lineTo(r * 0.9, -r * 0.9); ctx.moveTo(-r * 0.2, r * 0.5); ctx.lineTo(r * 0.9, r * 0.9); ctx.stroke();
   },
 
+  // Macro-acechador: hoja ancha con el vientre abierto, donde lleva a sus crías.
+  macroAcechador(ctx, e, col, t) {
+    const r = e.radius;
+    ctx.fillStyle = '#1a1030'; ctx.strokeStyle = col; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.5, 0); ctx.lineTo(r * 0.3, -r * 0.45); ctx.lineTo(-r * 0.2, -r * 1.3); ctx.lineTo(-r * 0.5, -r * 0.6);
+    ctx.lineTo(-r * 1.3, -r * 0.9); ctx.lineTo(-r * 0.8, 0); ctx.lineTo(-r * 1.3, r * 0.9); ctx.lineTo(-r * 0.5, r * 0.6);
+    ctx.lineTo(-r * 0.2, r * 1.3); ctx.lineTo(r * 0.3, r * 0.45);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col;
+    for (let i = 0; i < 4; i++) {   // crías en el vientre
+      const s = i % 2 ? 1 : -1, x = r * (0.15 - (i >> 1) * 0.5);
+      ctx.beginPath(); ctx.arc(x, s * r * 0.22, r * (0.13 + 0.03 * Math.sin(t * 6 + i)), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(r * 0.85, 0, r * 0.1, 0, Math.PI * 2); ctx.fill();
+  },
+
   // Cirial: tallo cónico con espinas, como la planta. Al incubar se hincha y brillan las esporas que lleva dentro.
   cirial(ctx, e, col, t) {
     const r = e.radius, c = e.cir, still = c && c.state !== 'chase', last = c && c.gen >= e.def.sow.sizes.length;

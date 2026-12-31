@@ -243,7 +243,7 @@ G.AI = {
         // Aliado "protegible" más cercano (no de apoyo)
         let ally = null, best = 700;
         for (const o of game.enemies) {
-          if (o === e || !o.alive || o.def.ai === 'support' || o.attached) continue;
+          if (o === e || !o.alive || o.def.ai === 'support' || o.attached || o.parent || o.ghost) continue;
           const dd = G.vec.dist(e.x, e.y, o.x, o.y);
           if (dd < best) { best = dd; ally = o; }
         }
@@ -299,6 +299,56 @@ G.AI = {
     G.AI.steer(e, mx, my, speed, d.accel, dt);
     const sp = Math.hypot(e.vx, e.vy);
     if (sp > 10) e.angle = U.turnTowards(e.angle, Math.atan2(e.vy, e.vx), d.turnRate * U.DEG * dt);
+  },
+
+  // Macro-acechador: da la vuelta hasta la espalda del jugador, se descubre, suelta un abanico de Acechadores y se retira.
+  macroStalker(e, dt, game) {
+    const d = e.def, p = game.player, U = G.util, S = d.ambush;
+    if (!e.stalk) e.stalk = { state: 'approach', t: S.patience, hits: 0, kids: [] };
+    const st = e.stalk;
+    if (!p.alive) { G.AI.steer(e, 0, 0, d.speed, d.accel, dt); return; }
+    let mx = 0, my = 0, speed = d.speed;
+    const toP = G.vec.dist(e.x, e.y, p.x, p.y) || 1;
+    st.t -= dt;
+
+    if (st.state === 'approach') {
+      const gx = p.x - Math.cos(p.angle) * S.behind, gy = p.y - Math.sin(p.angle) * S.behind;
+      const gd = G.vec.dist(e.x, e.y, gx, gy) || 1;
+      mx = (gx - e.x) / gd; my = (gy - e.y) / gd;
+      speed = Math.max(speed, p.topSpeed * 1.2);   // siempre acaba alcanzando la espalda
+      // En posición (o, si el jugador no deja de girar, harto de esperar pero cerca): se descubre.
+      if (gd < 70 || (st.t <= 0 && toP < S.behind * 1.8)) {
+        st.state = 'charge'; st.t = S.charge;
+        game.particles.emit(e.x, e.y, 0, 0, S.charge, 90, d.color, 'ring', 0);
+        G.Audio.play('alarm', 1);
+      }
+    } else if (st.state === 'charge') {
+      e.revealT = 0.4;
+      if (st.t <= 0) {
+        st.kids = st.kids.filter((k) => k.alive);
+        const n = Math.min(S.count, S.max - st.kids.length), a0 = Math.atan2(p.y - e.y, p.x - e.x);
+        for (let i = 0; i < n; i++) {
+          const a = a0 + (n > 1 ? i / (n - 1) - 0.5 : 0) * 150 * U.DEG;
+          const k = game.spawnEnemy(S.kid, e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60);
+          k.vx = Math.cos(a) * 420; k.vy = Math.sin(a) * 420; k.angle = k.heading = a;
+          k.credits = 0; k.research = 0; k.revealT = 0.6;
+          st.kids.push(k);
+        }
+        if (n > 0) game.toast('¡Macro-acechador a tu espalda!', d.color);
+        game.particles.burst(e.x, e.y, 24, 80, 340, 0.45, 3, d.color, 'spark');
+        st.state = 'linger'; st.t = S.linger;
+      }
+    } else if (st.state === 'linger') {
+      e.revealT = 0.4; speed *= 0.3;   // visible y lento: el momento de dispararle
+      mx = (e.x - p.x) / toP; my = (e.y - p.y) / toP;
+      if (st.t <= 0) { st.state = 'retreat'; st.t = S.retreat; }
+    } else {
+      if (toP < 900) { mx = (e.x - p.x) / toP; my = (e.y - p.y) / toP; }
+      if (st.t <= 0) { st.state = 'approach'; st.t = S.patience; }
+    }
+    G.AI.steer(e, mx, my, speed, d.accel, dt);
+    e.angle = U.turnTowards(e.angle, st.state === 'charge' || st.state === 'linger' || Math.hypot(e.vx, e.vy) < 10
+      ? Math.atan2(p.y - e.y, p.x - e.x) : Math.atan2(e.vy, e.vx), d.turnRate * U.DEG * dt);
   },
 
   // Parte de un jefe sin comportamiento propio (placas, núcleos): el jefe la maneja (G.Boss).

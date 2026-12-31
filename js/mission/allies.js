@@ -189,7 +189,7 @@ G.MissionAlly = class {
       this.rayCd = R.retarget;
       const list = [];
       for (const e of game.enemies) {
-        if (!valid(e) || e.immune || e.def.missileThrough) continue;
+        if (!valid(e) || e.immune || e.def.missileThrough || e.isDomed(game)) continue;
         const d = G.vec.dist(this.x, this.y, e.x, e.y) - e.radius;
         if (d < R.range) list.push({ e, d });
       }

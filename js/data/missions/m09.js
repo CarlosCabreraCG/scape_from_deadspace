@@ -34,8 +34,8 @@ G.data.waveSets.m09cerco = {
     { groups: [{ type: 'strain', count: 34 }, { type: 'espina', count: 10, delay: 3 }, { type: 'cardo', count: 4, delay: 6 }, { type: 'strainMega', count: 5, delay: 8 }, { type: 'parasito', count: 6, delay: 10 }], timeout: 28, clearAt: 6, after: 3 },
     { groups: [{ type: 'hidra', count: 4 }, { type: 'strain', count: 32, delay: 3 }, { type: 'arpon', count: 3, delay: 6 }, { type: 'egida', count: 2, delay: 7 }, { type: 'megaParasito', count: 2, delay: 9 }, { type: 'strainElite', count: 4, delay: 11 }], timeout: 34, clearAt: 6, after: 3 },
     { groups: [{ type: 'cirial', count: 3 }, { type: 'lumen', count: 4, delay: 3 }, { type: 'strain', count: 30, delay: 5 }, { type: 'espina', count: 12, delay: 9 }, { type: 'parasito', count: 8, delay: 6 }, { type: 'megaParasito', count: 2, delay: 12 }], timeout: 36, clearAt: 6, after: 3 },
-    { groups: [{ type: 'superHidra', count: 2 }, { type: 'egida', count: 3, delay: 3 }, { type: 'strainMega', count: 12, delay: 5 }, { type: 'cardo', count: 6, delay: 9 }, { type: 'strain', count: 26, delay: 12 }, { type: 'megaParasito', count: 3, delay: 7 }, { type: 'strainElite', count: 6, delay: 14 }], timeout: 50, clearAt: 6, after: 4 },
-    { groups: [{ type: 'matrizArtillera', count: 1 }, { type: 'arpon', count: 4, delay: 4 }, { type: 'vortice', count: 3, delay: 6 }, { type: 'marcador', count: 3, delay: 7 }, { type: 'strain', count: 40, delay: 9 }, { type: 'hidra', count: 3, delay: 14 }, { type: 'parasito', count: 10, delay: 8 }, { type: 'megaParasito', count: 3, delay: 16 }, { type: 'strainElite', count: 6, delay: 18 }], timeout: 60, clearAt: 8, after: 4 },
+    { groups: [{ type: 'superHidra', count: 2 }, { type: 'egida', count: 3, delay: 3 }, { type: 'strainMega', count: 12, delay: 5 }, { type: 'cardo', count: 6, delay: 9 }, { type: 'strain', count: 26, delay: 12 }, { type: 'megaParasito', count: 3, delay: 7 }, { type: 'strainElite', count: 6, delay: 14 }, { type: 'macroAcechador', count: 1, delay: 16 }], timeout: 50, clearAt: 6, after: 4 },
+    { groups: [{ type: 'matrizArtillera', count: 1 }, { type: 'arpon', count: 4, delay: 4 }, { type: 'vortice', count: 3, delay: 6 }, { type: 'marcador', count: 3, delay: 7 }, { type: 'strain', count: 40, delay: 9 }, { type: 'hidra', count: 3, delay: 14 }, { type: 'parasito', count: 10, delay: 8 }, { type: 'megaParasito', count: 3, delay: 16 }, { type: 'strainElite', count: 6, delay: 18 }, { type: 'macroAcechador', count: 2, delay: 11 }], timeout: 60, clearAt: 8, after: 4 },
   ],
 };
 // Mientras viva el primer Leviatán: oleadas sin fin.
@@ -44,7 +44,7 @@ G.data.waveSets.m09uno = {
   waves: [
     { groups: [{ type: 'strain', count: 26 }, { type: 'espina', count: 8, delay: 3 }, { type: 'arpon', count: 2, delay: 5 }, { type: 'parasito', count: 6, delay: 7 }], timeout: 16, clearAt: 10, after: 2 },
     { groups: [{ type: 'hidra', count: 3 }, { type: 'strainMega', count: 8, delay: 3 }, { type: 'cardo', count: 5, delay: 6 }, { type: 'megaParasito', count: 2, delay: 8 }], timeout: 18, clearAt: 6, after: 2 },
-    { groups: [{ type: 'strain', count: 24 }, { type: 'lumen', count: 3, delay: 3 }, { type: 'cirial', count: 2, delay: 5 }, { type: 'parasito', count: 8, delay: 7 }], timeout: 18, clearAt: 8, after: 2 },
+    { groups: [{ type: 'strain', count: 24 }, { type: 'lumen', count: 3, delay: 3 }, { type: 'cirial', count: 2, delay: 5 }, { type: 'parasito', count: 8, delay: 7 }, { type: 'macroAcechador', count: 1, delay: 9 }], timeout: 18, clearAt: 8, after: 2 },
     { groups: [{ type: 'egida', count: 3 }, { type: 'espina', count: 12, delay: 2 }, { type: 'strain', count: 24, delay: 4 }, { type: 'megaParasito', count: 2, delay: 7 }], timeout: 18, clearAt: 8, after: 2 },
   ],
 };
@@ -53,7 +53,7 @@ G.data.waveSets.m09dos = {
   firstDelay: 5, loop: true, quiet: true, maxAlive: 75,
   waves: [
     { groups: [{ type: 'strain', count: 34 }, { type: 'arpon', count: 4, delay: 3 }, { type: 'cardo', count: 5, delay: 5 }, { type: 'parasito', count: 8, delay: 6 }], timeout: 14, clearAt: 12, after: 1.5 },
-    { groups: [{ type: 'superHidra', count: 1 }, { type: 'strainMega', count: 12, delay: 3 }, { type: 'espina', count: 10, delay: 5 }, { type: 'megaParasito', count: 3, delay: 7 }], timeout: 18, clearAt: 8, after: 1.5 },
+    { groups: [{ type: 'superHidra', count: 1 }, { type: 'strainMega', count: 12, delay: 3 }, { type: 'espina', count: 10, delay: 5 }, { type: 'megaParasito', count: 3, delay: 7 }, { type: 'macroAcechador', count: 1, delay: 8 }], timeout: 18, clearAt: 8, after: 1.5 },
     { groups: [{ type: 'hidra', count: 4 }, { type: 'egida', count: 3, delay: 2 }, { type: 'strain', count: 30, delay: 4 }, { type: 'parasito', count: 8, delay: 6 }, { type: 'strainElite', count: 4, delay: 7 }], timeout: 16, clearAt: 10, after: 1.5 },
     { groups: [{ type: 'cirial', count: 3 }, { type: 'lumen', count: 4, delay: 3 }, { type: 'marcador', count: 2, delay: 5 }, { type: 'strain', count: 26, delay: 6 }, { type: 'megaParasito', count: 3, delay: 8 }], timeout: 18, clearAt: 10, after: 1.5 },
   ],
@@ -63,7 +63,7 @@ G.data.waveSets.m09final = {
   firstDelay: 5, maxAlive: 70,
   waves: [
     { groups: [{ type: 'strain', count: 44 }, { type: 'strainMega', count: 10, delay: 4 }, { type: 'arpon', count: 4, delay: 7 }, { type: 'strainElite', count: 8, delay: 9 }, { type: 'parasito', count: 8, delay: 11 }], timeout: 30, clearAt: 6, after: 3 },
-    { groups: [{ type: 'superHidra', count: 2 }, { type: 'cirial', count: 3, delay: 3 }, { type: 'espina', count: 14, delay: 6 }, { type: 'egida', count: 3, delay: 8 }, { type: 'megaParasito', count: 4, delay: 10 }], timeout: 48, clearAt: 5, after: 3 },
+    { groups: [{ type: 'superHidra', count: 2 }, { type: 'cirial', count: 3, delay: 3 }, { type: 'espina', count: 14, delay: 6 }, { type: 'egida', count: 3, delay: 8 }, { type: 'megaParasito', count: 4, delay: 10 }, { type: 'macroAcechador', count: 2, delay: 12 }], timeout: 48, clearAt: 5, after: 3 },
     { groups: [{ type: 'matrizArtillera', count: 1 }, { type: 'matrizEnjambre', count: 1, delay: 3 }, { type: 'hidra', count: 4, delay: 6 }, { type: 'strain', count: 34, delay: 9 }, { type: 'parasito', count: 10, delay: 11 }, { type: 'strainElite', count: 8, delay: 13 }], timeout: 60, clearAt: 8, after: 4 },
     { groups: [{ type: 'superHidra', count: 1 }, { type: 'strain', count: 44, delay: 3 }, { type: 'lumen', count: 4, delay: 5 }, { type: 'cardo', count: 8, delay: 8 }, { type: 'arpon', count: 4, delay: 11 }, { type: 'megaParasito', count: 4, delay: 13 },
       { type: 'legionario1', count: 2, last: true, say: 'vastagos' }], timeout: 65 },
@@ -123,6 +123,7 @@ G.data.missionDefs.m09 = {
       ['desconocido', '···  hijos de la luz  ···  la puerta está abierta  ···'],
     ],
     contraataque: [
+      ['sistema', 'Aviso: firmas camufladas de gran tamaño. Macro-acechadores: vigile su espalda.'],
       ['ofelia', 'Los dos Leviatanes han caído... y todo lo que los seguía viene a por usted. ¡Aguante!'],
     ],
     vastagos: [

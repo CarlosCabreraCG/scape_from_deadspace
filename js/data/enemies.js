@@ -185,13 +185,19 @@ G.data.enemies = {
     attach: { dps: 5, slow: 0.1, minMult: 0.4, detachCooldown: 4, shakes: 3, shakeGap: 2, jam: { duration: 1.5, every: 3.5 } },
   },
 
+  // Égida: por sí sola es durísima (recibe 1/`armor` del daño), pero cuando ayuda a los suyos pierde esa coraza.
+  //   guard: cada `every` s da a sus `targets` aliados más cercanos un escudo de luz de `hp` puntos durante `duration` s;
+  //          si la Égida cae, el escudo cae con ella.
+  //   dome : de vez en cuando levanta una cúpula hexagonal (`radius` = centro a vértice) que la acompaña: todo lo de dentro es
+  //          inmune salvo que el jugador esté también dentro.
   egida: {
     name: 'Égida', shape: 'egida', color: '#6fb7ff',
     radius: 32, hp: 90, speed: 120, accel: 240, turnRate: 150,
     contactDmg: 8, credits: 15, research: 1, threat: true,
     ai: 'support', keepDistance: [400, 550],
-    ability: 'shieldAura',
-    aura: { radius: 200, reduction: 0.5, color: '#6fb7ff' },
+    ability: 'aegis',
+    aegis: { armor: 20, guard: { first: 2, every: 6, duration: 5, range: 480, targets: 4, hp: 200 },
+      dome: { first: 10, every: 20, duration: 7, radius: 270, moveMult: 0.35 } },
   },
 
   medula: {
@@ -209,6 +215,16 @@ G.data.enemies = {
     contactDmg: 0, noContact: true, credits: 12, research: 1,
     ai: 'stalker', stealth: true, revealRadius: 150,
     strike: { dmg: 12, hits: 2, gap: 0.15, retreat: 1.5, behind: 60 },
+  },
+
+  // Macro-acechador (G.AI.macroStalker): camuflado, se coloca `behind` px a la espalda del jugador, se descubre `charge` s y
+  // suelta `count` Acechadores en abanico (máx. `max` vivos). Queda visible `linger` s (el momento de dispararle) y se retira.
+  macroAcechador: {
+    name: 'Macro-acechador', shape: 'macroAcechador', color: '#8a4dff',
+    radius: 36, hp: 700, speed: 270, accel: 620, turnRate: 220,
+    contactDmg: 0, noContact: true, credits: 60, research: 4, threat: true,
+    ai: 'macroStalker', stealth: true, revealRadius: 220,
+    ambush: { behind: 330, charge: 0.8, count: 7, max: 14, kid: 'acechador', linger: 3, retreat: 4, patience: 7 },
   },
 
   // Cirial: kamikaze que se reproduce. Ciclo (G.AI.cirial): espora lanzada -> se detiene a incubar mientras crece ->
@@ -379,7 +395,7 @@ G.data.enemies.dianaEspina = Object.assign({}, G.data.enemies.espina, {
 G.data.vortexPull = { pull: 900, decay: 0.75, ally: 260 };
 
 G.data.enemyOrder = ['strain', 'strainMega', 'espina', 'cardo', 'hidra', 'superHidra', 'vortice', 'lumen', 'marcador', 'arpon',
-  'sembrador', 'parasito', 'megaParasito', 'egida', 'medula', 'acechador', 'cirial', 'strainElite', 'matrizEnjambre',
+  'sembrador', 'parasito', 'megaParasito', 'egida', 'medula', 'acechador', 'macroAcechador', 'cirial', 'strainElite', 'matrizEnjambre',
   'matrizArtillera', 'matrizFocal', 'matrizSembradora', 'matrizSimbionte', 'legionario1', 'legionario2'];
 
 // Minas del Sembrador (DISENO.md 3.1).

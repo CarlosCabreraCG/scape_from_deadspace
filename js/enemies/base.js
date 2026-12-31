@@ -71,6 +71,8 @@ G.Enemy = class {
     // Auras (se recalculan cada paso en Game.applyAuras)
     this.protectedBy = null;
     this.links = null;
+    this.domedBy = null;                 // Égida cuya cúpula lo cubre en este paso
+    this.guardHp = 0; this.guardT = 0;   // escudo de luz de una Égida: puntos y s que le quedan
 
     // Parásito
     this.attached = false;
@@ -189,9 +191,21 @@ G.Enemy = class {
     this[slot] = this.ab; this.ab = keep;
   }
 
+  // ¿Lo hace inmune la cúpula de una Égida? No, si el jugador está dentro de la misma cúpula.
+  isDomed(game) {
+    const s = this.domedBy;
+    return !!(s && s.alive && s.ab.domeT > 0 && !G.EnemyAbilities.aegis.inside(s, game.player.x, game.player.y));
+  }
+
   takeDamage(amount, game, shared) {
     if (!this.alive || this.ghost) return;
-    if (this.immune) { this.flash = 0.04; return; }
+    if (this.immune || this.isDomed(game)) { this.flash = 0.04; return; }
+    if (this.def.aegis && !this.ab.helping) amount /= this.def.aegis.armor;   // Égida sin ayudar a nadie: coraza
+    if (this.guardHp > 0) {             // escudo de luz de la Égida
+      const abs = Math.min(this.guardHp, amount);
+      this.guardHp -= abs; amount -= abs;
+      if (amount <= 0) { this.flash = 0.05; this.awake = true; if (this.rock) this.emerge(game); return; }
+    }
     const K = this.link;   // enlazado por Tesla: parte del daño pasa a los demás (una sola vez)
     if (!shared && K && game.time < K.until) {
       for (const o of K.group) if (o !== this && o.alive) o.takeDamage(amount * K.share, game, true);
@@ -241,6 +255,7 @@ G.Enemy = class {
     if (!this.alive) return;
     this.alive = false;
     this.attached = false;
+    if (this.def.aegis) G.EnemyAbilities.aegis.drop(this);
     game.particles.explosion(this.x, this.y, this.radius / 10, this.def.color);
     if (byPlayer) {
       game.credits += this.credits;
@@ -308,6 +323,12 @@ G.Enemy = class {
       ctx.font = '11px Consolas, monospace'; ctx.textAlign = 'center';
       ctx.fillStyle = this.def.color;
       ctx.fillText(this.def.title, x, y - this.radius - 20);
+      ctx.restore();
+    }
+    if (!hidden && this.guardHp > 0) {   // escudo de luz de la Égida: hexágono
+      ctx.save();
+      ctx.strokeStyle = '#bfe2ff'; ctx.fillStyle = 'rgba(111,183,255,0.18)'; ctx.lineWidth = 2.5;
+      G.EnemyAbilities.aegis.hex(ctx, x, y, this.radius + 12); ctx.fill(); ctx.stroke();
       ctx.restore();
     }
     if (!hidden && this.shieldHp > 0) {

@@ -379,6 +379,82 @@ G.EnemyAbilities = {
   },
 
   // Égida y Médula: los efectos de aura se calculan en Game.applyAuras(); aquí solo se dibujan los enlaces.
+  // Égida: alterna escudos de luz a sus aliados (guard) y una cúpula hexagonal (dome). Mientras hace una de las dos cosas
+  // está `helping` (sin coraza, ver Enemy.takeDamage). Game.applyAuras marca a quien cubre la cúpula (domedBy).
+  aegis: {
+    // Hexágono con vértices en 0°, 60°... y radio R (centro a vértice).
+    hex(ctx, x, y, R) {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * R, y + Math.sin(a) * R); }
+      ctx.closePath();
+    },
+    inside(s, x, y) {
+      const dx = Math.abs(x - s.x), dy = Math.abs(y - s.y), h = s.def.aegis.dome.radius * Math.sqrt(3) / 2;
+      return dy <= h && dx * Math.sqrt(3) / 2 + dy / 2 <= h;
+    },
+    // Aliados a los que puede dar escudo: ni partes de otros, ni cuerpos de jefe, ni otras Égidas.
+    eligible(e, o) { return o !== e && o.alive && !o.ghost && !o.parent && !o.attached && !o.rock && !o.holo && !o.def.aegis; },
+
+    update(e, dt, game) {
+      const A = e.def.aegis, ab = e.ab, U = G.util;
+      if (ab.guardCd === undefined) { ab.guardCd = A.guard.first * U.rand(0.7, 1.3); ab.domeCd = A.dome.first * U.rand(0.7, 1.3); ab.guardT = ab.domeT = 0; ab.links = []; }
+      ab.guardCd -= dt; ab.domeCd -= dt;
+      if (ab.guardT > 0) {
+        ab.guardT -= dt;
+        ab.links = ab.links.filter((o) => o.alive && o.guardHp > 0);
+        if (!ab.links.length) ab.guardT = 0;   // ya no protege a nadie
+        if (ab.guardT <= 0) { ab.links = []; ab.guardCd = A.guard.every; }
+      }
+      if (ab.domeT > 0) { ab.domeT -= dt; if (ab.domeT <= 0) ab.domeCd = A.dome.every; }
+
+      if (ab.guardT <= 0 && ab.domeT <= 0) {
+        if (ab.domeCd <= 0 && game.player.alive && G.vec.dist(e.x, e.y, game.player.x, game.player.y) < 1200) {
+          ab.domeT = A.dome.duration;
+          game.particles.emit(e.x, e.y, 0, 0, 0.5, A.dome.radius, '#bfe2ff', 'ring', 0);
+          G.Audio.play('shield', 0.5);
+          game.toast('¡Cúpula de la Égida! Entra en ella para dañarlos', e.def.color);
+        } else if (ab.guardCd <= 0) {
+          const near = [];
+          for (const o of game.enemies) {
+            if (!this.eligible(e, o) || o.guardHp > 0) continue;
+            const d = G.vec.dist(e.x, e.y, o.x, o.y);
+            if (d < A.guard.range) near.push({ o, d });
+          }
+          near.sort((a, b) => a.d - b.d);
+          ab.links = near.slice(0, A.guard.targets).map((q) => q.o);
+          if (ab.links.length) {
+            ab.guardT = A.guard.duration;
+            for (const o of ab.links) { o.guardHp = A.guard.hp; o.guardT = A.guard.duration; game.particles.emit(o.x, o.y, 0, 0, 0.35, o.radius + 25, '#bfe2ff', 'ring', 0); }
+          } else ab.guardCd = 0.5;
+        }
+      }
+      ab.helping = ab.guardT > 0 || ab.domeT > 0;
+      e.moveMult = ab.domeT > 0 ? A.dome.moveMult : 1;
+    },
+    // Al caer, se apagan los escudos que estaba dando (Enemy.die).
+    drop(e) { for (const o of e.ab.links || []) { o.guardHp = 0; o.guardT = 0; } },
+
+    draw(ctx, e, game) {
+      const ab = e.ab, A = e.def.aegis;
+      ctx.save();
+      if (ab.guardT > 0) {
+        ctx.strokeStyle = 'rgba(191,226,255,0.75)'; ctx.lineWidth = 2.5;
+        for (const o of ab.links) { ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(o.x, o.y); ctx.stroke(); }
+      }
+      if (ab.domeT > 0) {
+        const open = this.inside(e, game.player.x, game.player.y), k = 0.5 + 0.5 * Math.sin(game.time * 5);
+        ctx.fillStyle = open ? 'rgba(255,214,107,0.08)' : 'rgba(111,183,255,0.16)';
+        ctx.strokeStyle = open ? '#ffd66b' : '#bfe2ff'; ctx.lineWidth = 3 + 2 * k;
+        if (ab.domeT < 1.5) ctx.globalAlpha = 0.4 + 0.6 * k;   // avisa de que se apaga
+        this.hex(ctx, e.x, e.y, A.dome.radius); ctx.fill(); ctx.stroke();
+      }
+      if (!ab.helping) {   // coraza: doble hexágono
+        ctx.strokeStyle = '#e8f4ff'; ctx.lineWidth = 4; this.hex(ctx, e.x, e.y, e.radius + 9); ctx.stroke();
+        ctx.strokeStyle = 'rgba(111,183,255,0.6)'; ctx.lineWidth = 2; this.hex(ctx, e.x, e.y, e.radius + 16); ctx.stroke();
+      }
+      ctx.restore();
+    },
+  },
   shieldAura: {
     update() {},
     draw(ctx, e) {

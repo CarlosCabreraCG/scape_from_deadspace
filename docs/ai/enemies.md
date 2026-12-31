@@ -51,3 +51,7 @@ Diseño (solo si hace falta, por sección con Grep): `DISENO.md` §3.
 
 ## Megaparásito
 `megaParasito` (`attach.shakes/shakeGap/jam`): pegado al casco aplica el estado `jam` (`ship.jammed`: ni cañones ni misiles ni rayo) 1,5 s cada 3,5 s. `Game.detachParasites()` cuenta un impulso por uso (dash, boost, salto, escudo o especial) si pasaron 2 s desde el anterior; al tercero lo suelta. La torreta y los vants pueden matarlo.
+
+## Égida y Macro-acechador
+- `egida` (habilidad `aegis`, datos en `def.aegis`): recibe 1/`armor` del daño salvo mientras ayuda (`ab.helping`). `guard`: +200 de escudo (`guardHp`/`guardT`) a 4 aliados. `dome`: cúpula hexagonal; `Enemy.isDomed(game)` = inmune salvo que el jugador esté dentro (no cubre a jefes). La `egidaAcoplada` de la Simbionte conserva `shieldAura` (mitad de daño).
+- `macroAcechador` (IA `macroStalker`, datos en `def.ambush`): `approach` (espalda) → `charge` → suelta Acechadores → `linger` (visible) → `retreat`.

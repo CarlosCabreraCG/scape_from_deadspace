@@ -16,8 +16,9 @@ G.data.codex = {
   sembrador: 'Deja minas explosivas, EMP, gravitatorias o de esporas. Se ven de cerca o con el escaneo.',
   parasito:  'Se adhiere al casco, ralentiza y corroe. Se suelta con boost, salto o escudo activo, o con la torreta y los vants.',
   megaParasito: 'Muerde los circuitos de disparo: cañones, misiles y rayo quedan mudos 1,5 s, una y otra vez. Hacen falta tres impulsos, con dos segundos entre cada uno, para arrancárselo. La torreta y los vants también lo alcanzan.',
-  egida:     'Protege con un escudo de luz a los aliados cercanos: reciben la mitad de daño. Prioritario.',
+  egida:     'Una coraza casi impenetrable... hasta que ayuda a los suyos: mientras da su escudo de luz a cuatro aliados queda indefensa. A veces levanta una cúpula hexagonal que hace inmune a todo lo de dentro: entra en ella y serán vulnerables.',
   medula:    'Cura a los aliados cercanos y huye de ti.',
+  macroAcechador: 'Nodriza camuflada. Se coloca a tu espalda, se descubre un instante y suelta un enjambre de Acechadores. Ese instante, y los segundos siguientes, son tu oportunidad.',
   acechador: 'Invisible salvo de muy cerca o escaneado. Ataca por la espalda y se retira.',
   cirial:    'Kamikaze que se multiplica. Se detiene, expulsa cuatro o cinco esporas y vuelve a por ti; ellas incuban, crecen y hacen lo mismo, hasta la cuarta generación. Todos explotan, también si los matas cerca. Destruye al mayor cuanto antes.',
   strainElite: 'El primer Incursor que vio un humano. Un Strain cinco veces más resistente que no se deshace al embestir. ' +

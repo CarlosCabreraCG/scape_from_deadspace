@@ -88,7 +88,7 @@ G.App = class {
     g.level = id === 'sim' || m.level === 'progress' ? pr.simLevel() : m.level;   // las secundarias escalan con el progreso
     g.progressLevel = pr.simLevel();
     g.planPool = pr.planPool(g.level);
-    g.asilUnlocked = !!pr.data.flags.asil;   // la invocación (C) se desbloquea con la misión D3
+    g.asilUnlocked = !!pr.data.flags.asil || (G.devUnlimited && g.level >= 10);   // la invocación (C) se desbloquea con la misión D3
     g.mapId = def.map || 'sandbox';
     g.waveSetId = def.waveSet || null;   // las misiones arrancan sus oleadas desde el guion
     g.missionDef = def;

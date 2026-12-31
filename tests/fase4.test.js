@@ -208,12 +208,51 @@ p = fresh();
 const g1 = freeze(spawn('egida', 500, 0)), al = freeze(spawn('espina', 560, 0));
 al.def = Object.assign({}, al.def, { onLowHp: null, weapon: null }); al.hp = al.maxHp = 100;
 step(2);
-al.takeDamage(20, game);
-check('Égida: aliados cercanos reciben 50 % menos', al.hp === 90, `hp=${al.hp}`);
-g1.die(game, true); step(2); al.takeDamage(20, game);
-check('Sin Égida: daño completo', al.hp === 70);
+const AG = G.data.enemies.egida.aegis, extra = [0, 1, 2, 3, 4].map((i) => { const o = freeze(spawn('cardo', 480 + i * 30, 90)); o.def = Object.assign({}, o.def, { weapon: null, ability: null }); return o; });
+const eg0 = g1.hp; g1.takeDamage(20, game);
+check('Égida sin ayudar a nadie: vida ×20', !g1.ab.helping && Math.abs(eg0 - g1.hp - 1) < 1e-9);
+g1.ab.domeCd = 99; g1.ab.guardCd = 0; step(1);
+const shielded = [al, ...extra].filter((o) => o.guardHp === 200);
+check('Da un escudo de 200 a 4 aliados', shielded.length === 4 && shielded.includes(al), `${shielded.length}`);
+al.takeDamage(150, game); check('El escudo absorbe el daño', al.hp === 100 && al.guardHp === 50);
+al.takeDamage(70, game); check('…y lo que sobra llega al casco', al.hp === 80 && al.guardHp === 0);
+const eg1 = g1.hp; g1.takeDamage(20, game);
+check('Mientras protege, la Égida es vulnerable', g1.ab.helping && eg1 - g1.hp === 20);
+step(Math.ceil(60 * AG.guard.duration) + 3);
+check('El escudo dura unos segundos y la Égida recupera su coraza', extra.every((o) => o.guardHp === 0) && !g1.ab.helping);
+// Cúpula hexagonal
+g1.ab.guardCd = 99; g1.ab.domeCd = 0; step(3);
+const far1 = freeze(spawn('cardo', 1000, 0)); step(1);
+const a0 = al.hp, f0 = far1.hp, gg = g1.hp; al.takeDamage(20, game); far1.takeDamage(20, game); g1.takeDamage(20, game);
+check('Cúpula: los de dentro (y la Égida) son inmunes, los de fuera no', al.hp === a0 && g1.hp === gg && far1.hp === f0 - 20);
+{
+  const px = p.x, py = p.y; p.x = p.prevX = g1.x - 100; p.y = p.prevY = g1.y; al.takeDamage(20, game); g1.takeDamage(20, game);
+  check('Con el jugador dentro, todos son vulnerables', al.hp === a0 - 20 && g1.hp === gg - 20);
+  p.x = p.prevX = px; p.y = p.prevY = py;
+}
+{
+  const H = G.EnemyAbilities.aegis, R = AG.dome.radius, s = { x: 0, y: 0, def: g1.def };
+  check('La cúpula es un hexágono', H.inside(s, R * 0.98, 0) && !H.inside(s, 0, R * 0.9) && H.inside(s, 0, R * 0.85) && !H.inside(s, R * 0.8, R * 0.5));
+}
+g1.ab.domeT = 0; g1.ab.guardCd = 0; g1.ab.domeCd = 99; step(2);
+const lit = [al, ...extra].filter((o) => o.guardHp > 0).length; g1.die(game, true);
+check('Al caer la Égida se apagan sus escudos', lit === 4 && [al, ...extra].every((o) => o.guardHp === 0));
+for (const o of [...extra, far1]) o.die(game, false);
+al.hp = 70; step(2);
 const md = freeze(spawn('medula', 600, 60)); step(60);
 check('Médula: cura ~8 HP/s', Math.abs(al.hp - 78) < 0.5, `hp=${al.hp.toFixed(1)}`);
+
+console.log('--- Macro-acechador ---');
+{
+  p = fresh(); p.hull = p.hullMax = 1e6; p.angle = 0; input.mouse.worldX = p.x + 5000; input.mouse.worldY = p.y;
+  const m = spawn('macroAcechador', 700, 200), kids = () => game.enemies.filter((o) => o.alive && o.defId === 'acechador').length;
+  check('Llega camuflado', !m.isVisible(game));
+  let n = 0; while (kids() === 0 && n++ < 60 * 15) step(1);
+  check('Suelta muchos Acechadores a la espalda del jugador', kids() >= 6 && m.x < p.x - 100, `${kids()} a los ${(n / 60).toFixed(1)} s`);
+  check('Al soltarlos queda a la vista', m.isVisible(game) && m.stalk.state === 'linger');
+  step(60 * 25);
+  check('Repite sin pasar de su máximo', m.stalk.kids.filter((k) => k.alive).length <= m.def.ambush.max);
+}
 
 console.log('--- Acechador ---');
 p = fresh(); p.hull = p.hullMax = 1e6;

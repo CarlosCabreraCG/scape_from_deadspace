@@ -450,12 +450,20 @@ G.Game = class {
     }
   }
 
-  // Égida (escudo a aliados cercanos) y Médula (curación).
+  // Égida (cúpula; la acoplada, escudo a los cercanos) y Médula (curación).
   applyAuras(dt) {
-    for (const e of this.enemies) { e.protectedBy = null; e.links = null; }
+    for (const e of this.enemies) {
+      e.protectedBy = null; e.links = null; e.domedBy = null;
+      if (e.guardT > 0) { e.guardT -= dt; if (e.guardT <= 0) e.guardHp = 0; }
+    }
     for (const s of this.enemies) {
       if (!s.alive) continue;
       const ab = s.def.ability;
+      if (ab === 'aegis' && s.ab.domeT > 0) {
+        for (const o of this.enemies) {   // los jefes y sus partes quedan fuera
+          if (o.alive && !o.ghost && !(o.parent && o.parent.def.boss) && G.EnemyAbilities.aegis.inside(s, o.x, o.y)) o.domedBy = s;
+        }
+      }
       if (ab !== 'shieldAura' && ab !== 'healAura') continue;
       const A = s.def.aura;
       s.links = [];

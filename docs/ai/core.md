@@ -1,4 +1,7 @@
 # Módulo: núcleo y orquestación
+
+> Con `?dev` (`G.devUnlimited`) `Progress.missionState` da por abiertas todas las misiones y Asil se puede invocar desde el nivel 10. No funciona en `release/` (el compilador lo quita).
+
 | Archivo | Contenido |
 |---|---|
 | `js/core/` | `utils` (`G.util`, `G.vec`), `input`, `camera`, `loop`, `pool`, `spatialgrid`, `debug`, `save` (localStorage/memoria) |

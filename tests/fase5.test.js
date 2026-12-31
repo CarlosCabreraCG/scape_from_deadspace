@@ -27,6 +27,9 @@ check('La Lanza empieza bloqueada', pr.shipState('lanza') === 'locked' && !pr.bu
 
 console.log('--- Misiones y desbloqueos ---');
 check('Misión 2 bloqueada hasta completar la 1', pr.missionState('m02') === 'locked' && pr.completeMission('m02') === null);
+G.devUnlimited = true;   // ?dev en el navegador
+check('Con ?dev todas las misiones están abiertas', G.data.campaign.every((m) => pr.missionState(m.id) === 'available'));
+G.devUnlimited = false;
 let r = pr.completeMission('m01');
 check('Completar la misión 1: +800 y Lanza a la venta', r && r.credits === 800 && pr.credits === 800 && r.unlocked.includes('lanza') && pr.shipState('lanza') === 'buyable');
 check('Repetir una misión ya cobrada no da créditos', pr.completeMission('m01').credits === 0 && pr.credits === 800);
