@@ -178,19 +178,21 @@ strainFrenetico.hp = 12  speed = 460  contactDmg = 20
 espina.hp = 30       speed = 220  contactDmg = 8   weapon.dmg = 8   weapon.projSpeed = 450  weapon.interval = 1.5  credits = 4
 cardo.hp = 80        speed = 160  contactDmg = 10  weapon.dmg = 10  weapon.projSpeed = 460  weapon.interval = 1.2  credits = 10
 hidra.hp = 220       speed = 110  contactDmg = 20  weapon.dmg = 14 (ráfaga de 3)  weapon.projSpeed = 480  interval = 2.2  credits = 25
-vortice.hp = 120     speed = 90   contactDmg = 10  (agujero gravitatorio, sin arma)  credits = 15
-lumen.hp = 60        speed = 120  contactDmg = 8   beam.dps = 20 (rayo continuo)     credits = 12
-marcador.hp = 70     speed = 140  contactDmg = 8   credits = 14
-arpon.hp = 140       speed = 80   contactDmg = 12  harpoon.dmg = 30  harpoon.speed = 1400  credits = 22
+vortice.hp = 440     speed = 115   contactDmg = 10  (agujero gravitatorio, sin arma)  credits = 15
+lumen.hp = 160        speed = 150  contactDmg = 8   beam.dps = 20 (rayo continuo)     credits = 12
+marcador.hp = 260     speed = 140  contactDmg = 8   credits = 14
+arpon.hp = 180       speed = 210   contactDmg = 12  harpoon.dmg = 30  harpoon.speed = 1400  credits = 22
 sembrador.hp = 100   speed = 130  contactDmg = 8   (minas cada 3 s, máx 12)          credits = 12
 parasito.hp = 15     speed = 300  attach.dps = 3   credits = 3
-egida.hp = 90        speed = 120  (escudo de aura −50 % daño)
+egida.hp = 90        speed = 120  (coraza ×20 salvo al ayudar; escudo de 200 a 4 aliados; cúpula)  # def.aegis
 medula.hp = 80       speed = 110  (cura aura 8 HP/s)
 acechador.hp = 45    speed = 260
-bulbo.hp = 160       speed = 70   fuse.dmg = 50 (explota)
+macroAcechador.hp = 700   speed = 270  (suelta 7 Acechadores)  # def.ambush
+megaParasito.hp = 90      speed = 320  attach.jam = 1,5 s cada 3,5 s  attach.shakes = 3
+cirial.hp = 220       speed = 150   fuse.dmg = 50 (explota)
 strainElite.hp = 60  speed = 300
-legionario1 (Vástago).hp = 70   speed = 250  weapon.dmg = 6   weapon.projSpeed = 620
-legionario2 (Réplica).hp = 100  speed = 280  weapon.dmg = 7   weapon.projSpeed = 650
+legionario1 (Vástago).hp = 1200   speed = 250  weapon.dmg = 6   weapon.projSpeed = 620
+legionario2 (Réplica).hp = 1800  speed = 280  weapon.dmg = 7   weapon.projSpeed = 650
 dronLegion.hp = 18   speed = 300  weapon.dmg = 3   weapon.projSpeed = 520
 diana.hp = 20        (blanco de práctica, inmóvil)
 
@@ -208,9 +210,10 @@ mines.types.explosive.dmg = 25     mines.radius = 90
 ## bosses.js  (jefes y sus partes destruibles)
 El jefe en sí tiene `hp: 1`; su vida real está en las **partes** (placas + núcleo).
 ```
-# Leviatán (m02)
+# Leviatán (m06, m09)
 placaLeviatan.hp = 300      nucleoLeviatan.hp = 2000     torretaEspina.hp = 80
 leviatan.speed = 38         leviatan.radius = 300
+rocaLeviatan.hp = 220       leviatan.boss.orbit.regen = 14   leviatan.boss.army.every = 26
 
 # Behemot (m11)
 placaBehemot.hp = 400       nucleoBehemot.hp = 1800      arponIntegrado.hp = 120

@@ -112,12 +112,28 @@ Hecha y probada (`tests/fase10.test.js`). Resumen:
 | Créditos | Solo por bajas, objetos recogidos y objetivos secundarios; los enemigos no sueltan objetos. |
 | Fallar o abandonar una misión | Se cobran las bajas, los objetos y los secundarios cumplidos; la recompensa de la misión, solo al ganarla (y la primera vez). |
 | Reintento | Enter tras morir o fracasar reanuda desde el último punto de control (o desde el principio si no hay). Lo conseguido en cada intento se suma al final. |
-| Escenas | Una escena de radio espera en la cola a que termine la radio que ya sonaba; mientras suena, la acción se congela. |
+| Escenas | **Ningún diálogo congela al jugador ni la acción**, en ningún nivel. `scene: true` solo pone bandas de cine. |
 | Nivel 1, "cientos de puntos rojos" | Son contactos de radar (`game.radarBlips`) que se acercan despacio y desaparecen a 1100 px, donde ya llegan las oleadas reales. |
 | Nivel 1, ganar | Llegar al punto de salto **o** aguantar las 6 oleadas (DISENO 10). |
 | Nivel 2, fin | La cuenta atrás de 6 min o las 5 muestras terminan la misión; con menos de 3 muestras, se falla. Las muestras están ocultas y solo aparecen al escanearlas. |
 | Nivel 3, defensa | La cuenta de 45 s de cada cápsula solo avanza con el jugador a menos de 550 px. Tras la tercera, se descargan datos (8 s), la estación colapsa y hay que escoltar a la lanzadera hasta el salto (avanza solo con el jugador cerca). |
 | D1, vants | El simulador presta 3 vants a cualquier nave durante la misión; los enemigos son hologramas (¼ de daño, sin créditos ni códice). |
+
+## Cambios posteriores a la Fase 10 (mandan sobre lo de arriba)
+
+- **Asil:** 8 s en el mapa (antes 40), ondas destructivas en área y 8 rayos continuos en vez de lanza y disparos. Siempre presente en las misiones 12 y 17, con el 12 % de su daño.
+- **Leviatán:** dos anillos de rocas que giran y se regeneran a los 14 s y un ejército de Strains y Strains de élite cada 26 s. El del nivel 6 no los lleva (contrarreloj).
+- **Misión 6:** sin Torpedo de Túnel; el Leviatán se destruye a disparos en 5 min.
+- **Misión 9:** cerco de 5 oleadas → gemelos con oleadas sin fin y visita breve de Asil → contraataque de 4 oleadas con dos Vástagos.
+- **Misión 10:** guarniciones, oleadas sin fin (más duras desde los 10 cubos) y asalto final con una Réplica; ya no hay espera de 45 s.
+- **Enemigos nuevos:** Megaparásito y Macro-acechador. **Égida** rehecha (coraza ×20, escudos de 200 y cúpula hexagonal).
+- **`?dev`:** todas las misiones abiertas.
+
+## Pendiente
+
+- **Probar jugando** la dificultad de los niveles 7, 9, 10 y 11 (la Égida nueva también endurece el 7 y el 11). Solo están comprobados con pruebas automáticas, sin partidas humanas.
+- Decidir si Megaparásitos y Macro-acechadores aparecen también en los niveles 11–17.
+- El resto de lo abierto (rehacer niveles, historia de Axion/Halley-9, numeración, pantalla de bitácoras) está en `DISENO.md`, sección 10.
 
 ## Limitaciones conocidas
 

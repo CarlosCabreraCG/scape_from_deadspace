@@ -333,13 +333,8 @@ G.Game = class {
     // Misión terminada: la pantalla se oscurece (el resumen lo muestra el HUD) pero el juego NO se congela:
     // el jugador sigue pudiendo moverse (la nave es inmune) o, si hay animación (propulsión), la sigue viendo.
 
-    // Radio. Durante una escena la acción se congela.
+    // Radio. Ningún diálogo congela la acción ni el control de la nave.
     this.dialogue.update(dt, this.state === 'playing' ? input : null);
-    if (this.dialogue.scene && this.player.alive) {
-      if (this.mission) this.mission.update(0);
-      this.updateCosmetics(dt);
-      return;
-    }
 
     // #dev
     if (G.dev) this.debugKeys();

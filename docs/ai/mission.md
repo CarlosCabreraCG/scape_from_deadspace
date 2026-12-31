@@ -19,7 +19,7 @@ Pregunta antes de mirar: `js/game.js`, `js/app.js`, `js/enemies/`, `docs`/`DISEN
 - Las misiones 7, 8 y D2 exigen la 6 (Fase 8): en pruebas, `progress.completeMission('m06')`.
 
 ## Notas (cierre de nivel, piezas y Strains en asteroides)
-- Diálogo de cierre: `{ type: 'dialogue', id, final: true }` (no usar `scene` al final): nada se congela, la nave queda `safe` y sin oleadas; al acabar, victoria.
+- Diálogo de cierre: `{ type: 'dialogue', id, final: true }` : nada se congela (ningún diálogo lo hace, tampoco con `scene`), la nave queda `safe` y sin oleadas; al acabar, victoria.
 - `collect` con `hold: { time, r, speed, trigger, waves }` (piezas Axion, m04/m05): al acercarse salta una emboscada; sin enemigos de ella, hay que estar quieto `time` s. Las oleadas generales esperan (`spawner.paused`).
 - Strains escondidos al empezar: `G.data.rockStrains[mapa]` (`data/maps.js`) → `G.StrainDirector.scatter`. Llevan `e.ambient`; mientras `e.rock`, no se apuntan solos ni cuentan como hostiles.
 

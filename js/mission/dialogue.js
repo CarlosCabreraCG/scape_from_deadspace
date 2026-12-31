@@ -1,5 +1,5 @@
 // Radio (DISENO.md 7): cuadro abajo al centro con retrato de texto y efecto de máquina de escribir.
-// No pausa el juego, salvo las líneas de una escena (play(..., { scene: true })), que congelan la acción.
+// Nunca pausa el juego. Las líneas de una escena (play(..., { scene: true })) solo añaden bandas de cine.
 // Enter completa la línea o pasa a la siguiente.
 G.data = G.data || {};
 

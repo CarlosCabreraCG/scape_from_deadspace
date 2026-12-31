@@ -55,7 +55,7 @@ Cada tipo entra con un motivo narrativo y una indicación: primero se enfrenta, 
 6  siguiente punto (cada uno más lejos / más arriba)
 7  tarea con contador (channel/channelFight) con eventos: diálogo (pocos hostiles) -> silencio (más hostiles)
 8  cierre solo al terminar la tarea
-9  escaneo final / outro (scene: true si congela)
+9  escaneo final / outro (ningún diálogo congela al jugador; scene: true solo pone bandas de cine)
 ```
 
 ## 4. Herramientas disponibles (resumen)

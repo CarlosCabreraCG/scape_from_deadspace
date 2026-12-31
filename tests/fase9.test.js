@@ -230,6 +230,8 @@ console.log('--- D3: El emisario ---');
 {
   const app = newApp(); chain(app, 'd3'); const g = start(app, 'd3');
   check('D3: Asil aún bloqueada', !g.asil.unlocked);
+  const t0 = g.time, x0 = g.player.x; keys.add('KeyD'); step(app, 60); keys.delete('KeyD');
+  check('Durante un diálogo de escena el jugador se mueve y el tiempo avanza', g.dialogue.scene && g.time - t0 > 0.9 && g.player.x > x0 + 50, `dx=${(g.player.x - x0).toFixed(0)}`);
   talk(app); step(app, 5);
   check('Tras la charla se desbloquea la invocación y se pide pulsar C', g.asil.unlocked && /C/.test(g.objective.text));
   talk(app);

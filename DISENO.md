@@ -185,9 +185,11 @@ Estética: siluetas orgánicas y quitinosas con luces de color (cian, magenta o 
 | Nombre | Tamaño | HP | Vel. | Comportamiento | Créditos |
 |---|---|---|---|---|---|
 | **Parásito** | muy pequeño | 15 | 300 | Se adhiere al casco: −15 % de velocidad y 3 de daño/s por cada parásito. Se suelta con el boost, el teletransporte o el escudo Q, o si lo destruyen los vants o la torreta (el cañón principal no puede apuntar a la propia nave). | 3 |
-| **Égida** (escudero) | mediano | 90 | 120 | Proyecta un escudo sobre los aliados a menos de 200 px: reciben un 50 % menos de daño. Se ve un enlace de luz entre ellos. Objetivo prioritario. | 15 |
+| **Égida** (escudero) | mediano | 90 (×20 con coraza) | 120 | **[ACTUAL]** Casi indestructible mientras no ayuda a nadie. Cada 6 s da un escudo de 200 a 4 aliados durante 5 s y queda vulnerable; si cae, los escudos se apagan. Cada 20 s levanta 7 s una cúpula hexagonal que hace inmune a todo lo de dentro, salvo que el jugador entre en ella. | 15 |
 | **Médula** (sanador) | mediano | 80 | 110 | Cura a los aliados cercanos 8 HP/s y huye del jugador. | 15 |
 | **Acechador** | pequeño | 45 | 260 | Es **invisible** salvo a menos de 150 px o cuando lo revela el escaneo (F). Ataca por la espalda con 2 cuchillas (12 de daño cada una). Da sentido al escaneo en los niveles avanzados. | 12 |
+| **Megaparásito** [ACTUAL] | pequeño | 90 | 320 | Se adhiere y bloquea los disparadores (cañones, misiles y rayo) 1,5 s, y otra vez cada 3,5 s mientras siga pegado. Se arranca con 3 impulsos separados al menos 2 s. Vants y torreta también lo dañan. | 15 |
+| **Macro-acechador** [ACTUAL] | grande | 700 | 270 | Invisible salvo a menos de 220 px o escaneado. Se coloca a la espalda, suelta 7 Acechadores (máx. 14 vivos), queda visible 3 s y se retira. | 60 |
 | **Cirial** | grande | 220 | 150 | Kamikaze que se reproduce: se detiene a incubar y expulsa 4‑5 crías que crecen, maduran y hacen lo mismo hasta la 4.ª generación (que solo persigue y explota). Máx. 36 vivos. Al llegar o al morir **explota en un radio de 140 px con 50 de daño**; la detonación se avisa con 1 s de parpadeo. También daña al jugador si se le mata demasiado cerca. Las crías tienen menos casco, radio y daño según su tamaño. | 25 |
 
 ### 3.3 Nodrizas (generadoras)
@@ -223,11 +225,13 @@ Son enormes (600–1400 px) y están formados por **partes destruibles**: placas
   - Lluvia de esporas lentas.
   - Lanza oleadas de Strains por los costados.
   - 4 torretas tipo Espina.
+  - **[ACTUAL]** Ejército de 28 Strains y 6 Strains de élite cada 26 s (máx. 56 vivos).
+- **[ACTUAL] Rocas:** dos anillos que giran en sentidos opuestos a su alrededor y se regeneran a los 14 s. Los misiles los atraviesan. El Leviatán del nivel 6 no lleva ni anillos ni ejército.
 - **Fases:**
   1. Fase 1 (100–60 %): placas y torretas.
   2. Fase 2 (60–25 %): libera un Vórtice cada 20 s.
   3. Fase 3 (menos del 25 %): enfurecido, ataca un 50 % más rápido y emite un pulso disruptor.
-- **Nivel 6:** el Leviatán **no se pelea a fondo**. Hay que llegar hasta él a tiempo y disparar el **Torpedo de Túnel** (ver nivel 6) al núcleo cuando lo abra.
+- **Nivel 6 [ACTUAL]:** hay que destruirlo a disparos en 5 min, antes de que dispare (ya no hay Torpedo de Túnel).
 
 #### Behemot (nivel 11) — "masivo endurecido"
 - Es una evolución del Leviatán: 3 núcleos y armadura que se regenera (cada placa vuelve a crecer a los 20 s si no se destruye el núcleo que tiene al lado).
@@ -282,9 +286,9 @@ Notas:
 ## 5. Aliados
 
 ### Asil (desde el nivel 10, tecla C)
-- Es una nave orgánica y luminosa, de color verde y dorado. Se invoca con **C**, tiene un **enfriamiento de 90 s** y **permanece 40 s** en el mapa (en algunas misiones está siempre presente porque lo pide el guion).
+- Es una nave orgánica y luminosa, de color verde y dorado. Se invoca con **C**, tiene un **enfriamiento de 90 s** y **permanece solo 8 s [ACTUAL]** en el mapa (en algunas misiones está siempre presente porque lo pide el guion).
 - **Habilidades:**
-  - Lanza de luz que perfora enemigos (35 de daño).
+  - **[ACTUAL]** Ondas destructivas en área (130 de daño, radio 750, cada 0,9 s) y 8 rayos continuos de 380 de daño/s, cada uno a un enemigo. Siempre presente (misiones 12 y 17) hace el 12 % de ese daño.
   - Domo protector de 5 s sobre el jugador (absorbe 150 de daño), una vez por invocación.
   - Atrae la atención de los enemigos: sirve de señuelo para un 30 % de ellos.
 - Si su vida llega a 0, **se retira** y se aplica el enfriamiento completo. No muere salvo cuando lo pide el guion.
@@ -394,14 +398,14 @@ Formato de cada misión: *objetivo principal · objetivos secundarios · enemigo
 > Igual que el Acto II: jugable con el guion original (`js/data/missions/m09.js`, `act3.js` con `d3` y `m10`, `m11.js`), pendiente de rehacer. Asil ya existe como aliado guionizado (`kind: 'asil'`) y con invocación (C).
 
 **9. Gemelos**
-- **Objetivo:** destruir **dos Leviatanes**.
+- **Objetivo:** romper un cerco de 5 oleadas, destruir **dos Leviatanes** bajo oleadas sin fin y resistir un contraataque de 4 oleadas que cierran dos Vástagos **[ACTUAL]**.
 - **Guion:**
   - Primero aparece uno; el segundo llega cuando el primero baja del 50 %.
-  - A mitad de la misión aparece una nave desconocida que ataca a los Incursores: es **Asil**, que lucha a favor del jugador durante el resto de la misión.
+  - A mitad de la misión aparece una nave desconocida que ataca a los Incursores: es **Asil**, que arrasa la zona unos segundos y se va; vuelve al final para presentarse.
 - **Recompensa:** 4000 créditos.
 
 **D3. Descanso — "El emisario"**
-- Escena de diálogo en el hangar.
+- Escena de diálogo en el hangar (el jugador puede moverse mientras suena).
 - Asil explica que su pueblo libra **su propia guerra** contra los Incursores del Espacio Oscuro y que le enviaron como emisario.
 - Se desbloquea la **invocación de Asil (C)**, con un tutorial breve.
 
@@ -410,7 +414,7 @@ Formato de cada misión: *objetivo principal · objetivos secundarios · enemigo
   - Se rompen asteroides helados (HP 60) y cada uno suelta de 1 a 3 cubos.
   - Llevar cubos ralentiza un 3 % por cubo, hasta un máximo de 10 cubos a la vez.
   - Se entregan en el colector de la base.
-- Los Sembradores minan los campos de hielo.
+- **[ACTUAL]** Muy difícil: guarniciones en los tres campos, oleadas sin fin (más duras desde los 10 cubos) y, al entregar 20, un asalto final de 4 oleadas que cierra una Réplica.
 - **Secundario:** entregar 30 cubos.
 - **Recompensa:** 3500 créditos.
 
@@ -465,7 +469,7 @@ Visual del acto: fondo más negro, nebulosas moradas, **visión limitada a un ra
 - **Abajo a la izquierda:** minimapa circular.
 - **Abajo a la derecha:** estado de los vants (número, indicador AUTO ON/OFF) y Asil (enfriamiento).
 - **Arriba, al centro:** objetivo actual, contador o cuenta atrás, y la barra del jefe cuando lo haya.
-- **Cuadro de diálogo por radio:** retrato y texto con efecto de máquina de escribir, abajo al centro. No pausa el juego, salvo en las escenas.
+- **Cuadro de diálogo por radio:** retrato y texto con efecto de máquina de escribir, abajo al centro. Nunca pausa el juego ni bloquea al jugador, tampoco en las escenas.
 - **Indicadores de borde:** flechas en el borde de la pantalla que señalan el objetivo y los enemigos peligrosos que están fuera de pantalla.
 - **Avisos visuales:** el haz del Arpón cambia de color, las zonas del Vórtice se marcan antes de cerrarse y los Ciriales parpadean antes de explotar.
 - **Menús:** título, hangar (misiones, tienda/naves, mejoras, códice, opciones), pausa, victoria/derrota con recompensas.

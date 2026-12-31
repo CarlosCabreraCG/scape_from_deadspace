@@ -64,7 +64,7 @@ Abre el juego, pulsa **F12 → Consola**, pega esto y pulsa Enter (después reca
 
 - Con eso quedan abiertas todas las misiones (también la Supervivencia y las secundarias) y todas las naves.
 - **Volver a empezar:** `localStorage.removeItem('escapeFromDarkspace.save')` y recarga (o `G.app.progress.newGame()`).
-- **Más ligero:** con `index.html?dev`, en el hangar **F8** completa la misión seleccionada (y desbloquea lo que da) y **F9** suma 1000 créditos.
+- **Más ligero:** con `index.html?dev` todas las misiones están abiertas. En el hangar, **F8** completa la misión seleccionada (y desbloquea lo que da) y **F9** suma 1000 créditos.
 - Las fichas coleccionables (`data.tokens`) no se rellenan con este script.
 
 **Sonido:** efectos sintetizados con WebAudio (sin archivos). El volumen se cambia en Opciones del hangar.

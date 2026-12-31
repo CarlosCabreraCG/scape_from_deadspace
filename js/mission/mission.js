@@ -186,7 +186,7 @@ G.MissionSteps = {
   },
 
   // ---------- Diálogo ----------
-  // { id, wait = true, scene = false, final = false }  scene: congela la acción mientras suena (escenas).
+  // { id, wait = true, scene = false, final = false }  scene: bandas de cine arriba y abajo (nada se congela: el jugador siempre puede moverse).
   // final: diálogo de cierre del nivel. No congela nada: la nave sigue controlable y sin daño, y al acabar se completa la misión.
   dialogue: {
     // skipWhen: 'scan' -> si el jugador escanea (F) mientras suena, se salta el resto del diálogo (y ese F cuenta para scanPulse).
